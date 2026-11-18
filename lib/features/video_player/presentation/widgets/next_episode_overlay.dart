@@ -32,10 +32,13 @@ class _NextEpisodeOverlayState extends ConsumerState<NextEpisodeOverlay> {
 
   /// Takes the keyboard / remote focus once each time the button slides in,
   /// so Enter plays the next episode (REV-289, PROJECT.md → 6. Player).
+  /// Not while a panel is open over the player: the remote stays there.
   void _focusWhenShown(bool isShown) {
     if (isShown && !_wasShown) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _focusNode.requestFocus();
+        if (mounted && (ModalRoute.isCurrentOf(context) ?? true)) {
+          _focusNode.requestFocus();
+        }
       });
     }
     _wasShown = isShown;

@@ -85,6 +85,9 @@ class _Harness {
   final fallbackManager = StreamFallbackManager();
   final LiveTvPlaybackCoordinator? liveTv;
   final TrackManager? tracks;
+
+  /// False once the player closed (or moved on to the next episode).
+  bool mounted = true;
   late CinemaPlayerState state;
   late PlayerSourceCoordinator coordinator;
   late ProviderContainer container;
@@ -124,7 +127,7 @@ class _Harness {
         fallbackManager: fallbackManager,
         getTrackManager: () => tracks,
         getLiveTvCoordinator: () => liveTv,
-        isMounted: () => true,
+        isMounted: () => mounted,
         getCurrentState: () => state,
         onStateChanged: (s) => state = s,
         onError: (e, _) => errors.add(e),
@@ -456,6 +459,121 @@ void main() {
           isConnectionError: true,
         ),
       ).called(1);
+    });
+  });
+
+  group('a connection that drops', () {
+    final linkA = ResolvedStream(
+      url: 'https://a',
+      provider: 'test',
+      candidate: _sourceA,
+    );
+    final linkB = ResolvedStream(
+      url: 'https://b',
+      provider: 'test',
+      candidate: _sourceB,
+    );
+    const dropped = 'tcp: Connection reset by peer';
+
+    void playing(_Harness h, {required bool isPlaying}) =>
+        when(() => h.player.state).thenReturn(PlayerState(playing: isPlaying));
+
+    test('while paused: the reconnect stays paused', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: false);
+      h.resolves(_sourceA, linkA);
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      verify(() => h.player.open(any(), play: false)).called(1);
+      verifyNever(h.player.play);
+      expect(h.state.isResolving, isFalse);
+    });
+
+    test('while playing: the reconnect plays on', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: true);
+      h.resolves(_sourceA, linkA);
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      verify(h.player.play).called(1);
+    });
+
+    test('while paused, with no reconnect left: the next source opens '
+        'paused', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: false);
+      h.resolves(_sourceB, linkB);
+      for (var i = 0; i < StreamFallbackManager.maxRetries; i++) {
+        h.fallbackManager.recordRetryAttempt();
+      }
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      expect(h.state.currentStream?.candidate, _sourceB);
+      verifyNever(h.player.play);
+    });
+
+    test('while a source is loading: it plays', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: false);
+      h.state = h.state.copyWith(isResolving: true);
+      h.resolves(_sourceA, linkA);
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      verify(h.player.play).called(1);
+    });
+
+    test('the player closed during the reconnect: it never plays', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: true);
+      final link = Completer<ResolvedStream?>();
+      when(
+        () => h.resolver.resolveStream(
+          _sourceA,
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          fileId: any(named: 'fileId'),
+        ),
+      ).thenAnswer((_) => link.future);
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+      h.mounted = false;
+      link.complete(linkA);
+      await pumpEventQueue();
+
+      verifyNever(h.player.play);
+    });
+
+    test('a closed player moves on to no other source', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      h.resolves(_sourceB, linkB);
+      h.mounted = false;
+
+      expect(h.coordinator.tryNextCandidate(), isFalse);
+      await pumpEventQueue();
+
+      verifyNever(
+        () => h.resolver.resolveStream(
+          any(),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          fileId: any(named: 'fileId'),
+        ),
+      );
     });
   });
 

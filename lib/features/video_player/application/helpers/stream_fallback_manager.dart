@@ -117,7 +117,9 @@ class StreamFallbackManager {
     return nextCandidate;
   }
 
-  /// Performs a soft reconnection attempt on the current candidate at its last known position.
+  /// Performs a soft reconnection attempt on the current candidate at its
+  /// last known position. It plays again only if [shouldPlay] says so once
+  /// the source is open.
   Future<void> performSoftRetry({
     required Player player,
     required UnifiedStreamResolver resolver,
@@ -125,6 +127,7 @@ class StreamFallbackManager {
     required int? season,
     required int? episode,
     required int? fileId,
+    required bool Function() shouldPlay,
     required void Function() onResolving,
     required void Function(ResolvedStream stream) onSuccess,
     required void Function(dynamic error, StackTrace st) onError,
@@ -162,7 +165,7 @@ class StreamFallbackManager {
         await player.seek(seekTo);
       }
 
-      await player.play();
+      if (shouldPlay()) await player.play();
       onSuccess(resolvedStream);
     } catch (e, st) {
       developer.log(

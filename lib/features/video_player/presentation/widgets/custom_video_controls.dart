@@ -37,7 +37,13 @@ class CustomVideoControls extends ConsumerStatefulWidget {
   /// Opens a settings panel; done once it is closed.
   final Future<void> Function(PlayerSettingsKind kind) onSettingsPressed;
   final VoidCallback? onBackPressed;
-  final VoidCallback? onNextEpisode;
+
+  /// Plays the next episode; told whether the player is in full screen.
+  final ValueChanged<bool>? onNextEpisode;
+
+  /// Asked once the video shows: true when it goes back in full screen
+  /// (the episode before was playing in full screen).
+  final bool Function()? takeFullscreenResume;
   final Channel? channel;
   final bool isLive;
 
@@ -57,6 +63,7 @@ class CustomVideoControls extends ConsumerStatefulWidget {
     required this.onSettingsPressed,
     this.onBackPressed,
     this.onNextEpisode,
+    this.takeFullscreenResume,
     this.channel,
     this.isLive = false,
     this.onChannelNumberFound,
@@ -99,8 +106,26 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     _isFullScreen = PlayerWindowCoordinator.isFullscreenSafe(widget.videoState);
     FocusManager.instance.addListener(_onGlobalFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncFocusForVisibility();
+      if (!mounted) return;
+      _syncFocusForVisibility();
+      // The full screen page's own controls are already in full screen.
+      if (!_isFullScreen && (widget.takeFullscreenResume?.call() ?? false)) {
+        unawaited(_resumeFullscreen());
+      }
     });
+  }
+
+  Future<void> _resumeFullscreen() async {
+    await PlayerWindowCoordinator.resumeFullscreen(widget.videoState);
+    if (mounted) setState(() => _isFullScreen = true);
+  }
+
+  /// The next episode, told whether this player is in full screen now.
+  VoidCallback? get _onNextEpisode {
+    final onNext = widget.onNextEpisode;
+    if (onNext == null) return null;
+    return () =>
+        onNext(PlayerWindowCoordinator.isFullscreenSafe(widget.videoState));
   }
 
   @override
@@ -342,7 +367,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           _isFullScreen || _hasOwnFullscreen(ref.watch(appFullScreenProvider))
           ? _toggleFullscreen
           : null,
-      onNextEpisode: widget.onNextEpisode,
+      onNextEpisode: _onNextEpisode,
       onSettingsPressed: (kind) async {
         // The panel covers the bar: the controls step aside until it
         // closes, then the keys come back to the player.
@@ -499,10 +524,10 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
                   dragType: _gestureCoordinator.currentDragType,
                   indicatorValue: _gestureCoordinator.dragIndicatorValue,
                 ),
-              if (widget.onNextEpisode != null)
+              if (_onNextEpisode case final onNextEpisode?)
                 NextEpisodeOverlay(
                   playerState: widget.playerState,
-                  onNextEpisode: widget.onNextEpisode!,
+                  onNextEpisode: onNextEpisode,
                 ),
             ],
           ),

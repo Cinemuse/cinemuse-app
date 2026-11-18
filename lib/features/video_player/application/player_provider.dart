@@ -62,6 +62,12 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   bool _isCompletionLogged = false;
 
+  /// Set by [retire]: the user moved on to the next episode.
+  bool _retired = false;
+
+  /// The progress save running now, if any.
+  Future<void>? _lastSave;
+
   /// This start-up's token, `null` once closed. Retry rebuilds this same
   /// object, so work left from an earlier start-up checks its own token.
   Object? _session;
@@ -77,6 +83,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     final session = _session = Object();
     resolvedParams = params;
     _isCompletionLogged = false;
+    _retired = false;
     _fallbackManager = StreamFallbackManager();
     _resolver = ref.read(unifiedStreamResolverProvider);
     _castHandler = CastHandler(ref);
@@ -256,6 +263,18 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   void skipResolution() => _initializationCoordinator?.skipResolution();
 
+  /// The user moved on to the next episode: this player stops while its
+  /// screen goes. It pauses and saves nothing more: its last save, as it
+  /// closed, put the old episode back in Continue Watching. Nor does it
+  /// reconnect or change source, which would start it playing out of sight.
+  /// Done once a save already on its way has arrived.
+  Future<void> retire() async {
+    _retired = true;
+    _session = null;
+    await _player?.pause();
+    await _lastSave;
+  }
+
   Future<void> changeChannel(Channel channel, {bool isFailover = false}) async {
     if (_player == null) return;
     await _liveTvCoordinator?.changeChannel(channel, isFailover: isFailover);
@@ -386,7 +405,12 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     await _trackManager?.applyExternalSubtitle(subtitle);
   }
 
-  Future<void> _saveProgress() async {
+  Future<void> _saveProgress() {
+    if (_retired) return Future.value();
+    return _lastSave = _writeProgress();
+  }
+
+  Future<void> _writeProgress() async {
     final historyManager = _initializationCoordinator?.historyManager;
     if (_player == null || historyManager == null) return;
 

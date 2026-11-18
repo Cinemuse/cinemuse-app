@@ -65,12 +65,17 @@ class YouTubeSourceHandler {
   /// Opens [url] in the player. Video-only streams pass [audioUrl]: the
   /// player streams it as an external audio track, so playback starts at
   /// once instead of after downloading the whole audio file (REV-236).
-  Future<void> openStream(String url, {String? audioUrl}) async {
+  /// With [play] false it stays paused.
+  Future<void> openStream(
+    String url, {
+    String? audioUrl,
+    bool play = true,
+  }) async {
     await _player.open(Media(url, httpHeaders: youtubeHeaders), play: false);
     if (audioUrl != null) {
       await _player.setAudioTrack(AudioTrack.uri(audioUrl));
     }
-    await _player.play();
+    if (play) await _player.play();
   }
 
   List<StreamCandidate> _createStreamCandidates(

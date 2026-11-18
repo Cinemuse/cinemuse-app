@@ -192,6 +192,118 @@ void main() {
     });
   }
 
+  group('the next episode', () {
+    late GlobalKey<NavigatorState> navigator;
+    late int fullScreenLeft;
+
+    Route<void> page(String text) =>
+        MaterialPageRoute<void>(builder: (_) => Text(text));
+
+    /// The page below, then episode 4's player; returns the player's page.
+    Future<Route<void>> pumpEpisode4(WidgetTester tester) async {
+      navigator = GlobalKey<NavigatorState>();
+      fullScreenLeft = 0;
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigator, home: const Text('Page below')),
+      );
+      final player = page('Episode 4');
+      unawaited(navigator.currentState!.push(player));
+      await tester.pumpAndSettle();
+      return player;
+    }
+
+    /// Like the video's full screen page: closing it leaves full screen.
+    void openFullScreen() => unawaited(
+      navigator.currentState!.push(
+        PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => PopScope(
+            onPopInvokedWithResult: (_, _) => fullScreenLeft++,
+            child: const Text('Episode 4 in full screen'),
+          ),
+        ),
+      ),
+    );
+
+    void openPanel() => unawaited(
+      showModalBottomSheet<void>(
+        context: navigator.currentContext!,
+        builder: (_) => const Text('Subtitles panel'),
+      ),
+    );
+
+    Future<void> replaceWithEpisode5(
+      WidgetTester tester,
+      Route<void> player,
+    ) async {
+      replacePlayer(navigator.currentState!, player, page('Episode 5'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> goBack(WidgetTester tester) async {
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+    }
+
+    /// Nothing of episode 4 is left, not even out of sight.
+    void expectNoEpisode4() {
+      for (final text in [
+        'Episode 4',
+        'Episode 4 in full screen',
+        'Subtitles panel',
+      ]) {
+        expect(find.text(text, skipOffstage: false), findsNothing);
+      }
+    }
+
+    testWidgets('takes the player\'s place: Back goes to the page below', (
+      tester,
+    ) async {
+      final player = await pumpEpisode4(tester);
+
+      await replaceWithEpisode5(tester, player);
+      expect(find.text('Episode 5'), findsOneWidget);
+      expectNoEpisode4();
+
+      await goBack(tester);
+      expect(find.text('Page below'), findsOneWidget);
+      expectNoEpisode4();
+    });
+
+    testWidgets('from full screen: the full screen page goes too, without '
+        'leaving full screen; Back goes to the page below', (tester) async {
+      final player = await pumpEpisode4(tester);
+      openFullScreen();
+      await tester.pumpAndSettle();
+
+      await replaceWithEpisode5(tester, player);
+      expect(find.text('Episode 5'), findsOneWidget);
+      expectNoEpisode4();
+      expect(fullScreenLeft, 0);
+
+      await goBack(tester);
+      expect(find.text('Page below'), findsOneWidget);
+      expectNoEpisode4();
+    });
+
+    testWidgets('with the subtitles panel open, in full screen: both go', (
+      tester,
+    ) async {
+      final player = await pumpEpisode4(tester);
+      openFullScreen();
+      await tester.pumpAndSettle();
+      openPanel();
+      await tester.pumpAndSettle();
+
+      await replaceWithEpisode5(tester, player);
+      expect(find.text('Episode 5'), findsOneWidget);
+      expectNoEpisode4();
+
+      await goBack(tester);
+      expect(find.text('Page below'), findsOneWidget);
+      expectNoEpisode4();
+    });
+  });
+
   // REV-164: offline, the error screen said "All sources failed".
   for (final (locale, l10n) in [
     (const Locale('en'), AppLocalizationsEn()),

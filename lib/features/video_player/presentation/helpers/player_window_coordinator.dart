@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 import 'dart:io' show Platform;
 import 'dart:ui' show Rect;
+import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:window_manager/window_manager.dart';
@@ -41,20 +42,7 @@ class PlayerWindowCoordinator {
         name: 'VideoPlayer.PlayerWindowCoordinator',
       );
       await videoState.exitFullscreen();
-      if (Platform.isWindows || Platform.isLinux) {
-        if (!_wasMaximizedBeforeFullscreen) {
-          await windowManager.unmaximize();
-          if (_previousBounds != null) {
-            await windowManager.setBounds(_previousBounds!);
-          }
-        } else {
-          developer.log(
-            'Restoring maximized state',
-            name: 'VideoPlayer.PlayerWindowCoordinator',
-          );
-          await windowManager.maximize();
-        }
-      }
+      await _restoreWindow();
       return false;
     } else {
       if (Platform.isWindows || Platform.isLinux) {
@@ -88,21 +76,39 @@ class PlayerWindowCoordinator {
         name: 'VideoPlayer.PlayerWindowCoordinator',
       );
       await videoState.exitFullscreen();
-      if (Platform.isWindows || Platform.isLinux) {
-        if (!_wasMaximizedBeforeFullscreen) {
-          await windowManager.unmaximize();
-          if (_previousBounds != null) {
-            await windowManager.setBounds(_previousBounds!);
-          }
-        } else {
-          developer.log(
-            'handleBack: Restoring maximized state',
-            name: 'VideoPlayer.PlayerWindowCoordinator',
-          );
-          await windowManager.maximize();
-        }
-      }
+      await _restoreWindow();
     }
     onBackPressed?.call();
+  }
+
+  /// The next episode opens while the screen is still in full screen: the
+  /// last episode's full screen page went without leaving it. Its video
+  /// goes back in, and the window size kept from when full screen started
+  /// stays for when it ends.
+  static Future<void> resumeFullscreen(VideoState videoState) =>
+      videoState.enterFullscreen();
+
+  /// The next episode's player closed before its video went back in full
+  /// screen: the screen leaves full screen, as the full screen button would.
+  static Future<void> leaveResumedFullscreen() async {
+    await PhoneOrientation.exitFullscreen();
+    await _restoreWindow();
+  }
+
+  /// Gives the window back the size it had before full screen.
+  static Future<void> _restoreWindow() async {
+    if (!Platform.isWindows && !Platform.isLinux) return;
+    if (!_wasMaximizedBeforeFullscreen) {
+      await windowManager.unmaximize();
+      if (_previousBounds != null) {
+        await windowManager.setBounds(_previousBounds!);
+      }
+    } else {
+      developer.log(
+        'Restoring maximized state',
+        name: 'VideoPlayer.PlayerWindowCoordinator',
+      );
+      await windowManager.maximize();
+    }
   }
 }

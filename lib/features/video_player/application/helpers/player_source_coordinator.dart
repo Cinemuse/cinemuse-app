@@ -78,9 +78,12 @@ class PlayerSourceCoordinator {
     required this.saveProgress,
   });
 
+  /// Opens [candidate]; with [play] false it opens paused (an error came
+  /// while the video was paused).
   Future<void> changeSource(
     StreamCandidate candidate, {
     bool isManual = true,
+    bool play = true,
   }) async {
     final currentState = getCurrentState();
     if (currentState == null) return;
@@ -100,9 +103,9 @@ class PlayerSourceCoordinator {
 
       switch (candidate.kind) {
         case StreamSourceKind.youtube:
-          await _changeToYouTubeSource(candidate, position);
+          await _changeToYouTubeSource(candidate, position, play: play);
         case StreamSourceKind.vod:
-          await _changeToVodSource(candidate, position);
+          await _changeToVodSource(candidate, position, play: play);
           unawaited(skipIfSoundLanguageMissing(isManual: isManual));
         case StreamSourceKind.live:
           throw Exception(
@@ -117,7 +120,7 @@ class PlayerSourceCoordinator {
         stackTrace: st,
         level: 900,
       );
-      if (!isManual && tryNextCandidate()) return;
+      if (!isManual && tryNextCandidate(play: play)) return;
       _updateState(
         (s) => s.copyWith(
           isResolving: false,
@@ -182,8 +185,9 @@ class PlayerSourceCoordinator {
 
   Future<void> _changeToYouTubeSource(
     StreamCandidate candidate,
-    Duration position,
-  ) async {
+    Duration position, {
+    required bool play,
+  }) async {
     final audioUrl = _youtubeAudioUrl(candidate);
     final resolvedStream = ResolvedStream(
       url: candidate.url!,
@@ -202,7 +206,7 @@ class PlayerSourceCoordinator {
       await player.setAudioTrack(AudioTrack.uri(audioUrl));
     }
 
-    await _finalizeSourceChange(resolvedStream, position);
+    await _finalizeSourceChange(resolvedStream, position, play: play);
   }
 
   /// Video-only YouTube qualities need their audio added as an external track.
@@ -215,8 +219,9 @@ class PlayerSourceCoordinator {
 
   Future<void> _changeToVodSource(
     StreamCandidate candidate,
-    Duration position,
-  ) async {
+    Duration position, {
+    required bool play,
+  }) async {
     final resolvedParams = getResolvedParams();
     final resolvedStream = await resolver.resolveStream(
       candidate,
@@ -243,13 +248,14 @@ class PlayerSourceCoordinator {
           Future.value(),
     );
 
-    await _finalizeSourceChange(resolvedStream, position);
+    await _finalizeSourceChange(resolvedStream, position, play: play);
   }
 
   Future<void> _finalizeSourceChange(
     ResolvedStream resolvedStream,
-    Duration position,
-  ) async {
+    Duration position, {
+    required bool play,
+  }) async {
     // A source that never loads fails like any other error (REV-148).
     final newDuration = await player.stream.duration
         .firstWhere((d) => d.inSeconds > 0)
@@ -259,7 +265,8 @@ class PlayerSourceCoordinator {
         : Duration(seconds: newDuration.inSeconds - 2);
 
     await player.seek(seekTo.isNegative ? Duration.zero : seekTo);
-    await player.play();
+    // A player closed meanwhile never starts: it would play out of sight.
+    if (play && isMounted()) await player.play();
 
     if (isMounted()) {
       fallbackManager.resetRetryCount();
@@ -433,12 +440,18 @@ class PlayerSourceCoordinator {
     }
 
     if (isMounted()) {
+      // A video the user paused, or the app paused when it went to the
+      // background, comes back paused: a reconnect used to start it again
+      // with no one watching. While a source is loading, it plays.
+      final play =
+          player.state.playing || (getCurrentState()?.isResolving ?? false);
+
       // A sound track the engine can't decode: another track of the file
       // first; with none left, a retry would fail the same way.
       final audio = getTrackManager()?.recoverFromAudioError(error);
       if (audio == AudioErrorRecovery.switchedTrack) return;
       if (audio == AudioErrorRecovery.noTrackLeft) {
-        if (tryNextCandidate()) return;
+        if (tryNextCandidate(play: play)) return;
         onError(error, StackTrace.current);
         return;
       }
@@ -453,11 +466,11 @@ class PlayerSourceCoordinator {
           name: 'VideoPlayer.PlayerSourceCoordinator',
           level: 800,
         );
-        performSoftRetry();
+        performSoftRetry(play: play);
         return;
       }
 
-      if (tryNextCandidate()) return;
+      if (tryNextCandidate(play: play)) return;
 
       onError(error, StackTrace.current);
     }
@@ -473,9 +486,11 @@ class PlayerSourceCoordinator {
     return address != null && channel != null && address != channel;
   }
 
-  bool tryNextCandidate() {
+  /// Moves on to the next source, opened paused when [play] is false.
+  /// A closed player moves on no more.
+  bool tryNextCandidate({bool play = true}) {
     final currentState = getCurrentState();
-    if (currentState == null) return false;
+    if (currentState == null || !isMounted()) return false;
 
     final nextCandidate = fallbackManager.selectNextCandidate(
       availableStreams: currentState.availableStreams,
@@ -494,11 +509,12 @@ class PlayerSourceCoordinator {
       onStateChanged(getCurrentState()!.copyWith(notification: message));
     }
 
-    changeSource(nextCandidate, isManual: false);
+    changeSource(nextCandidate, isManual: false, play: play);
     return true;
   }
 
-  Future<void> performSoftRetry() async {
+  /// Reopens the current source where it was; paused when [play] is false.
+  Future<void> performSoftRetry({bool play = true}) async {
     final currentState = getCurrentState();
     if (currentState == null || currentState.currentStream == null) {
       return;
@@ -514,9 +530,10 @@ class PlayerSourceCoordinator {
         await youtubeSourceHandler.openStream(
           candidate.url!,
           audioUrl: _youtubeAudioUrl(candidate),
+          play: play && isMounted(),
         );
       } catch (e, st) {
-        if (!tryNextCandidate()) onError(e, st);
+        if (!tryNextCandidate(play: play)) onError(e, st);
       }
       return;
     }
@@ -529,6 +546,7 @@ class PlayerSourceCoordinator {
       season: resolvedParams.season,
       episode: resolvedParams.episode,
       fileId: currentState.currentStream?.activeFileId,
+      shouldPlay: () => play && isMounted(),
       onResolving: () => _updateState(
         (s) => s.copyWith(
           isResolving: true,
@@ -542,7 +560,9 @@ class PlayerSourceCoordinator {
       // A failed retry moves on to the next source; the error screen can't
       // switch source, so it comes only when none is left (REV-144).
       onError: (e, st) {
-        if (isMounted() && !tryNextCandidate()) onError(e.toString(), st);
+        if (isMounted() && !tryNextCandidate(play: play)) {
+          onError(e.toString(), st);
+        }
       },
     );
   }

@@ -7,6 +7,7 @@ import 'package:cinemuse_app/features/video_player/application/player_provider.d
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_snack_messages.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/resolving_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
@@ -36,6 +37,10 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   final String? loadingMessage;
   final Channel? channel;
 
+  /// The episode before played in full screen: the screen is still in full
+  /// screen, and the video goes back in as soon as it shows.
+  final bool resumeFullscreen;
+
   const VideoPlayerScreen({
     super.key,
     required this.queryId,
@@ -46,6 +51,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     this.startPosition,
     this.loadingMessage,
     this.channel,
+    this.resumeFullscreen = false,
   });
 
   @override
@@ -59,6 +65,18 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   PlayerSettingsTab _tracksTab = PlayerSettingsTab.audio;
 
   final _channelInput = PlayerChannelInputCoordinator();
+
+  /// The next episode is on its way: a second press does nothing.
+  bool _switchingEpisode = false;
+
+  /// Full screen still to go back to (see [VideoPlayerScreen.resumeFullscreen]).
+  late bool _fullscreenToResume = widget.resumeFullscreen;
+
+  bool _takeFullscreenResume() {
+    final resume = _fullscreenToResume;
+    _fullscreenToResume = false;
+    return resume;
+  }
 
   @override
   void initState() {
@@ -81,6 +99,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   void dispose() {
+    // Left before the video showed: the screen leaves full screen too. Not
+    // when the next episode takes over full screen.
+    if (_fullscreenToResume && !_switchingEpisode) {
+      unawaited(PlayerWindowCoordinator.leaveResumedFullscreen());
+    }
     unawaited(PhoneOrientation.playerClosed());
     super.dispose();
   }
@@ -139,41 +162,54 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (mounted) setState(() => _settingsOpen = false);
   }
 
+  /// [fromFullscreen]: pressed in the player's full screen.
   Future<void> _playNextEpisode(
     CinemaPlayerState state,
-    PlayerParams params,
-  ) async {
+    PlayerParams params, {
+    required bool fromFullscreen,
+  }) async {
+    if (_switchingEpisode) return;
+    _switchingEpisode = true;
     final player = state.controller.player;
-    // No overlapping audio during the switch.
-    await player.pause();
+    final position = player.state.position.inSeconds;
+    final duration = player.state.duration.inSeconds;
+    final controller = ref.read(playerControllerProvider(params).notifier);
+    // Stops this player for good: no overlapping audio, and no last save
+    // that would bring this episode back to Continue Watching.
+    await controller.retire();
     // Ticks the episode when past the threshold, before leaving.
-    final notSaved = await ref
-        .read(playerControllerProvider(params).notifier)
-        .historyManager
-        ?.markCurrentEpisodeCompleted(
-          position: player.state.position.inSeconds,
-          duration: player.state.duration.inSeconds,
-        );
+    final notSaved = await controller.historyManager
+        ?.markCurrentEpisodeCompleted(position: position, duration: duration);
     // Closed during the save (REV-165).
     if (!mounted) return;
     // The app's messenger keeps it on screen in the next player (REV-310).
     if (notSaved != null) {
       AppSnackBar.show(context, message: notSaved, isError: true);
     }
-    _navigateToNextEpisode(state.nextEpisode!);
+    _navigateToNextEpisode(
+      state.nextEpisode!,
+      fullscreen: fromFullscreen || _fullscreenToResume,
+    );
   }
 
-  void _navigateToNextEpisode(NextEpisodeInfo next) {
-    Navigator.of(context, rootNavigator: true).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => VideoPlayerScreen(
-          queryId: widget.queryId,
-          type: widget.type,
-          season: next.season,
-          episode: next.episode,
-          episodeTitle: next.title,
-        ),
+  void _navigateToNextEpisode(
+    NextEpisodeInfo next, {
+    required bool fullscreen,
+  }) {
+    final nextPlayer = MaterialPageRoute<void>(
+      builder: (_) => VideoPlayerScreen(
+        queryId: widget.queryId,
+        type: widget.type,
+        season: next.season,
+        episode: next.episode,
+        episodeTitle: next.title,
+        resumeFullscreen: fullscreen,
       ),
+    );
+    replacePlayer(
+      Navigator.of(context, rootNavigator: true),
+      ModalRoute.of(context),
+      nextPlayer,
     );
   }
 
@@ -329,8 +365,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                               _openSettings(state, params, kind),
                           onBackPressed: () => Navigator.of(context).pop(),
                           onNextEpisode: state.nextEpisode != null
-                              ? () => _playNextEpisode(state, params)
+                              ? (fromFullscreen) => _playNextEpisode(
+                                  state,
+                                  params,
+                                  fromFullscreen: fromFullscreen,
+                                )
                               : null,
+                          takeFullscreenResume: _takeFullscreenResume,
                         ),
                       ],
                     ),
@@ -367,6 +408,35 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
       ),
     );
   }
+}
+
+/// The next episode's [next] page takes the place of [player]'s page and of
+/// what is open over it (the full screen page, a settings panel): replacing
+/// only the top page left the old player open below, and Back or Stop came
+/// back to it. The pages over it are removed, not closed: the full screen
+/// page would take the screen out of full screen as it closed.
+@visibleForTesting
+void replacePlayer(
+  NavigatorState navigator,
+  Route<dynamic>? player,
+  Route<void> next,
+) {
+  if (player == null) {
+    unawaited(navigator.pushReplacement(next));
+    return;
+  }
+  var reachedPlayer = false;
+  unawaited(
+    navigator.pushAndRemoveUntil(
+      next,
+      // From the top down: the pages over the player, then the player.
+      (route) {
+        if (reachedPlayer) return true;
+        reachedPlayer = route == player;
+        return false;
+      },
+    ),
+  );
 }
 
 /// Loading / source search with a back button and Esc: on PC the player

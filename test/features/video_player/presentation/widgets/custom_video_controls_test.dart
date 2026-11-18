@@ -34,6 +34,27 @@ class _FakeVideoState extends Fake implements VideoState {
       'FakeVideoState';
 }
 
+/// A video in a window or in full screen; going in full screen is counted.
+class _WindowedVideoState extends Fake implements VideoState {
+  _WindowedVideoState({this.isInFullscreen = false});
+
+  bool isInFullscreen;
+  int fullscreenEntries = 0;
+
+  @override
+  bool isFullscreen() => isInFullscreen;
+
+  @override
+  Future<void> enterFullscreen() async {
+    fullscreenEntries++;
+    isInFullscreen = true;
+  }
+
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      'WindowedVideoState';
+}
+
 class _FakeSettingsNotifier extends SettingsNotifier {
   @override
   UserSettings build() => const UserSettings();
@@ -93,6 +114,9 @@ void main() {
   Future<void> pumpControls(
     WidgetTester tester, {
     bool appFullScreen = false,
+    VideoState? videoState,
+    ValueChanged<bool>? onNextEpisode,
+    bool Function()? takeFullscreenResume,
   }) async {
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1;
@@ -118,7 +142,9 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: CustomVideoControls(
-              videoState: _FakeVideoState(),
+              videoState: videoState ?? _FakeVideoState(),
+              onNextEpisode: onNextEpisode,
+              takeFullscreenResume: takeFullscreenResume,
               playerState: CinemaPlayerState(
                 controller: controller,
                 availableStreams: const [],
@@ -315,5 +341,65 @@ void main() {
       await pumpControls(tester);
       expect(button, findsOneWidget);
     }, variant: touchLayout);
+  });
+
+  group('next episode', () {
+    final nextButton = find.byTooltip('Next Episode').hitTestable();
+    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    for (final inFullscreen in [false, true]) {
+      testWidgets('pressed ${inFullscreen ? 'in full screen' : 'in a window'}:'
+          ' the player is told so', (tester) async {
+        final pressed = <bool>[];
+        await pumpControls(
+          tester,
+          videoState: _WindowedVideoState(isInFullscreen: inFullscreen),
+          onNextEpisode: pressed.add,
+        );
+
+        await tester.tap(nextButton);
+        await tester.pumpAndSettle();
+
+        expect(pressed, [inFullscreen]);
+      }, variant: windows);
+    }
+
+    testWidgets('after an episode in full screen: the video goes back in '
+        'full screen once', (tester) async {
+      final video = _WindowedVideoState();
+      var asked = 0;
+      var resume = true;
+      await pumpControls(
+        tester,
+        videoState: video,
+        takeFullscreenResume: () {
+          asked++;
+          final take = resume;
+          resume = false;
+          return take;
+        },
+      );
+
+      expect(video.fullscreenEntries, 1);
+      expect(asked, 1);
+      expect(find.byTooltip('Exit fullscreen'), findsOneWidget);
+    }, variant: windows);
+
+    testWidgets('the full screen page\'s own controls leave the request for '
+        'the player', (tester) async {
+      final video = _WindowedVideoState(isInFullscreen: true);
+      var asked = 0;
+      await pumpControls(
+        tester,
+        videoState: video,
+        takeFullscreenResume: () {
+          asked++;
+          return true;
+        },
+      );
+
+      expect(asked, 0);
+      expect(video.fullscreenEntries, 0);
+    }, variant: windows);
   });
 }
