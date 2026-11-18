@@ -8,10 +8,7 @@ import 'package:cinemuse_app/features/streaming/unified_stream_resolver.dart';
 import 'package:cinemuse_app/features/video_player/application/handlers/vod_source_handler.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:media_kit/media_kit.dart';
 import 'package:mocktail/mocktail.dart';
-
-class _MockPlayer extends Mock implements Player {}
 
 class _MockResolver extends Mock implements UnifiedStreamResolver {}
 
@@ -26,11 +23,9 @@ final _candidate = StreamCandidate(
 
 void main() {
   setUpAll(() {
-    registerFallbackValue(Media('https://fallback'));
     registerFallbackValue(_candidate);
   });
 
-  late _MockPlayer player;
   late _MockResolver resolver;
   late Completer<StreamSearchResult> search;
   late VodSourceHandler handler;
@@ -38,7 +33,6 @@ void main() {
 
   setUp(() {
     isOpen = true;
-    player = _MockPlayer();
     resolver = _MockResolver();
     search = Completer();
     final tmdb = _MockTmdbService();
@@ -69,11 +63,7 @@ void main() {
         candidate: _candidate,
       ),
     );
-    when(
-      () => player.open(any(), play: any(named: 'play')),
-    ).thenAnswer((_) async {});
-
-    handler = VodSourceHandler(resolver, tmdb, player, isMounted: () => isOpen);
+    handler = VodSourceHandler(resolver, tmdb, isMounted: () => isOpen);
   });
 
   Future<VodInitializationResult?> start() => handler.initialize(
@@ -82,65 +72,71 @@ void main() {
     onMediaDetailsFetched: (_) {},
   );
 
-  test(
-    'closing during the search resolves and opens nothing (REV-147)',
-    () async {
-      final result = start();
-      await pumpEventQueue();
+  test('closing during the search resolves nothing (REV-147)', () async {
+    final result = start();
+    await pumpEventQueue();
 
-      isOpen = false;
-      search.complete(StreamSearchResult(candidates: [_candidate]));
+    isOpen = false;
+    search.complete(StreamSearchResult(candidates: [_candidate]));
 
-      expect(await result, isNull);
-      verifyNever(
-        () => resolver.resolveStream(
-          any(),
-          season: any(named: 'season'),
-          episode: any(named: 'episode'),
-        ),
-      );
-      verifyNever(() => player.open(any(), play: any(named: 'play')));
-    },
-  );
+    expect(await result, isNull);
+    verifyNever(
+      () => resolver.resolveStream(
+        any(),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+      ),
+    );
+  });
 
-  test('an open player resolves and plays the first source', () async {
+  test('an open player gets the first source with a link', () async {
     final result = start();
     search.complete(StreamSearchResult(candidates: [_candidate]));
 
     expect((await result)?.resolvedStream.url, 'https://a');
-    verify(() => player.open(any(), play: true)).called(1);
   });
 
-  test('a resumed episode opens at its saved spot, not at 0:00', () async {
-    final result = handler.initialize(
-      const PlayerParams(
-        '129888',
-        'tv',
-        season: 1,
-        episode: 9,
-        startPosition: 2161,
-      ),
-      onStatusUpdate: (_) {},
-      onMediaDetailsFetched: (_) {},
+  // Moving on to the next source skips them: they failed once already.
+  test('the better sources whose link failed are handed over', () async {
+    StreamCandidate source(String title) => StreamCandidate(
+      kind: StreamSourceKind.vod,
+      title: title,
+      infoHash: title.toLowerCase(),
+      provider: 'test',
     );
-    search.complete(StreamSearchResult(candidates: [_candidate]));
-    await result;
-
-    final opened =
-        verify(() => player.open(captureAny(), play: true)).captured.single
-            as Media;
-    expect(opened.start, const Duration(seconds: 2161));
-  });
-
-  test('a title not started yet opens at the beginning', () async {
+    final downloading = source('Downloading');
+    final noLink = source('No link');
+    final broken = source('Broken');
+    final worse = source('Worse');
+    when(
+      () => resolver.resolveStream(
+        any(),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+      ),
+    ).thenAnswer((call) async {
+      final candidate = call.positionalArguments.first as StreamCandidate;
+      if (candidate == downloading) {
+        throw const DebridFileFailure(DebridRefusal.downloading, 'downloading');
+      }
+      if (candidate == noLink) return null;
+      if (candidate == broken) throw Exception('no answer');
+      return ResolvedStream(
+        url: 'https://a',
+        provider: 'test',
+        candidate: candidate,
+      );
+    });
     final result = start();
-    search.complete(StreamSearchResult(candidates: [_candidate]));
-    await result;
+    search.complete(
+      StreamSearchResult(
+        candidates: [downloading, noLink, broken, _candidate, worse],
+      ),
+    );
 
-    final opened =
-        verify(() => player.open(captureAny(), play: true)).captured.single
-            as Media;
-    expect(opened.start, isNull);
+    final started = await result;
+    expect(started?.resolvedStream.candidate, _candidate);
+    expect(started?.failed, [downloading, noLink, broken]);
   });
 
   // The screen tells these two apart from other errors (REV-164).
@@ -210,6 +206,5 @@ void main() {
         ),
       ),
     );
-    verifyNever(() => player.open(any(), play: any(named: 'play')));
   });
 }

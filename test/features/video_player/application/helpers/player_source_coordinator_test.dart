@@ -312,6 +312,9 @@ void main() {
       when(
         () => tracks.soundLanguage(any()),
       ).thenAnswer((_) async => SoundLanguage.unknown);
+      when(
+        () => tracks.ensurePreferredTrack(isAnime: any(named: 'isAnime')),
+      ).thenAnswer((_) async {});
       return tracks;
     }
 
@@ -943,6 +946,262 @@ void main() {
       expect(h.state.currentStream?.candidate, subtitlesOnly);
       verifyNeverResolved(h, dubbed);
       expect(h.state.notification, isNull);
+    });
+  });
+
+  group('moving between sources', () {
+    final sourceC = StreamCandidate(
+      kind: StreamSourceKind.vod,
+      title: 'C',
+      infoHash: 'cccc',
+      provider: 'test',
+    );
+    ResolvedStream linkTo(StreamCandidate source) => ResolvedStream(
+      url: 'https://${source.title.toLowerCase()}',
+      provider: 'test',
+      candidate: source,
+    );
+    const dropped = 'tcp: Connection reset by peer';
+
+    /// Playing A among A, B and C, every link resolving; the lengths the
+    /// player reports come from the returned controller.
+    (_Harness, StreamController<Duration>) playingA() {
+      final h = _Harness();
+      final lengths = StreamController<Duration>.broadcast();
+      addTearDown(lengths.close);
+      addTearDown(h.container.dispose);
+      // Runs first: the player closes, so a source still loading stops.
+      addTearDown(() => h.mounted = false);
+      when(() => h.stream.duration).thenAnswer((_) => lengths.stream);
+      h.state = h.state.copyWith(
+        availableStreams: [_sourceA, _sourceB, sourceC],
+      );
+      for (final source in [_sourceA, _sourceB, sourceC]) {
+        h.resolves(source, linkTo(source));
+      }
+      return (h, lengths);
+    }
+
+    void verifyNeverResolved(_Harness h, StreamCandidate source) => verifyNever(
+      () => h.resolver.resolveStream(
+        source,
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+        fileId: any(named: 'fileId'),
+      ),
+    );
+
+    void resolvesLater(
+      _Harness h,
+      StreamCandidate source,
+      Completer<ResolvedStream?> link,
+    ) => when(
+      () => h.resolver.resolveStream(
+        source,
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+        fileId: any(named: 'fileId'),
+      ),
+    ).thenAnswer((_) => link.future);
+
+    List<String> openedLinks(_Harness h) => verify(
+      () => h.player.open(captureAny(), play: any(named: 'play')),
+    ).captured.map((media) => (media as Media).uri).toList();
+
+    test('a next source that fails while loading moves on, and the source '
+        'it replaces is not reconnected', () async {
+      final (h, lengths) = playingA();
+
+      unawaited(h.coordinator.changeSource(_sourceB, isManual: false));
+      await pumpEventQueue();
+      h.coordinator.handlePlayerError('Failed to open https://b.');
+      await pumpEventQueue();
+      lengths.add(const Duration(minutes: 90));
+      await pumpEventQueue();
+
+      verifyNeverResolved(h, _sourceA);
+      expect(openedLinks(h), ['https://b', 'https://c']);
+      expect(h.state.currentStream?.candidate, sourceC);
+      expect(h.state.isResolving, isFalse);
+      expect(h.errors, isEmpty);
+    });
+
+    test('a picked source that fails while loading says so, and the source '
+        'before is not reopened', () async {
+      final (h, _) = playingA();
+
+      unawaited(h.coordinator.changeSource(_sourceB));
+      await pumpEventQueue();
+      h.coordinator.handlePlayerError('Failed to open https://b.');
+      await pumpEventQueue();
+
+      verifyNeverResolved(h, _sourceA);
+      verifyNeverResolved(h, sourceC);
+      expect(h.state.error, isNotNull);
+      expect(h.state.isResolving, isFalse);
+    });
+
+    test('an error of the source being left, before the new one opens, '
+        'changes nothing', () async {
+      final (h, lengths) = playingA();
+      final linkB = Completer<ResolvedStream?>();
+      resolvesLater(h, _sourceB, linkB);
+
+      unawaited(h.coordinator.changeSource(_sourceB, isManual: false));
+      await pumpEventQueue();
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+      linkB.complete(linkTo(_sourceB));
+      await pumpEventQueue();
+      lengths.add(const Duration(minutes: 90));
+      await pumpEventQueue();
+
+      verifyNeverResolved(h, _sourceA);
+      expect(openedLinks(h), ['https://b']);
+      expect(h.state.currentStream?.candidate, _sourceB);
+    });
+
+    test('a later change wins: the earlier one opens nothing', () async {
+      final (h, lengths) = playingA();
+      final linkB = Completer<ResolvedStream?>();
+      resolvesLater(h, _sourceB, linkB);
+
+      unawaited(h.coordinator.changeSource(_sourceB, isManual: false));
+      await pumpEventQueue();
+      final pickC = h.coordinator.changeSource(sourceC);
+      await pumpEventQueue();
+      lengths.add(const Duration(minutes: 90));
+      await pickC;
+      linkB.complete(linkTo(_sourceB));
+      await pumpEventQueue();
+
+      expect(openedLinks(h), ['https://c']);
+      expect(h.state.currentStream?.candidate, sourceC);
+      expect(h.state.isResolving, isFalse);
+      expect(h.state.error, isNull);
+    });
+
+    test('a reconnect overtaken by a source change does not reopen its '
+        'link', () async {
+      final (h, lengths) = playingA();
+      final linkA = Completer<ResolvedStream?>();
+      resolvesLater(h, _sourceA, linkA);
+
+      unawaited(h.coordinator.performSoftRetry());
+      await pumpEventQueue();
+      final pickB = h.coordinator.changeSource(_sourceB);
+      await pumpEventQueue();
+      lengths.add(const Duration(minutes: 90));
+      await pickB;
+      linkA.complete(linkTo(_sourceA));
+      await pumpEventQueue();
+
+      expect(openedLinks(h), ['https://b']);
+      expect(h.state.currentStream?.candidate, _sourceB);
+      expect(h.state.isReconnecting, isFalse);
+    });
+
+    test('two sources failing in a row: the third starts at the spot, '
+        'not at 0:00', () async {
+      final (h, lengths) = playingA();
+      when(
+        () => h.player.state,
+      ).thenReturn(const PlayerState(position: Duration(minutes: 40)));
+
+      unawaited(h.coordinator.changeSource(_sourceB, isManual: false));
+      await pumpEventQueue();
+      // B opened at 0:00, then failed.
+      when(() => h.player.state).thenReturn(const PlayerState());
+      h.coordinator.handlePlayerError('Failed to open https://b.');
+      await pumpEventQueue();
+      lengths.add(const Duration(minutes: 90));
+      await pumpEventQueue();
+
+      expect(h.state.currentStream?.candidate, sourceC);
+      verify(() => h.player.seek(const Duration(minutes: 40))).called(1);
+    });
+
+    group('the first source', () {
+      Media openedMedia(_Harness h) =>
+          verify(() => h.player.open(captureAny(), play: true)).captured.single
+              as Media;
+
+      test('opens at the saved spot and plays', () async {
+        final (h, lengths) = playingA();
+        h.fallbackManager.resumeAt(const Duration(seconds: 2161));
+
+        final started = h.coordinator.openFirstSource(linkTo(_sourceA));
+        await pumpEventQueue();
+        lengths.add(const Duration(minutes: 45));
+
+        expect(await started, isTrue);
+        expect(openedMedia(h).start, const Duration(seconds: 2161));
+      });
+
+      test('a title not started yet opens at the beginning', () async {
+        final (h, lengths) = playingA();
+
+        final started = h.coordinator.openFirstSource(linkTo(_sourceA));
+        await pumpEventQueue();
+        lengths.add(const Duration(minutes: 45));
+
+        expect(await started, isTrue);
+        expect(openedMedia(h).start, isNull);
+      });
+
+      test('failing while it loads: the next source at once, with no '
+          'reconnect', () async {
+        final (h, lengths) = playingA();
+
+        final started = h.coordinator.openFirstSource(linkTo(_sourceA));
+        await pumpEventQueue();
+        h.coordinator.handlePlayerError('Failed to open https://a.');
+        expect(await started, isFalse);
+        await pumpEventQueue();
+        lengths.add(const Duration(minutes: 90));
+        await pumpEventQueue();
+
+        verifyNeverResolved(h, _sourceA);
+        expect(h.state.currentStream?.candidate, _sourceB);
+        expect(
+          h.state.notification,
+          AppLocalizationsEn().playerTryingNextSource,
+        );
+        expect(h.errors, isEmpty);
+      });
+
+      test('not loaded in 30 s: the next source, with no reconnect', () {
+        fakeAsync((async) {
+          final (h, _) = playingA();
+
+          unawaited(h.coordinator.openFirstSource(linkTo(_sourceA)));
+          async.elapse(const Duration(seconds: 29));
+          verifyNeverResolved(h, _sourceB);
+
+          async.elapse(const Duration(seconds: 2));
+          verifyNeverResolved(h, _sourceA);
+          verify(
+            () => h.resolver.resolveStream(
+              _sourceB,
+              season: any(named: 'season'),
+              episode: any(named: 'episode'),
+              fileId: any(named: 'fileId'),
+            ),
+          ).called(1);
+        });
+      });
+
+      test('failing with no source left: the error screen', () async {
+        final (h, _) = playingA();
+        h.state = h.state.copyWith(availableStreams: [_sourceA]);
+
+        final started = h.coordinator.openFirstSource(linkTo(_sourceA));
+        await pumpEventQueue();
+        h.coordinator.handlePlayerError('Failed to open https://a.');
+
+        expect(await started, isFalse);
+        expect(h.errors, hasLength(1));
+      });
     });
   });
 }

@@ -67,6 +67,17 @@ class PlayerSourceCoordinator {
     caseSensitive: false,
   );
 
+  /// How long a source may take to load before the next one is tried.
+  static const loadLimit = Duration(seconds: 30);
+
+  /// The source opening now, until it has loaded: the player's errors are
+  /// about it, not about the source it replaces.
+  _Opening? _opening;
+
+  /// Counts the source changes and reconnects started: each one stops once
+  /// a later one has begun, so two never open their links over each other.
+  int _generation = 0;
+
   PlayerSourceCoordinator({
     required this.ref,
     required this.player,
@@ -94,6 +105,9 @@ class PlayerSourceCoordinator {
     if (currentState == null) return;
 
     if (isManual) fallbackManager.clearExhausted();
+    // A source that never got going says 0:00: the spot carries over.
+    final carried = _opening?.position;
+    final opening = _begin();
 
     onStateChanged(
       currentState.copyWith(
@@ -105,13 +119,20 @@ class PlayerSourceCoordinator {
     );
 
     try {
-      final position = fallbackManager.restartPosition(player.state.position);
+      final position =
+          carried ?? fallbackManager.restartPosition(player.state.position);
+      opening.position = position;
 
       switch (candidate.kind) {
         case StreamSourceKind.youtube:
-          await _changeToYouTubeSource(candidate, position, play: play);
+          await _changeToYouTubeSource(
+            candidate,
+            position,
+            opening,
+            play: play,
+          );
         case StreamSourceKind.vod:
-          await _changeToVodSource(candidate, position, play: play);
+          await _changeToVodSource(candidate, position, opening, play: play);
           unawaited(skipIfSoundLanguageMissing(isManual: isManual));
         case StreamSourceKind.live:
           throw Exception(
@@ -119,6 +140,8 @@ class PlayerSourceCoordinator {
           );
       }
     } catch (e, st) {
+      // A later change took over, or the player closed: nothing to say.
+      if (!_isCurrent(opening)) return;
       developer.log(
         'Error changing source: $e',
         name: 'VideoPlayer.PlayerSourceCoordinator',
@@ -126,14 +149,109 @@ class PlayerSourceCoordinator {
         stackTrace: st,
         level: 900,
       );
-      if (!isManual && tryNextCandidate(play: play)) return;
+      if (!isManual) {
+        fallbackManager.markExhausted(candidate);
+        // None left: the error screen, as after a failed reconnect.
+        if (!tryNextCandidate(play: play)) onError(e, st);
+        return;
+      }
       _updateState(
         (s) => s.copyWith(
           isResolving: false,
           error: ref.read(errorMapperProvider).map(e).message,
         ),
       );
+    } finally {
+      _end(opening);
     }
+  }
+
+  /// Opens the film's or episode's first [stream], already in the state,
+  /// at the saved spot. A source that hasn't loaded within [loadLimit], or
+  /// fails while it loads, gives way to the next one at once: reconnecting
+  /// a link that never worked only made the wait longer. True once it plays.
+  Future<bool> openFirstSource(ResolvedStream stream) async {
+    final opening = _begin();
+    try {
+      final start = opening.position = fallbackManager.restartPosition(
+        Duration.zero,
+      );
+      await _openAndWait(
+        opening,
+        stream,
+        play: true,
+        start: start > Duration.zero ? start : null,
+      );
+      return _isCurrent(opening);
+    } catch (e, st) {
+      if (!_isCurrent(opening)) return false;
+      developer.log(
+        'The first source did not load: $e',
+        name: 'VideoPlayer.PlayerSourceCoordinator',
+        error: e,
+        stackTrace: st,
+        level: 900,
+      );
+      if (!tryNextCandidate()) onError(e, st);
+      return false;
+    } finally {
+      _end(opening);
+    }
+  }
+
+  /// A new source starts opening: the one opening before, and any
+  /// reconnect on its way, stop.
+  _Opening _begin() {
+    _stuckCheck?.cancel(); // it watched the source being left
+    _opening?.fail(const _Replaced());
+    return _opening = _Opening(++_generation);
+  }
+
+  void _end(_Opening opening) {
+    if (identical(_opening, opening)) _opening = null;
+  }
+
+  /// [opening] is still the latest change and the player is open.
+  bool _isCurrent(_Opening opening) =>
+      opening.generation == _generation && isMounted();
+
+  void _stopIfReplaced(_Opening opening) {
+    if (!_isCurrent(opening)) throw const _Replaced();
+  }
+
+  /// Opens [stream] for [opening] and waits until it has loaded; returns its
+  /// length. Throws if it fails, doesn't load within [loadLimit], or a later
+  /// change replaced it ([_Replaced]). [afterOpen] runs once the link is in
+  /// the engine (the sound of a picture-only YouTube quality).
+  Future<Duration> _openAndWait(
+    _Opening opening,
+    ResolvedStream stream, {
+    required bool play,
+    Duration? start,
+    Future<void> Function()? afterOpen,
+  }) async {
+    _stopIfReplaced(opening);
+    await PlayerEngineConfigurator.openStream(
+      player,
+      stream,
+      play: play,
+      start: start,
+    );
+    _stopIfReplaced(opening);
+    // From here on the player's errors are this source's: before, they were
+    // the old source's, which is being left anyway.
+    opening.isOpen = true;
+    await afterOpen?.call();
+    // Opening clears the old length, so a length now is the new source's.
+    final known = player.state.duration;
+    final length = known > Duration.zero
+        ? known
+        : await Future.any([
+            player.stream.duration.firstWhere((d) => d > Duration.zero),
+            opening.failed,
+          ]).timeout(loadLimit);
+    _stopIfReplaced(opening);
+    return length;
   }
 
   /// Once a source plays, looks at its sound tracks: when they all name a
@@ -191,7 +309,8 @@ class PlayerSourceCoordinator {
 
   Future<void> _changeToYouTubeSource(
     StreamCandidate candidate,
-    Duration position, {
+    Duration position,
+    _Opening opening, {
     required bool play,
   }) async {
     final audioUrl = _youtubeAudioUrl(candidate);
@@ -202,17 +321,15 @@ class PlayerSourceCoordinator {
       headers: youtubeSourceHandler.youtubeHeaders,
     );
 
-    await PlayerEngineConfigurator.openStream(
-      player,
+    final length = await _openAndWait(
+      opening,
       resolvedStream,
       play: false,
+      afterOpen: audioUrl == null
+          ? null
+          : () => player.setAudioTrack(AudioTrack.uri(audioUrl)),
     );
-
-    if (audioUrl != null) {
-      await player.setAudioTrack(AudioTrack.uri(audioUrl));
-    }
-
-    await _finalizeSourceChange(resolvedStream, position, play: play);
+    await _finishChange(opening, resolvedStream, position, length, play: play);
   }
 
   /// Video-only YouTube qualities need their audio added as an external track.
@@ -225,7 +342,8 @@ class PlayerSourceCoordinator {
 
   Future<void> _changeToVodSource(
     StreamCandidate candidate,
-    Duration position, {
+    Duration position,
+    _Opening opening, {
     required bool play,
   }) async {
     final resolvedParams = getResolvedParams();
@@ -242,51 +360,47 @@ class PlayerSourceCoordinator {
       );
     }
 
-    await PlayerEngineConfigurator.openStream(
-      player,
+    final length = await _openAndWait(
+      opening,
       resolvedStream,
       play: false,
+      afterOpen: () async => unawaited(
+        getTrackManager()?.ensurePreferredTrack(
+              isAnime: getCurrentState()?.isAnime ?? false,
+            ) ??
+            Future.value(),
+      ),
     );
-    unawaited(
-      getTrackManager()?.ensurePreferredTrack(
-            isAnime: getCurrentState()?.isAnime ?? false,
-          ) ??
-          Future.value(),
-    );
-
-    await _finalizeSourceChange(resolvedStream, position, play: play);
+    await _finishChange(opening, resolvedStream, position, length, play: play);
   }
 
-  Future<void> _finalizeSourceChange(
+  /// The new source has loaded ([length] long): it goes to [position] and
+  /// becomes the playing one.
+  Future<void> _finishChange(
+    _Opening opening,
     ResolvedStream resolvedStream,
-    Duration position, {
+    Duration position,
+    Duration length, {
     required bool play,
   }) async {
-    // A source that never loads fails like any other error (REV-148).
-    final newDuration = await player.stream.duration
-        .firstWhere((d) => d.inSeconds > 0)
-        .timeout(const Duration(seconds: 30));
-    final seekTo = position.inSeconds < newDuration.inSeconds
+    final seekTo = position.inSeconds < length.inSeconds
         ? position
-        : Duration(seconds: newDuration.inSeconds - 2);
+        : Duration(seconds: length.inSeconds - 2);
 
     await player.seek(seekTo.isNegative ? Duration.zero : seekTo);
     // A player closed meanwhile never starts: it would play out of sight.
-    if (play && isMounted()) await player.play();
+    _stopIfReplaced(opening);
+    if (play) await player.play();
+    _stopIfReplaced(opening);
 
-    if (isMounted()) {
-      fallbackManager.resetRetryCount();
-      final current = getCurrentState();
-      if (current != null) {
-        onStateChanged(
-          current.copyWith(
-            currentStream: resolvedStream,
-            isResolving: false,
-            error: null,
-          ),
-        );
-      }
-    }
+    fallbackManager.resetRetryCount();
+    _updateState(
+      (s) => s.copyWith(
+        currentStream: resolvedStream,
+        isResolving: false,
+        error: null,
+      ),
+    );
   }
 
   Future<void> changeFile(int fileId) async {
@@ -486,6 +600,22 @@ class PlayerSourceCoordinator {
       // first; with none left, a retry would fail the same way.
       final audio = getTrackManager()?.recoverFromAudioError(error);
       if (audio == AudioErrorRecovery.switchedTrack) return;
+
+      // A source still loading: the error ends its wait, and its change
+      // moves on. Reconnecting here reopened the source it replaces.
+      final opening = _opening;
+      if (opening != null) {
+        if (opening.isOpen) {
+          return opening.fail(StreamingFailure('Failed while loading: $error'));
+        }
+        developer.log(
+          'Ignoring an error of the source being left: $error',
+          name: 'VideoPlayer.PlayerSourceCoordinator',
+          level: 500,
+        );
+        return;
+      }
+
       if (audio == AudioErrorRecovery.noTrackLeft) {
         if (tryNextCandidate(play: play)) return;
         onError(error, StackTrace.current);
@@ -574,6 +704,7 @@ class PlayerSourceCoordinator {
       return;
     }
     final resolvedParams = getResolvedParams();
+    final generation = ++_generation;
 
     await fallbackManager.performSoftRetry(
       player: player,
@@ -583,6 +714,7 @@ class PlayerSourceCoordinator {
       episode: resolvedParams.episode,
       fileId: currentState.currentStream?.activeFileId,
       shouldPlay: () => play && isMounted(),
+      stillWanted: () => generation == _generation && isMounted(),
       // The same source again: the video stays, not the source search.
       onResolving: () =>
           _updateState((s) => s.copyWith(isReconnecting: true, error: null)),
@@ -598,4 +730,34 @@ class PlayerSourceCoordinator {
       },
     );
   }
+}
+
+/// A source change underway, numbered by [generation].
+class _Opening {
+  _Opening(this.generation) {
+    // Nobody may be waiting yet when it fails (replaced before it opened).
+    _failure.future.ignore();
+  }
+
+  final int generation;
+
+  /// Where the source starts: the next one starts there too if it fails.
+  Duration? position;
+
+  /// The link is in the engine: the player's errors are now about it.
+  bool isOpen = false;
+
+  final _failure = Completer<Duration>();
+
+  /// Ends with the error that stopped this source; never with a value.
+  Future<Duration> get failed => _failure.future;
+
+  void fail(Object error) {
+    if (!_failure.isCompleted) _failure.completeError(error);
+  }
+}
+
+/// A later source change took over: the earlier one stops without a word.
+class _Replaced implements Exception {
+  const _Replaced();
 }

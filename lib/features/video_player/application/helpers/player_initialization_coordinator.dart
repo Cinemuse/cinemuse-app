@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/streaming/models/provider_search_status.dart';
+import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -35,6 +36,9 @@ class PlayerInitializationCoordinator {
   final Future<void> Function(Channel) changeChannel;
   final void Function() applyTrackPreferences;
 
+  /// Opens the film's or episode's first source; true once it plays.
+  final Future<bool> Function(ResolvedStream stream) openFirstSource;
+
   /// Called once the first film or episode source plays.
   final void Function() onVodSourceStarted;
 
@@ -57,6 +61,7 @@ class PlayerInitializationCoordinator {
     required this.onError,
     required this.changeChannel,
     required this.applyTrackPreferences,
+    required this.openFirstSource,
     required this.onVodSourceStarted,
   });
 
@@ -159,7 +164,6 @@ class PlayerInitializationCoordinator {
     final handler = VodSourceHandler(
       resolver,
       ref.read(tmdbServiceProvider),
-      player,
       isMounted: isMounted,
     );
     final vodResult = await handler.initialize(
@@ -200,6 +204,8 @@ class PlayerInitializationCoordinator {
 
     // Reset retry count on successful initialization
     fallbackManager.resetRetryCount();
+    // Their links already failed: moving on to the next source skips them.
+    vodResult.failed.forEach(fallbackManager.markExhausted);
 
     // Apply track preferences after state is updated with isAnime
     applyTrackPreferences();
@@ -207,11 +213,13 @@ class PlayerInitializationCoordinator {
       getTrackManager()?.ensurePreferredTrack(isAnime: vodResult.isAnime) ??
           Future.value(),
     );
-    onVodSourceStarted();
-
     unawaited(ensureMediaCached());
     // Next-episode info is optional: playback starts without it.
     unawaited(loadNextEpisodeAsync());
+
+    // A first source that doesn't play hands over to the next one, which
+    // runs its own checks.
+    if (await openFirstSource(vodResult.resolvedStream)) onVodSourceStarted();
   }
 
   Future<void> loadNextEpisodeAsync() async {

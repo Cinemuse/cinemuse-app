@@ -217,6 +217,8 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       onError: (e, st) => _emit(session, AsyncValue.error(e, st)),
       changeChannel: changeChannel,
       applyTrackPreferences: _applyTrackPreferences,
+      openFirstSource: (stream) =>
+          _sourceCoordinator?.openFirstSource(stream) ?? Future.value(false),
       // The first source is the app's pick, so it may be skipped.
       onVodSourceStarted: () => unawaited(
         _sourceCoordinator!.skipIfSoundLanguageMissing(isManual: false),

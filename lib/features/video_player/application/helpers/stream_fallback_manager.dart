@@ -144,7 +144,9 @@ class StreamFallbackManager {
 
   /// Performs a soft reconnection attempt on the current candidate at its
   /// last known position. It plays again only if [shouldPlay] says so once
-  /// the source is open.
+  /// the source is open. It stops, saying nothing, once [stillWanted] is
+  /// false: another source started meanwhile, which a reopen of this one
+  /// would replace.
   Future<void> performSoftRetry({
     required Player player,
     required UnifiedStreamResolver resolver,
@@ -153,6 +155,7 @@ class StreamFallbackManager {
     required int? episode,
     required int? fileId,
     required bool Function() shouldPlay,
+    required bool Function() stillWanted,
     required void Function() onResolving,
     required void Function(ResolvedStream stream) onSuccess,
     required void Function(dynamic error, StackTrace st) onError,
@@ -167,6 +170,7 @@ class StreamFallbackManager {
         episode: episode,
         fileId: fileId,
       );
+      if (!stillWanted()) return;
 
       if (resolvedStream == null) {
         throw Exception('Failed to re-resolve stream during auto-retry');
@@ -184,6 +188,7 @@ class StreamFallbackManager {
       final duration = await player.stream.duration
           .firstWhere((d) => d.inSeconds > 0)
           .timeout(const Duration(seconds: 5), onTimeout: () => Duration.zero);
+      if (!stillWanted()) return;
 
       if (duration > Duration.zero) {
         final seekTo = lastPosition < duration ? lastPosition : Duration.zero;
@@ -193,6 +198,7 @@ class StreamFallbackManager {
       if (shouldPlay()) await player.play();
       onSuccess(resolvedStream);
     } catch (e, st) {
+      if (!stillWanted()) return;
       developer.log(
         'Auto-retry failed',
         name: 'VideoPlayer.StreamFallbackManager',
