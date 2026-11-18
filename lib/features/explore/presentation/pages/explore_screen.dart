@@ -62,11 +62,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     super.dispose();
   }
 
-  void _openList({bool showFilters = false}) {
+  void _openList({bool showMoreFilters = false}) {
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
-            builder: (_) => ExploreListScreen(showFiltersOnOpen: showFilters),
+            builder: (_) =>
+                ExploreListScreen(showMoreFiltersOnOpen: showMoreFilters),
           ),
         )
         .ignore();
@@ -108,7 +109,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ref
                       .read(exploreFiltersProvider.notifier)
                       .start(const ExploreFilters());
-                  _openList(showFilters: true);
+                  _openList(showMoreFilters: true);
                 },
               ),
             ),

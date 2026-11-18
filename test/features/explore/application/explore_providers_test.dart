@@ -14,6 +14,8 @@ import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
+import 'package:cinemuse_app/l10n/app_localizations_it.dart';
+import 'package:cinemuse_app/core/constants/tmdb_constants.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -326,6 +328,42 @@ void main() {
       container.read(exploreFiltersProvider),
       const ExploreFilters(genres: [28]),
     );
+  });
+
+  test("More filters' Clear drops a category it set", () {
+    final notifier = container.read(exploreFiltersProvider.notifier);
+    notifier.openCategory(ExploreCategory.topRated);
+    notifier.toggleService(8);
+
+    notifier.clearMoreFilters();
+
+    expect(
+      container.read(exploreFiltersProvider),
+      const ExploreFilters(services: [8]),
+    );
+  });
+
+  test("More filters' languages: the common ones first, then the rest A to "
+      "Z in the app's language", () {
+    const common = ['en', 'it', 'ja', 'ko', 'fr', 'es'];
+    final english = container.read(exploreLanguagesProvider);
+    expect(english.take(6), common);
+    expect(english.skip(6), [
+      'zh', 'da', 'nl', 'de', 'hi', 'id', //
+      'pl', 'pt', 'ru', 'sv', 'th', 'tr',
+    ]);
+
+    final italian = ProviderContainer(
+      overrides: [
+        localizationsProvider.overrideWithValue(AppLocalizationsIt()),
+      ],
+    );
+    addTearDown(italian.dispose);
+    final it = italian.read(exploreLanguagesProvider);
+    expect(it.take(6), common);
+    // Tedesco (German) comes late in Italian, not after Danish.
+    expect(it.indexOf('de'), greaterThan(it.indexOf('sv')));
+    expect(it.toSet().length, TmdbConstants.languageCodes.length);
   });
 
   test('a category stays named until one of its own settings changes', () {

@@ -30,6 +30,10 @@ class ExploreChoices {
   /// The From and To lists' years, newest first.
   static List<int> get years => [for (var y = lastYear; y >= firstYear; y--) y];
 
+  /// The original languages More filters lists first; the rest follow,
+  /// A to Z.
+  static const commonLanguages = ['en', 'it', 'ja', 'ko', 'fr', 'es'];
+
   /// TV genres series always leave out: talk, reality and news shows.
   static const seriesLeftOutGenres = [10767, 10764, 10763];
 
@@ -275,6 +279,31 @@ class ExploreFilters {
     final onService =
         type == ExploreType.tv && services.isNotEmpty && toYear == null;
     return fromYear ?? (onService ? ExploreChoices.seriesOnServiceFrom : null);
+  }
+
+  /// How many of More filters' values differ from the defaults (the number
+  /// on its button).
+  int get moreFiltersSet {
+    const d = ExploreFilters();
+    return [
+      order != d.order,
+      minRating != d.minRating,
+      length != d.length,
+      minVotes != d.minVotes,
+      language != d.language,
+    ].where((changed) => changed).length;
+  }
+
+  /// More filters' values back to the defaults; the sentence's words stay.
+  ExploreFilters withoutMoreFilters() {
+    const d = ExploreFilters();
+    return copyWith(
+      order: d.order,
+      minRating: d.minRating,
+      length: d.length,
+      minVotes: d.minVotes,
+      language: null,
+    );
   }
 
   /// True when anything differs from the defaults ("Clear all" is shown).

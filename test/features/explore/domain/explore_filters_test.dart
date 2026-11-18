@@ -116,6 +116,27 @@ void main() {
     );
   });
 
+  test("More filters counts its changed values; Clear puts them back and "
+      "keeps the sentence's words", () {
+    expect(const ExploreFilters(genres: [28]).moreFiltersSet, 0);
+    // 100+ votes is where it starts: Any counts as a change.
+    const set = ExploreFilters(
+      genres: [28],
+      fromYear: 2000,
+      order: ExploreOrder.newest,
+      minRating: 7,
+      length: ExploreLength.under90,
+      minVotes: 0,
+      language: 'ko',
+    );
+    expect(set.moreFiltersSet, 5);
+
+    expect(
+      set.withoutMoreFilters(),
+      const ExploreFilters(genres: [28], fromYear: 2000),
+    );
+  });
+
   group('categories', () {
     test('each opens with its settings in their places', () {
       expect(

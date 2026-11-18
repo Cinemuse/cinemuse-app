@@ -6,13 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'active_filters_list.dart';
-import 'explore_filter_panel.dart';
 import 'explore_filters_button.dart';
+import 'explore_more_filters_sheet.dart';
 import 'explore_sentence_heading.dart';
 import 'explore_words_sheet.dart';
 
 /// The top of Explore's list: Back, the heading sentence (its first word
-/// takes the focus), the Filters button (at the right, or under the
+/// takes the focus), the More filters button (at the right, or under the
 /// sentence on a phone) and the active filter chips.
 class ExploreListHeader extends ConsumerWidget {
   const ExploreListHeader({super.key});
@@ -23,7 +23,8 @@ class ExploreListHeader extends ConsumerWidget {
     final filtersNotifier = ref.read(exploreFiltersProvider.notifier);
     final isCompact = Breakpoints.isCompact(context);
     final filterButton = ExploreFiltersButton(
-      onTap: () => showExploreFilterPanel(context),
+      count: filters.moreFiltersSet,
+      onTap: () => showExploreMoreFiltersSheet(context),
     );
 
     return Column(

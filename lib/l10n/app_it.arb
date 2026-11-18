@@ -1044,6 +1044,18 @@
   "exploreShowMovies": "{count, plural, =1{Mostra 1 film} other{Mostra {count} film}}",
   "exploreShowSeries": "{count, plural, =1{Mostra 1 serie TV} other{Mostra {count} serie TV}}",
   "exploreShow": "Mostra",
-  "exploreNothingFound": "Nessun risultato"
+  "exploreNothingFound": "Nessun risultato",
+  "exploreMoreFilters": "Altri filtri",
+  "exploreClearMoreFilters": "Azzera",
+  "exploreOrderRow": "Ordine",
+  "exploreOrder": "{order, select, popular{Più popolari} topRated{Voto più alto} newest{Più recenti} other{}}",
+  "exploreMinRatingRow": "Voto almeno",
+  "exploreLengthRow": "Durata",
+  "exploreLength": "{length, select, under90{Sotto 90 min} from90To120{90 min – 2 ore} over120{Oltre 2 ore} other{Qualsiasi}}",
+  "exploreMinVotesRow": "Numero di voti",
+  "exploreAtLeast": "{count}+",
+  "exploreLanguageRow": "Lingua originale",
+  "explorePreviousValue": "Precedente",
+  "exploreNextValue": "Successivo"
 }
 

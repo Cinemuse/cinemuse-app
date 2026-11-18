@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
+import 'package:cinemuse_app/core/constants/tmdb_constants.dart';
 import 'package:cinemuse_app/core/error/error_service.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
@@ -83,7 +84,21 @@ class ExploreFiltersNotifier extends Notifier<ExploreFilters> {
 
   /// Null is any language.
   void setLanguage(String? code) => set(state.copyWith(language: code));
+
+  /// More filters' "Clear": the sentence's words stay.
+  void clearMoreFilters() => set(state.withoutMoreFilters());
 }
+
+/// More filters' original languages: the common ones first, then the rest
+/// A to Z by their name in the app's language.
+final exploreLanguagesProvider = Provider.autoDispose<List<String>>((ref) {
+  final l10n = ref.watch(localizationsProvider);
+  final rest = [
+    for (final code in TmdbConstants.languageCodes)
+      if (!ExploreChoices.commonLanguages.contains(code)) code,
+  ]..sort((a, b) => l10n.languageName(a).compareTo(l10n.languageName(b)));
+  return [...ExploreChoices.commonLanguages, ...rest];
+});
 
 final exploreResultsProvider =
     AsyncNotifierProvider<ExploreResultsNotifier, ExploreResults>(

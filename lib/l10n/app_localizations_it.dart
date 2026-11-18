@@ -3171,4 +3171,62 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get exploreNothingFound => 'Nessun risultato';
+
+  @override
+  String get exploreMoreFilters => 'Altri filtri';
+
+  @override
+  String get exploreClearMoreFilters => 'Azzera';
+
+  @override
+  String get exploreOrderRow => 'Ordine';
+
+  @override
+  String exploreOrder(String order) {
+    String _temp0 = intl.Intl.selectLogic(order, {
+      'popular': 'Più popolari',
+      'topRated': 'Voto più alto',
+      'newest': 'Più recenti',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreMinRatingRow => 'Voto almeno';
+
+  @override
+  String get exploreLengthRow => 'Durata';
+
+  @override
+  String exploreLength(String length) {
+    String _temp0 = intl.Intl.selectLogic(length, {
+      'under90': 'Sotto 90 min',
+      'from90To120': '90 min – 2 ore',
+      'over120': 'Oltre 2 ore',
+      'other': 'Qualsiasi',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreMinVotesRow => 'Numero di voti';
+
+  @override
+  String exploreAtLeast(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString+';
+  }
+
+  @override
+  String get exploreLanguageRow => 'Lingua originale';
+
+  @override
+  String get explorePreviousValue => 'Precedente';
+
+  @override
+  String get exploreNextValue => 'Successivo';
 }

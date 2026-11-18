@@ -2,7 +2,6 @@ import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
-import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
@@ -10,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'explore_show_button.dart';
 import 'explore_word_choices.dart';
 
 /// Opens the words sheet at [word].
@@ -44,7 +44,7 @@ class ExploreWordsSheet extends StatelessWidget {
           Expanded(child: _PhoneWords(initialWord: initialWord)),
           Padding(
             padding: padding.add(const EdgeInsets.only(top: 8, bottom: 16)),
-            child: const _ShowButton(),
+            child: const ExploreShowButton(),
           ),
         ],
       );
@@ -58,7 +58,7 @@ class ExploreWordsSheet extends StatelessWidget {
             children: [
               Expanded(child: _Sentence(isCompact: false)),
               SizedBox(width: 24),
-              _ShowButton(),
+              ExploreShowButton(),
             ],
           ),
           const SizedBox(height: 20),
@@ -93,40 +93,6 @@ class _Sentence extends ConsumerWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-/// Closes the sheet; says how many titles the choices find, or, in the
-/// warning colour, that they find none.
-class _ShowButton extends ConsumerWidget {
-  const _ShowButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final results = ref.watch(exploreResultsProvider);
-    final isTv = ref.watch(exploreMediaTypeProvider) == ExploreType.tv;
-    // While a change loads, the last count stays until the new one comes.
-    final count = results.hasError ? null : results.value?.totalCount;
-    if (count == 0) {
-      return ElevatedButton(
-        onPressed: null,
-        child: Text(
-          l10n.exploreNothingFound,
-          style: const TextStyle(color: AppTheme.warning),
-        ),
-      );
-    }
-    return ElevatedButton(
-      onPressed: () => Navigator.of(context).pop(),
-      child: Text(
-        count == null
-            ? l10n.exploreShow
-            : isTv
-            ? l10n.exploreShowSeries(count)
-            : l10n.exploreShowMovies(count),
       ),
     );
   }

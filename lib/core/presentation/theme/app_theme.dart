@@ -486,6 +486,14 @@ class DesktopTypography {
     color: AppTheme.textSecondary,
   );
 
+  /// A settings row's current value: a choice row's, or the one between
+  /// an arrow row's arrows.
+  static const settingsValue = TextStyle(
+    color: AppTheme.accent,
+    fontWeight: FontWeight.w600,
+    fontSize: 14,
+  );
+
   static const captionMeta = TextStyle(
     fontFamily: 'Outfit',
     fontSize: 16,

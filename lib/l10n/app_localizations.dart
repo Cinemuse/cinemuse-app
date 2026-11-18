@@ -5147,6 +5147,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing found'**
   String get exploreNothingFound;
+
+  /// Explore: the button on the wall and over the list, and the title of the sheet it opens (order, rating, length, votes, original language)
+  ///
+  /// In en, this message translates to:
+  /// **'More filters'**
+  String get exploreMoreFilters;
+
+  /// Explore's More filters sheet: puts its values back as they started; the sentence's words stay
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get exploreClearMoreFilters;
+
+  /// Explore's More filters sheet: the row of the list's order
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get exploreOrderRow;
+
+  /// Explore's More filters sheet, Order: the value between the arrows
+  ///
+  /// In en, this message translates to:
+  /// **'{order, select, popular{Most popular} topRated{Highest rated} newest{Newest} other{}}'**
+  String exploreOrder(String order);
+
+  /// Explore's More filters sheet: the row of the lowest rating out of 10
+  ///
+  /// In en, this message translates to:
+  /// **'Rating at least'**
+  String get exploreMinRatingRow;
+
+  /// Explore's More filters sheet: the row of the running time
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get exploreLengthRow;
+
+  /// Explore's More filters sheet, Length: the value between the arrows; kept short (a phone shows about 14 letters)
+  ///
+  /// In en, this message translates to:
+  /// **'{length, select, under90{Under 90 min} from90To120{90 min – 2 h} over120{Over 2 h} other{Any}}'**
+  String exploreLength(String length);
+
+  /// Explore's More filters sheet: the row of the fewest votes a title needs
+  ///
+  /// In en, this message translates to:
+  /// **'Number of votes'**
+  String get exploreMinVotesRow;
+
+  /// Explore's More filters sheet: a rating or a number of votes, at least this much (7+, 1,000+)
+  ///
+  /// In en, this message translates to:
+  /// **'{count}+'**
+  String exploreAtLeast(int count);
+
+  /// Explore's More filters sheet: the row that opens the list of languages
+  ///
+  /// In en, this message translates to:
+  /// **'Original language'**
+  String get exploreLanguageRow;
+
+  /// Explore's More filters sheet: tooltip of the left arrow, which shows the row's previous value
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get explorePreviousValue;
+
+  /// Explore's More filters sheet: tooltip of the right arrow, which shows the row's next value
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get exploreNextValue;
 }
 
 class _AppLocalizationsDelegate

@@ -6,7 +6,8 @@ import 'package:cinemuse_app/features/explore/application/explore_providers.dart
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
-import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filter_panel.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filters_button.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_wall_tiles.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
@@ -276,8 +277,8 @@ void main() {
     expect(find.text('Person 1'), findsOneWidget);
   });
 
-  testWidgets("the wall's Filters opens the list of every film with the "
-      'filter panel', (tester) async {
+  testWidgets("the wall's More filters opens the list of every film with "
+      'the More filters sheet', (tester) async {
     _window(tester, const Size(1600, 1000));
     final tmdb = _PagedTmdbService();
     final container = _container(tmdb);
@@ -285,36 +286,39 @@ void main() {
     container.read(exploreFiltersProvider.notifier).toggleService(8);
     await _pumpExplore(tester, tmdb, container: container);
 
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.text('More filters'));
     await _settle(tester);
 
     expect(find.byType(ExploreListScreen), findsOneWidget);
-    expect(find.byType(ExploreFilterPanel), findsOneWidget);
+    expect(find.byType(ExploreMoreFiltersSheet), findsOneWidget);
     expect(container.read(exploreFiltersProvider), const ExploreFilters());
   });
 
-  testWidgets('phone: two pictures a row, Filters under the heading; TV: six '
-      'a row', (tester) async {
-    _window(tester, const Size(360, 800));
-    final tmdb = _PagedTmdbService();
-    await _pumpExplore(tester, tmdb);
+  testWidgets(
+    'phone: two pictures a row, More filters under the heading; TV: six '
+    'a row',
+    (tester) async {
+      _window(tester, const Size(360, 800));
+      final tmdb = _PagedTmdbService();
+      await _pumpExplore(tester, tmdb);
 
-    Rect rectOf(String label) =>
-        tester.getRect(find.text(label, skipOffstage: false));
-    // Action, Comedy, Thriller: the third starts the second row.
-    expect(rectOf('Comedy').top, rectOf('Action').top);
-    expect(rectOf('Thriller').top, greaterThan(rectOf('Action').bottom));
-    expect(rectOf('Thriller').left, rectOf('Action').left);
-    expect(rectOf('Filters').top, greaterThan(rectOf('films').bottom));
+      Rect rectOf(String label) =>
+          tester.getRect(find.text(label, skipOffstage: false));
+      // Action, Comedy, Thriller: the third starts the second row.
+      expect(rectOf('Comedy').top, rectOf('Action').top);
+      expect(rectOf('Thriller').top, greaterThan(rectOf('Action').bottom));
+      expect(rectOf('Thriller').left, rectOf('Action').left);
+      expect(rectOf('More filters').top, greaterThan(rectOf('films').bottom));
 
-    _window(tester, const Size(1920, 1080));
-    await _settle(tester);
-    // The sixth closes the first row; Drama, the seventh, starts the next.
-    expect(rectOf('Sci-Fi').top, rectOf('Action').top);
-    expect(rectOf('Drama').left, rectOf('Action').left);
-    expect(rectOf('Drama').top, greaterThan(rectOf('Action').bottom));
-    expect(rectOf('Filters').top, lessThan(rectOf('films').bottom));
-  });
+      _window(tester, const Size(1920, 1080));
+      await _settle(tester);
+      // The sixth closes the first row; Drama, the seventh, starts the next.
+      expect(rectOf('Sci-Fi').top, rectOf('Action').top);
+      expect(rectOf('Drama').left, rectOf('Action').left);
+      expect(rectOf('Drama').top, greaterThan(rectOf('Action').bottom));
+      expect(rectOf('More filters').top, lessThan(rectOf('films').bottom));
+    },
+  );
 
   testWidgets('a service fills its tenth of the row; a category is as wide '
       'as its name', (tester) async {
@@ -366,6 +370,31 @@ void main() {
     await tester.tap(find.byTooltip('Add a word'));
     await _settle(tester);
     expect(isFocused(find.text('What')), isTrue);
+  });
+
+  testWidgets("the list's More filters says how many of its filters are "
+      'changed', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+    await _press(tester, 'Heists');
+    Finder badge(String count) => find.descendant(
+      of: find.byType(ExploreFiltersButton),
+      matching: find.text(count),
+    );
+    expect(badge('0'), findsNothing);
+
+    await tester.tap(find.text('More filters'));
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+
+    expect(find.byType(ExploreMoreFiltersSheet), findsNothing);
+    expect(badge('2'), findsOneWidget);
   });
 
   testWidgets('on a big window, the list loads pages by itself until the '

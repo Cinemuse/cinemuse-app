@@ -159,11 +159,7 @@ class _SettingsChoiceTileState<T> extends State<SettingsChoiceTile<T>> {
             current,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppTheme.accent,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
+            style: DesktopTypography.settingsValue,
           );
     final chevron = AnimatedRotation(
       turns: _isOpen ? 0.25 : 0,

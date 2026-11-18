@@ -5,16 +5,16 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../widgets/explore_filter_panel.dart';
+import '../widgets/explore_more_filters_sheet.dart';
 import '../widgets/explore_list_header.dart';
 import '../widgets/explore_results_view.dart';
 
 /// The list a wall button opens, over Explore: Back returns to the wall.
 class ExploreListScreen extends ConsumerStatefulWidget {
-  /// Opens the filter panel at once (the wall's Filters button).
-  final bool showFiltersOnOpen;
+  /// Opens More filters at once (the wall's More filters button).
+  final bool showMoreFiltersOnOpen;
 
-  const ExploreListScreen({super.key, this.showFiltersOnOpen = false});
+  const ExploreListScreen({super.key, this.showMoreFiltersOnOpen = false});
 
   @override
   ConsumerState<ExploreListScreen> createState() => _ExploreListScreenState();
@@ -26,9 +26,9 @@ class _ExploreListScreenState extends ConsumerState<ExploreListScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.showFiltersOnOpen) {
+    if (widget.showMoreFiltersOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showExploreFilterPanel(context).ignore();
+        if (mounted) showExploreMoreFiltersSheet(context).ignore();
       });
     }
   }
