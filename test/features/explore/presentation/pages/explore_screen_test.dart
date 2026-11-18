@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_sc
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filter_panel.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_wall_tiles.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
@@ -313,6 +314,34 @@ void main() {
     expect(rectOf('Drama').left, rectOf('Action').left);
     expect(rectOf('Drama').top, greaterThan(rectOf('Action').bottom));
     expect(rectOf('Filters').top, lessThan(rectOf('films').bottom));
+  });
+
+  testWidgets('a service fills its tenth of the row; a category is as wide '
+      'as its name', (tester) async {
+    _window(tester, const Size(1920, 1080));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+
+    final service = find.ancestor(
+      of: find.text('Netflix'),
+      matching: find.byType(ExploreServiceTile),
+    );
+    final grid = find.ancestor(
+      of: service,
+      matching: find.byType(ExploreTileGrid),
+    );
+    final gridWidth = tester.getSize(grid).width;
+    // Ten a row, 12 apart.
+    expect(
+      tester.getSize(service).width,
+      closeTo((gridWidth - 9 * 12) / 10, 1),
+    );
+
+    final category = find.ancestor(
+      of: find.text('Top rated'),
+      matching: find.byType(ExploreTextTile),
+    );
+    expect(tester.getSize(category).width, lessThan(gridWidth / 4));
   });
 
   testWidgets('the list: the heading says the choices; a word opens the '

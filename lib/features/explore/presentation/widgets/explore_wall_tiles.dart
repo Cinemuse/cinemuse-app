@@ -110,7 +110,9 @@ class ExploreServiceTile extends StatelessWidget {
       onTap: onTap,
       scale: 1.05,
       borderRadius: AppTheme.radius12,
+      // Passthrough: the tile keeps the width its grid cell gives it.
       child: Stack(
+        fit: StackFit.passthrough,
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
@@ -187,6 +189,7 @@ class ExploreTextTile extends StatelessWidget {
           border: AppTheme.border,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (isPicked) ...[
