@@ -87,17 +87,20 @@ class ExplorePictureTile extends StatelessWidget {
   }
 }
 
-/// A service's logo with its name under it.
+/// A service's logo with its name under it; [isPicked] fills it with the
+/// brand colour and ticks it (the words sheet).
 class ExploreServiceTile extends StatelessWidget {
   final String name;
   final String? logoUrl;
   final VoidCallback onTap;
+  final bool isPicked;
 
   const ExploreServiceTile({
     super.key,
     required this.name,
     required this.logoUrl,
     required this.onTap,
+    this.isPicked = false,
   });
 
   @override
@@ -107,52 +110,69 @@ class ExploreServiceTile extends StatelessWidget {
       onTap: onTap,
       scale: 1.05,
       borderRadius: AppTheme.radius12,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: AppTheme.radius12,
-          border: Border.all(color: AppTheme.borderSubtle),
-        ),
-        child: Column(
-          children: [
-            FractionallySizedBox(
-              widthFactor: 0.6,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                  borderRadius: AppTheme.radiusMd,
-                  child: logoUrl == null
-                      ? const SizedBox.shrink()
-                      : CachedNetworkImage(
-                          imageUrl: logoUrl,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => const SizedBox.shrink(),
-                        ),
+      child: Stack(
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            decoration: _tileDecoration(
+              isPicked: isPicked,
+              border: AppTheme.borderSubtle,
+            ),
+            child: Column(
+              children: [
+                FractionallySizedBox(
+                  widthFactor: 0.6,
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: ClipRRect(
+                      borderRadius: AppTheme.radiusMd,
+                      child: logoUrl == null
+                          ? const SizedBox.shrink()
+                          : CachedNetworkImage(
+                              imageUrl: logoUrl,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: isPicked
+                      ? DesktopTypography.exploreTileCaption.copyWith(
+                          color: AppTheme.textWhite,
+                          fontWeight: FontWeight.w700,
+                        )
+                      : DesktopTypography.exploreTileCaption,
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: DesktopTypography.exploreTileCaption,
-            ),
-          ],
-        ),
+          ),
+          if (isPicked)
+            const Positioned(top: 6, left: 6, child: _PickedTick(size: 14)),
+        ],
       ),
     );
   }
 }
 
-/// A word alone on a button (categories, decades).
+/// A word alone on a button (categories, decades, and the words sheet's
+/// choices); [isPicked] fills it with the brand colour and ticks it.
 class ExploreTextTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
+  final bool isPicked;
 
-  const ExploreTextTile({super.key, required this.label, required this.onTap});
+  const ExploreTextTile({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.isPicked = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -162,19 +182,87 @@ class ExploreTextTile extends StatelessWidget {
       borderRadius: AppTheme.radius12,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: AppTheme.radius12,
-          border: Border.all(color: AppTheme.border),
+        decoration: _tileDecoration(
+          isPicked: isPicked,
+          border: AppTheme.border,
         ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: DesktopTypography.exploreTileLabel,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (isPicked) ...[
+              const _PickedTick(size: 16),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DesktopTypography.exploreTileLabel,
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// A button's box: the surface, or the brand colour once picked.
+BoxDecoration _tileDecoration({
+  required bool isPicked,
+  required Color border,
+}) => BoxDecoration(
+  color: isPicked ? AppTheme.accent : AppTheme.surface,
+  borderRadius: AppTheme.radius12,
+  border: Border.all(color: isPicked ? AppTheme.accent : border),
+);
+
+class _PickedTick extends StatelessWidget {
+  final double size;
+
+  const _PickedTick({required this.size});
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.check, size: size, color: AppTheme.textWhite);
+}
+
+/// Rows of [columns] equal buttons; the last row keeps the same widths.
+class ExploreTileGrid extends StatelessWidget {
+  final int columns;
+  final double gap;
+  final List<Widget> children;
+
+  const ExploreTileGrid({
+    super.key,
+    required this.columns,
+    required this.gap,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var start = 0; start < children.length; start += columns) ...[
+          if (start > 0) SizedBox(height: gap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = start; i < start + columns; i++) ...[
+                if (i > start) SizedBox(width: gap),
+                Expanded(
+                  child: i < children.length
+                      ? children[i]
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

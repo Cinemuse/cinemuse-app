@@ -8,8 +8,6 @@ import 'range_filters_section.dart';
 import 'sort_filter_section.dart';
 import 'watch_provider_filter_section.dart';
 
-// TODO: the heading's words open the words sheet at their word, once it
-// is built; until then they open this panel too.
 /// Opens [ExploreFilterPanel] in a bottom sheet.
 Future<void> showExploreFilterPanel(BuildContext context) =>
     AppBottomSheet.show(

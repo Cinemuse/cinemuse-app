@@ -1322,6 +1322,37 @@
     "placeholders": {
       "year": { "type": "String" }
     }
-  }
+  },
+  "exploreWordName": "{word, select, what{What} country{Country} theme{Theme} service{Service} when{When} other{}}",
+  "@exploreWordName": {
+    "description": "The name of one of the five words of Explore's sentence, as a title in the words sheet",
+    "placeholders": {
+      "word": { "type": "String" }
+    }
+  },
+  "exploreAny": "Any",
+  "@exploreAny": { "description": "Explore's words sheet: a word with nothing picked, and the first choice of the From and To year lists" },
+  "exploreFromYearRow": "From",
+  "@exploreFromYearRow": { "description": "Explore's words sheet, When: the row that opens the list of the first year" },
+  "exploreToYearRow": "To",
+  "@exploreToYearRow": { "description": "Explore's words sheet, When: the row that opens the list of the last year" },
+  "exploreShowMovies": "{count, plural, =1{Show 1 film} other{Show {count} films}}",
+  "@exploreShowMovies": {
+    "description": "Explore's words sheet: the button that closes it, with how many films the choices find",
+    "placeholders": {
+      "count": { "type": "int", "format": "decimalPattern" }
+    }
+  },
+  "exploreShowSeries": "{count, plural, =1{Show 1 series} other{Show {count} series}}",
+  "@exploreShowSeries": {
+    "description": "Explore's words sheet: the button that closes it, with how many series the choices find",
+    "placeholders": {
+      "count": { "type": "int", "format": "decimalPattern" }
+    }
+  },
+  "exploreShow": "Show",
+  "@exploreShow": { "description": "Explore's words sheet: the closing button while the count is loading or unknown" },
+  "exploreNothingFound": "Nothing found",
+  "@exploreNothingFound": { "description": "Explore's words sheet, in the warning colour: the choices find no title" }
 }
 

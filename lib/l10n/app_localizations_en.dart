@@ -3052,4 +3052,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String exploreBeforeYearName(String year) {
     return 'Before $year';
   }
+
+  @override
+  String exploreWordName(String word) {
+    String _temp0 = intl.Intl.selectLogic(word, {
+      'what': 'What',
+      'country': 'Country',
+      'theme': 'Theme',
+      'service': 'Service',
+      'when': 'When',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreAny => 'Any';
+
+  @override
+  String get exploreFromYearRow => 'From';
+
+  @override
+  String get exploreToYearRow => 'To';
+
+  @override
+  String exploreShowMovies(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $countString films',
+      one: 'Show 1 film',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreShowSeries(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $countString series',
+      one: 'Show 1 series',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreShow => 'Show';
+
+  @override
+  String get exploreNothingFound => 'Nothing found';
 }

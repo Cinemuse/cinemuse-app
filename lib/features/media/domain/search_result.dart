@@ -2,8 +2,9 @@ import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/person.dart';
 
 /// One page of a TMDB list, with TMDB's page count so callers know when to
-/// stop loading more.
-typedef TmdbPage<T> = ({List<T> results, int totalPages});
+/// stop loading more, and its count of every result (Explore's "Show 24
+/// films").
+typedef TmdbPage<T> = ({List<T> results, int totalPages, int totalResults});
 
 /// One result of a list that mixes titles and people (the search, Explore).
 sealed class SearchResult {

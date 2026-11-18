@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/error_service.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import '../domain/explore_filters.dart';
+import 'explore_sentence.dart';
 import '../domain/explore_type.dart';
 
 // Not autoDispose: Explore keeps its tab and filters while the user is on
@@ -63,6 +65,14 @@ class ExploreFiltersNotifier extends Notifier<ExploreFilters> {
   void setYears(int? from, int? to) =>
       set(state.copyWith(fromYear: from, toYear: to));
 
+  /// Null is "Before 1960".
+  void toggleDecade(int? decade) => set(state.toggleDecade(decade));
+
+  /// Null is any year.
+  void setFromYear(int? year) => set(state.withFromYear(year));
+
+  void setToYear(int? year) => set(state.withToYear(year));
+
   void setOrder(ExploreOrder order) => set(state.copyWith(order: order));
 
   void setMinRating(int rating) => set(state.copyWith(minRating: rating));
@@ -86,12 +96,17 @@ class ExploreResults {
   final List<SearchResult> items;
   final bool hasMore;
 
+  /// Every title TMDB found, not only the pages loaded (the words sheet's
+  /// "Show 24 films").
+  final int totalCount;
+
   /// A next page is loading (shows the spinner under the grid).
   final bool isLoadingMore;
 
   const ExploreResults({
     required this.items,
     required this.hasMore,
+    required this.totalCount,
     this.isLoadingMore = false,
   });
 }
@@ -123,6 +138,7 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
       return ExploreResults(
         items: [for (final p in people.results) PersonResult(p)],
         hasMore: page < people.totalPages,
+        totalCount: people.totalResults,
       );
     }
     final f = _filters;
@@ -147,6 +163,7 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
     return ExploreResults(
       items: [for (final t in titles.results) TitleResult(t)],
       hasMore: page < titles.totalPages,
+      totalCount: titles.totalResults,
     );
   }
 
@@ -161,7 +178,12 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
 
     final generation = _generation;
     state = AsyncData(
-      ExploreResults(items: current.items, hasMore: true, isLoadingMore: true),
+      ExploreResults(
+        items: current.items,
+        hasMore: true,
+        totalCount: current.totalCount,
+        isLoadingMore: true,
+      ),
     );
 
     try {
@@ -172,6 +194,7 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
         ExploreResults(
           items: [...current.items, ...next.items],
           hasMore: next.hasMore,
+          totalCount: current.totalCount,
         ),
       );
     } catch (e, st) {
@@ -205,3 +228,32 @@ final exploreServicesProvider = FutureProvider<List<WatchProvider>>((
   );
   return exploreServices(providers);
 });
+
+/// The list's heading sentence for the current choices, in the app's
+/// language: the heading and the words sheet show the same one.
+final exploreSentenceProvider =
+    Provider.autoDispose<List<ExploreSentencePiece>>((ref) {
+      final services = ref.watch(exploreServicesProvider).value ?? const [];
+      return ExploreSentence.build(
+        filters: ref.watch(exploreFiltersProvider),
+        type: ref.watch(exploreMediaTypeProvider),
+        l10n: ref.watch(localizationsProvider),
+        serviceNames: {for (final s in services) s.id: s.name},
+      );
+    });
+
+/// The word the sheet opens at from the "+": the first not chosen yet,
+/// else the first.
+ExploreWord exploreWordToAdd(ExploreFilters f) {
+  final unset = {
+    ExploreWord.what: f.genres.isEmpty,
+    ExploreWord.country: f.countries.isEmpty,
+    ExploreWord.theme: f.themes.isEmpty,
+    ExploreWord.service: f.services.isEmpty,
+    ExploreWord.when: f.fromYear == null && f.toYear == null,
+  };
+  return ExploreWord.values.firstWhere(
+    (w) => unset[w]!,
+    orElse: () => ExploreWord.what,
+  );
+}

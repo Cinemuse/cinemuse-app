@@ -4,6 +4,7 @@ import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/error/error_service.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
+import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
@@ -59,6 +60,7 @@ class _FlakyTmdbService extends TmdbService {
         }),
       ],
       totalPages: 5,
+      totalResults: 87,
     );
   }
 
@@ -72,6 +74,7 @@ class _FlakyTmdbService extends TmdbService {
       }),
     ],
     totalPages: 1,
+    totalResults: 1,
   );
 }
 
@@ -119,7 +122,7 @@ class _RegionTmdbService extends TmdbService {
       'toYear': toYear,
       'watchProviders': watchProviders,
     };
-    return (results: <MediaItem>[], totalPages: 1);
+    return (results: <MediaItem>[], totalPages: 1, totalResults: 0);
   }
 
   @override
@@ -358,5 +361,53 @@ void main() {
       'Amazon Prime Video',
       'Crunchyroll',
     ]);
+  });
+
+  test('the list keeps TMDB\'s count of every title, not only the pages '
+      'loaded', () async {
+    final notifier = container.read(exploreResultsProvider.notifier);
+    await container.read(exploreResultsProvider.future);
+    expect(container.read(exploreResultsProvider).value!.totalCount, 87);
+
+    await notifier.fetchNextPage();
+
+    final results = container.read(exploreResultsProvider).value!;
+    expect(results.items, hasLength(2));
+    expect(results.totalCount, 87);
+  });
+
+  test('the sentence follows the choices', () {
+    final filters = container.read(exploreFiltersProvider.notifier);
+    filters.toggleGenre(53);
+    filters.toggleTheme(ExploreTheme.revenge);
+
+    expect(container.read(exploreSentenceProvider).map((p) => p.text), [
+      'Thrillers',
+      'about revenge',
+    ]);
+  });
+
+  test('the "+" opens the sheet at the first word not chosen yet', () {
+    expect(exploreWordToAdd(const ExploreFilters()), ExploreWord.what);
+    expect(
+      exploreWordToAdd(const ExploreFilters(genres: [53], countries: ['KR'])),
+      ExploreWord.theme,
+    );
+    expect(
+      exploreWordToAdd(const ExploreFilters(genres: [53], toYear: 1959)),
+      ExploreWord.country,
+    );
+    expect(
+      exploreWordToAdd(
+        const ExploreFilters(
+          genres: [53],
+          countries: ['KR'],
+          themes: [ExploreTheme.revenge],
+          services: [8],
+          fromYear: 2000,
+        ),
+      ),
+      ExploreWord.what,
+    );
   });
 }

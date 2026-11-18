@@ -345,7 +345,7 @@ class TmdbService {
     int page = 1,
   }) async {
     if (query.isEmpty) {
-      return (results: <SearchResult>[], totalPages: 0);
+      return (results: <SearchResult>[], totalPages: 0, totalResults: 0);
     }
     final data = await _get('/search/multi', {
       'language': _language,
@@ -366,6 +366,7 @@ class TmdbService {
       data['results'],
     ).map(read).toList(),
     totalPages: (data['total_pages'] as num?)?.toInt() ?? page,
+    totalResults: (data['total_results'] as num?)?.toInt() ?? 0,
   );
 
   /// One page of [type]'s titles (movie or tv) that match the filters.

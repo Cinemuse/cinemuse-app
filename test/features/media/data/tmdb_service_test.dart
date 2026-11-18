@@ -161,12 +161,13 @@ void main() {
     final adapter = _FakeAdapter(
       body:
           '{"results": [{"id": 1399, "name": "Game of Thrones"}], '
-          '"total_pages": 7}',
+          '"total_pages": 7, "total_results": 131}',
     );
 
     final page = await _service(adapter).discover(type: 'tv', page: 2);
 
     expect(page.totalPages, 7);
+    expect(page.totalResults, 131);
     expect(page.results.single.tmdbId, 1399);
     expect(page.results.single.mediaType, MediaKind.tv);
     expect(adapter.lastRequest!.path, endsWith('/discover/tv'));

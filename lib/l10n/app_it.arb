@@ -1036,6 +1036,14 @@
   "exploreThemeName": "{theme, select, superheroes{Supereroi} heists{Rapine} timeTravel{Viaggi nel tempo} trueStories{Storie vere} dystopias{Distopie} comingOfAge{Crescere} roadTrips{On the road} serialKillers{Serial killer} space{Nello spazio} zombies{Zombie} revenge{Vendetta} darkComedies{Commedie nere} other{}}",
   "exploreCountryName": "{country, select, IT{Italia} US{USA} GB{Regno Unito} FR{Francia} ES{Spagna} KR{Corea del Sud} JP{Giappone} IN{India} other{{country}}}",
   "exploreDecadeName": "{decade, select, 1960{Anni '60} 1970{Anni '70} 1980{Anni '80} 1990{Anni '90} other{Anni {decade}}}",
-  "exploreBeforeYearName": "Prima del {year}"
+  "exploreBeforeYearName": "Prima del {year}",
+  "exploreWordName": "{word, select, what{Cosa} country{Paese} theme{Tema} service{Servizio} when{Quando} other{}}",
+  "exploreAny": "Qualsiasi",
+  "exploreFromYearRow": "Dal",
+  "exploreToYearRow": "Al",
+  "exploreShowMovies": "{count, plural, =1{Mostra 1 film} other{Mostra {count} film}}",
+  "exploreShowSeries": "{count, plural, =1{Mostra 1 serie TV} other{Mostra {count} serie TV}}",
+  "exploreShow": "Mostra",
+  "exploreNothingFound": "Nessun risultato"
 }
 

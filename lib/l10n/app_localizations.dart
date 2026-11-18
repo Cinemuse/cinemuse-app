@@ -5099,6 +5099,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Before {year}'**
   String exploreBeforeYearName(String year);
+
+  /// The name of one of the five words of Explore's sentence, as a title in the words sheet
+  ///
+  /// In en, this message translates to:
+  /// **'{word, select, what{What} country{Country} theme{Theme} service{Service} when{When} other{}}'**
+  String exploreWordName(String word);
+
+  /// Explore's words sheet: a word with nothing picked, and the first choice of the From and To year lists
+  ///
+  /// In en, this message translates to:
+  /// **'Any'**
+  String get exploreAny;
+
+  /// Explore's words sheet, When: the row that opens the list of the first year
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get exploreFromYearRow;
+
+  /// Explore's words sheet, When: the row that opens the list of the last year
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get exploreToYearRow;
+
+  /// Explore's words sheet: the button that closes it, with how many films the choices find
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 film} other{Show {count} films}}'**
+  String exploreShowMovies(int count);
+
+  /// Explore's words sheet: the button that closes it, with how many series the choices find
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 series} other{Show {count} series}}'**
+  String exploreShowSeries(int count);
+
+  /// Explore's words sheet: the closing button while the count is loading or unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get exploreShow;
+
+  /// Explore's words sheet, in the warning colour: the choices find no title
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get exploreNothingFound;
 }
 
 class _AppLocalizationsDelegate

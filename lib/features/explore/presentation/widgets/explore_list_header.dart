@@ -1,6 +1,5 @@
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
-import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +9,7 @@ import 'active_filters_list.dart';
 import 'explore_filter_panel.dart';
 import 'explore_filters_button.dart';
 import 'explore_sentence_heading.dart';
+import 'explore_words_sheet.dart';
 
 /// The top of Explore's list: Back, the heading sentence (its first word
 /// takes the focus), the Filters button (at the right, or under the
@@ -50,29 +50,28 @@ class ExploreListHeader extends ConsumerWidget {
   }
 }
 
-/// The sentence written from the current choices.
+/// The sentence written from the current choices; a word, or the "+",
+/// opens the words sheet.
 class _SentenceHeading extends ConsumerWidget {
   const _SentenceHeading();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final filters = ref.watch(exploreFiltersProvider);
-    final services = ref.watch(exploreServicesProvider).value ?? const [];
-    final category = filters.category;
+    final category = ref.watch(
+      exploreFiltersProvider.select((f) => f.category),
+    );
     return ExploreSentenceHeading(
       autofocus: true,
-      pieces: ExploreSentence.build(
-        filters: filters,
-        type: ref.watch(exploreMediaTypeProvider),
-        l10n: l10n,
-        serviceNames: {for (final s in services) s.id: s.name},
-      ),
+      pieces: ref.watch(exploreSentenceProvider),
       categoryName: category == null
           ? null
           : l10n.exploreCategoryName(category.name),
-      onWordPressed: (_) => showExploreFilterPanel(context),
-      onAddPressed: () => showExploreFilterPanel(context),
+      onWordPressed: (word) => showExploreWordsSheet(context, word),
+      onAddPressed: () => showExploreWordsSheet(
+        context,
+        exploreWordToAdd(ref.read(exploreFiltersProvider)),
+      ),
     );
   }
 }

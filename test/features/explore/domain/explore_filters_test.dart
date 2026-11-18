@@ -157,4 +157,41 @@ void main() {
       expect(newest.minVotes, 1000);
     });
   });
+
+  test('a decade button sets "when", and pressed again clears it; one '
+      'decade at a time', () {
+    final nineties = const ExploreFilters().toggleDecade(1990);
+    expect((nineties.fromYear, nineties.toYear), (1990, 1999));
+    expect(nineties.isDecade(1990), isTrue);
+    expect(nineties.isDecade(2000), isFalse);
+
+    final older = nineties.toggleDecade(null);
+    expect((older.fromYear, older.toYear), (null, 1959));
+    expect(older.isDecade(null), isTrue);
+
+    final cleared = older.toggleDecade(null);
+    expect((cleared.fromYear, cleared.toYear), (null, null));
+    // From 1990 alone is not the 90s button.
+    expect(const ExploreFilters(fromYear: 1990).isDecade(1990), isFalse);
+  });
+
+  test('From and To never cross: one moves the other along', () {
+    const f = ExploreFilters(fromYear: 1990, toYear: 1999);
+
+    final laterFrom = f.withFromYear(2005);
+    expect((laterFrom.fromYear, laterFrom.toYear), (2005, 2005));
+    final earlierTo = f.withToYear(1980);
+    expect((earlierTo.fromYear, earlierTo.toYear), (1980, 1980));
+    final inside = f.withFromYear(1995);
+    expect((inside.fromYear, inside.toYear), (1995, 1999));
+    final anyFrom = f.withFromYear(null);
+    expect((anyFrom.fromYear, anyFrom.toYear), (null, 1999));
+  });
+
+  test('the year lists go from next year down to 1900', () {
+    final years = ExploreChoices.years;
+    expect(years.first, DateTime.now().year + 1);
+    expect(years.last, 1900);
+    expect(years, hasLength(DateTime.now().year + 2 - 1900));
+  });
 }

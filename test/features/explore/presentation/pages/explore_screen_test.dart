@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_sc
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filter_panel.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
@@ -35,6 +36,9 @@ class _PagedTmdbService extends TmdbService {
 
   final requestedPages = <int>[];
 
+  // What TMDB says it found in all, for "Show 24 films".
+  int totalResults = 200;
+
   @override
   Future<List<WatchProvider>> getWatchProviders(
     String type,
@@ -47,6 +51,7 @@ class _PagedTmdbService extends TmdbService {
       PersonSummary.fromTmdbMap({'id': page, 'name': 'Person $page'}),
     ],
     totalPages: 1,
+    totalResults: 1,
   );
 
   @override
@@ -79,6 +84,7 @@ class _PagedTmdbService extends TmdbService {
           }),
       ],
       totalPages: 10,
+      totalResults: totalResults,
     );
   }
 }
@@ -309,19 +315,28 @@ void main() {
     expect(rectOf('Filters').top, lessThan(rectOf('films').bottom));
   });
 
-  testWidgets('the list: the heading says the choices; the + opens the '
-      'filters', (tester) async {
+  testWidgets('the list: the heading says the choices; a word opens the '
+      'words sheet at it, the + at the first word not chosen', (tester) async {
     _window(tester, const Size(1600, 1000));
     final tmdb = _PagedTmdbService();
     await _pumpExplore(tester, tmdb);
 
-    await _press(tester, 'Top rated');
-    expect(find.text('Top rated'), findsOneWidget);
+    await _press(tester, 'Heists');
     expect(find.text('Movies'), findsOneWidget);
+
+    await tester.tap(find.text('about heists'));
+    await _settle(tester);
+    expect(find.byType(ExploreWordsSheet), findsOneWidget);
+    expect(isFocused(find.text('Theme')), isTrue);
+    expect(find.text('Show 200 films'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    expect(find.byType(ExploreWordsSheet), findsNothing);
 
     await tester.tap(find.byTooltip('Add a word'));
     await _settle(tester);
-    expect(find.byType(ExploreFilterPanel), findsOneWidget);
+    expect(isFocused(find.text('What')), isTrue);
   });
 
   testWidgets('on a big window, the list loads pages by itself until the '

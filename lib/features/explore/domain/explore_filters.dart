@@ -27,6 +27,9 @@ class ExploreChoices {
   static const firstYear = 1900;
   static int get lastYear => DateTime.now().year + 1;
 
+  /// The From and To lists' years, newest first.
+  static List<int> get years => [for (var y = lastYear; y >= firstYear; y--) y];
+
   /// TV genres series always leave out: talk, reality and news shows.
   static const seriesLeftOutGenres = [10767, 10764, 10763];
 
@@ -222,6 +225,33 @@ class ExploreFilters {
       copyWith(themes: _toggled(themes, theme));
   ExploreFilters toggleService(int providerId) =>
       copyWith(services: _toggled(services, providerId));
+
+  /// Whether "when" is exactly [decade]'s button (null is "Before 1960").
+  bool isDecade(int? decade) {
+    final d = ExploreChoices.forDecade(decade);
+    return fromYear == d.fromYear && toYear == d.toYear;
+  }
+
+  /// One decade at a time: its button sets "when", pressed again clears it.
+  ExploreFilters toggleDecade(int? decade) {
+    if (isDecade(decade)) return copyWith(fromYear: null, toYear: null);
+    final d = ExploreChoices.forDecade(decade);
+    return copyWith(fromYear: d.fromYear, toYear: d.toYear);
+  }
+
+  /// "From" past "To" moves "To" along, so the years never cross.
+  ExploreFilters withFromYear(int? year) {
+    final to = toYear;
+    final crosses = year != null && to != null && year > to;
+    return copyWith(fromYear: year, toYear: crosses ? year : to);
+  }
+
+  /// "To" before "From" moves "From" along.
+  ExploreFilters withToYear(int? year) {
+    final from = fromYear;
+    final crosses = year != null && from != null && year < from;
+    return copyWith(toYear: year, fromYear: crosses ? year : from);
+  }
 
   static List<T> _toggled<T>(List<T> list, T value) => list.contains(value)
       ? list.where((v) => v != value).toList()

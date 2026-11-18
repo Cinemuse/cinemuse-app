@@ -43,7 +43,7 @@ class ExploreWall extends ConsumerWidget {
         final gap = isWide ? 12.0 : 8.0;
 
         Widget pictures(List<ExplorePictureTile> tiles) =>
-            _TileGrid(columns: pictureColumns, gap: gap, children: tiles);
+            ExploreTileGrid(columns: pictureColumns, gap: gap, children: tiles);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +51,7 @@ class ExploreWall extends ConsumerWidget {
             _Section(
               title: l10n.exploreWallServices,
               child: services.when(
-                data: (list) => _TileGrid(
+                data: (list) => ExploreTileGrid(
                   columns: isWide ? 10 : 5,
                   gap: gap,
                   children: [
@@ -118,7 +118,7 @@ class ExploreWall extends ConsumerWidget {
             ),
             _Section(
               title: l10n.exploreWallDecades,
-              child: _TileGrid(
+              child: ExploreTileGrid(
                 columns: isWide ? 8 : 4,
                 gap: gap,
                 children: [
@@ -172,43 +172,6 @@ class _Section extends StatelessWidget {
           child,
         ],
       ),
-    );
-  }
-}
-
-/// Rows of [columns] equal buttons; the last row keeps the same widths.
-class _TileGrid extends StatelessWidget {
-  final int columns;
-  final double gap;
-  final List<Widget> children;
-
-  const _TileGrid({
-    required this.columns,
-    required this.gap,
-    required this.children,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var start = 0; start < children.length; start += columns) ...[
-          if (start > 0) SizedBox(height: gap),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = start; i < start + columns; i++) ...[
-                if (i > start) SizedBox(width: gap),
-                Expanded(
-                  child: i < children.length
-                      ? children[i]
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ],
     );
   }
 }

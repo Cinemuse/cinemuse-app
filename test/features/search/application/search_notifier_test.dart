@@ -18,6 +18,7 @@ typedef _Page = TmdbPage<SearchResult>;
 _Page _tmdbPage(List<Map<String, dynamic>> results, {int totalPages = 1}) => (
   results: results.map(SearchResult.fromTmdbMap).toList(),
   totalPages: totalPages,
+  totalResults: results.length,
 );
 
 /// The name a title result shows.
