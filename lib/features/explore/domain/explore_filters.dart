@@ -17,6 +17,11 @@ class ExploreChoices {
   static const decades = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   static const olderUpTo = 1959;
 
+  /// The choices a decade button starts the list with; null is "Older".
+  static ExploreFilters forDecade(int? decade) => decade == null
+      ? const ExploreFilters(toYear: olderUpTo)
+      : ExploreFilters(fromYear: decade, toYear: decade + 9);
+
   /// The year lists' limits: up to next year, so announced titles can be
   /// found too.
   static const firstYear = 1900;

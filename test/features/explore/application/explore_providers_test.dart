@@ -311,6 +311,20 @@ void main() {
     });
   });
 
+  test('a wall button starts a new list: the old choices are gone', () {
+    final notifier = container.read(exploreFiltersProvider.notifier);
+    notifier.openCategory(ExploreCategory.topRated);
+    notifier.toggleService(8);
+    notifier.setLanguage('ko');
+
+    notifier.start(const ExploreFilters(genres: [28]));
+
+    expect(
+      container.read(exploreFiltersProvider),
+      const ExploreFilters(genres: [28]),
+    );
+  });
+
   test('a category stays named until one of its own settings changes', () {
     final notifier = container.read(exploreFiltersProvider.notifier);
     notifier.openCategory(ExploreCategory.topRated);

@@ -1024,6 +1024,18 @@
   "exploreInYear": "del {year}",
   "exploreYearRange": "dal {from} al {to}",
   "exploreCategoryName": "{category, select, topRated{I più votati} under90{Sotto i 90 minuti} longEpics{Grandi epopee} newThisYear{Novità dell'anno} classics{Classici prima del 1970} other{}}",
-  "exploreAddWord": "Aggiungi una parola"
+  "exploreAddWord": "Aggiungi una parola",
+  "exploreHeadingLead": "Esplora",
+  "exploreTypeWord": "{type, select, movie{film} tv{serie TV} person{persone} other{}}",
+  "exploreWallServices": "Servizi di streaming",
+  "exploreWallCategories": "Categorie",
+  "exploreWallGenres": "Generi",
+  "exploreWallThemes": "Temi",
+  "exploreWallDecades": "Decenni",
+  "exploreWallCountries": "Paesi",
+  "exploreThemeName": "{theme, select, superheroes{Supereroi} heists{Rapine} timeTravel{Viaggi nel tempo} trueStories{Storie vere} dystopias{Distopie} comingOfAge{Crescere} roadTrips{On the road} serialKillers{Serial killer} space{Nello spazio} zombies{Zombie} revenge{Vendetta} darkComedies{Commedie nere} other{}}",
+  "exploreCountryName": "{country, select, IT{Italia} US{USA} GB{Regno Unito} FR{Francia} ES{Spagna} KR{Corea del Sud} JP{Giappone} IN{India} other{{country}}}",
+  "exploreDecadeName": "{decade, select, 1960{Anni '60} 1970{Anni '70} 1980{Anni '80} 1990{Anni '90} other{Anni {decade}}}",
+  "exploreBeforeYearName": "Prima del {year}"
 }
 

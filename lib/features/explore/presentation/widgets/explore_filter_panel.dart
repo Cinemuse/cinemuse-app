@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
+import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 
 import 'genre_filter_section.dart';
@@ -6,6 +7,22 @@ import 'language_filter_section.dart';
 import 'range_filters_section.dart';
 import 'sort_filter_section.dart';
 import 'watch_provider_filter_section.dart';
+
+// TODO: the heading's words open the words sheet at their word, once it
+// is built; until then they open this panel too.
+/// Opens [ExploreFilterPanel] in a bottom sheet.
+Future<void> showExploreFilterPanel(BuildContext context) =>
+    AppBottomSheet.show(
+      context: context,
+      child: const AppBottomSheet(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24.0),
+            child: ExploreFilterPanel(),
+          ),
+        ),
+      ),
+    );
 
 /// The Explore filters sheet: three columns on a wide sheet, one under the
 /// other on a narrow one.

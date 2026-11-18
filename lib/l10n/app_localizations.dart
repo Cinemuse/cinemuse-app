@@ -5027,6 +5027,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add a word'**
   String get exploreAddWord;
+
+  /// Explore's opening heading before its pressable word: 'Explore films'
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get exploreHeadingLead;
+
+  /// The pressable word of Explore's opening heading; pressing it switches between films, series and people
+  ///
+  /// In en, this message translates to:
+  /// **'{type, select, movie{films} tv{series} person{people} other{}}'**
+  String exploreTypeWord(String type);
+
+  /// Explore's opening screen: the services' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming services'**
+  String get exploreWallServices;
+
+  /// Explore's opening screen: the categories' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get exploreWallCategories;
+
+  /// Explore's opening screen: the genres' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get exploreWallGenres;
+
+  /// Explore's opening screen: the themes' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Themes'**
+  String get exploreWallThemes;
+
+  /// Explore's opening screen: the decades' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Decades'**
+  String get exploreWallDecades;
+
+  /// Explore's opening screen: the countries' section title
+  ///
+  /// In en, this message translates to:
+  /// **'Countries'**
+  String get exploreWallCountries;
+
+  /// A theme's name on its button on Explore's opening screen
+  ///
+  /// In en, this message translates to:
+  /// **'{theme, select, superheroes{Superheroes} heists{Heists} timeTravel{Time travel} trueStories{True stories} dystopias{Dystopias} comingOfAge{Coming of age} roadTrips{Road trips} serialKillers{Serial killers} space{Set in space} zombies{Zombies} revenge{Revenge} darkComedies{Dark comedies} other{}}'**
+  String exploreThemeName(String theme);
+
+  /// A country's name on its button on Explore's opening screen
+  ///
+  /// In en, this message translates to:
+  /// **'{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} other{{country}}}'**
+  String exploreCountryName(String country);
+
+  /// A decade's button on Explore's opening screen; decade is its first year
+  ///
+  /// In en, this message translates to:
+  /// **'{decade, select, 1960{60s} 1970{70s} 1980{80s} 1990{90s} other{{decade}s}}'**
+  String exploreDecadeName(String decade);
+
+  /// The button for every title older than the decades, on Explore's opening screen
+  ///
+  /// In en, this message translates to:
+  /// **'Before {year}'**
+  String exploreBeforeYearName(String year);
 }
 
 class _AppLocalizationsDelegate

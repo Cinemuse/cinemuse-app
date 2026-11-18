@@ -3028,4 +3028,89 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get exploreAddWord => 'Aggiungi una parola';
+
+  @override
+  String get exploreHeadingLead => 'Esplora';
+
+  @override
+  String exploreTypeWord(String type) {
+    String _temp0 = intl.Intl.selectLogic(type, {
+      'movie': 'film',
+      'tv': 'serie TV',
+      'person': 'persone',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreWallServices => 'Servizi di streaming';
+
+  @override
+  String get exploreWallCategories => 'Categorie';
+
+  @override
+  String get exploreWallGenres => 'Generi';
+
+  @override
+  String get exploreWallThemes => 'Temi';
+
+  @override
+  String get exploreWallDecades => 'Decenni';
+
+  @override
+  String get exploreWallCountries => 'Paesi';
+
+  @override
+  String exploreThemeName(String theme) {
+    String _temp0 = intl.Intl.selectLogic(theme, {
+      'superheroes': 'Supereroi',
+      'heists': 'Rapine',
+      'timeTravel': 'Viaggi nel tempo',
+      'trueStories': 'Storie vere',
+      'dystopias': 'Distopie',
+      'comingOfAge': 'Crescere',
+      'roadTrips': 'On the road',
+      'serialKillers': 'Serial killer',
+      'space': 'Nello spazio',
+      'zombies': 'Zombie',
+      'revenge': 'Vendetta',
+      'darkComedies': 'Commedie nere',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreCountryName(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'IT': 'Italia',
+      'US': 'USA',
+      'GB': 'Regno Unito',
+      'FR': 'Francia',
+      'ES': 'Spagna',
+      'KR': 'Corea del Sud',
+      'JP': 'Giappone',
+      'IN': 'India',
+      'other': '$country',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreDecadeName(String decade) {
+    String _temp0 = intl.Intl.selectLogic(decade, {
+      '1960': 'Anni \'60',
+      '1970': 'Anni \'70',
+      '1980': 'Anni \'80',
+      '1990': 'Anni \'90',
+      'other': 'Anni $decade',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreBeforeYearName(String year) {
+    return 'Prima del $year';
+  }
 }

@@ -2967,4 +2967,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreAddWord => 'Add a word';
+
+  @override
+  String get exploreHeadingLead => 'Explore';
+
+  @override
+  String exploreTypeWord(String type) {
+    String _temp0 = intl.Intl.selectLogic(type, {
+      'movie': 'films',
+      'tv': 'series',
+      'person': 'people',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreWallServices => 'Streaming services';
+
+  @override
+  String get exploreWallCategories => 'Categories';
+
+  @override
+  String get exploreWallGenres => 'Genres';
+
+  @override
+  String get exploreWallThemes => 'Themes';
+
+  @override
+  String get exploreWallDecades => 'Decades';
+
+  @override
+  String get exploreWallCountries => 'Countries';
+
+  @override
+  String exploreThemeName(String theme) {
+    String _temp0 = intl.Intl.selectLogic(theme, {
+      'superheroes': 'Superheroes',
+      'heists': 'Heists',
+      'timeTravel': 'Time travel',
+      'trueStories': 'True stories',
+      'dystopias': 'Dystopias',
+      'comingOfAge': 'Coming of age',
+      'roadTrips': 'Road trips',
+      'serialKillers': 'Serial killers',
+      'space': 'Set in space',
+      'zombies': 'Zombies',
+      'revenge': 'Revenge',
+      'darkComedies': 'Dark comedies',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreCountryName(String country) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'IT': 'Italy',
+      'US': 'USA',
+      'GB': 'United Kingdom',
+      'FR': 'France',
+      'ES': 'Spain',
+      'KR': 'South Korea',
+      'JP': 'Japan',
+      'IN': 'India',
+      'other': '$country',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreDecadeName(String decade) {
+    String _temp0 = intl.Intl.selectLogic(decade, {
+      '1960': '60s',
+      '1970': '70s',
+      '1980': '80s',
+      '1990': '90s',
+      'other': '${decade}s',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreBeforeYearName(String year) {
+    return 'Before $year';
+  }
 }

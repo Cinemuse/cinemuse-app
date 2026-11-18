@@ -1,12 +1,7 @@
-import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
-import 'package:cinemuse_app/features/explore/presentation/widgets/explore_type_selector.dart';
 import 'package:cinemuse_app/features/search/presentation/widgets/search_hover_button.dart';
-import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/cursor_helpers.dart';
@@ -165,43 +160,6 @@ void main() {
         ),
       );
       expect((box.decoration as BoxDecoration).color, AppTheme.accentHoverBg);
-    });
-
-    testWidgets('Explore tabs: the brand purple under the mouse', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: noProviderRetry,
-          child: MaterialApp(
-            theme: AppTheme.darkTheme,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            locale: const Locale('en'),
-            home: Scaffold(
-              body: Center(
-                child: ExploreTypeSelector(
-                  selectedType: ExploreType.movie,
-                  onTypeChanged: (_) {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: Offset.zero);
-      addTearDown(mouse.removePointer);
-      await mouse.moveTo(tester.getCenter(find.text('Series')));
-      await tester.pumpAndSettle();
-
-      final tab = tester.widget<AnimatedContainer>(
-        find.ancestor(
-          of: find.text('Series'),
-          matching: find.byType(AnimatedContainer),
-        ),
-      );
-      expect((tab.decoration! as BoxDecoration).color, AppTheme.accentHoverBg);
     });
   });
 

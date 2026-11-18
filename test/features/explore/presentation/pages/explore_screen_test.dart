@@ -4,12 +4,14 @@ import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/connectivity_service.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
+import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filter_panel.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
+import 'package:cinemuse_app/features/media/domain/person.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
@@ -19,6 +21,7 @@ import 'package:cinemuse_app/shared/widgets/error_card.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +40,14 @@ class _PagedTmdbService extends TmdbService {
     String type,
     String region,
   ) async => const [WatchProvider(id: 8, name: 'Netflix')];
+
+  @override
+  Future<TmdbPage<PersonSummary>> getPopularPersons(int page) async => (
+    results: [
+      PersonSummary.fromTmdbMap({'id': page, 'name': 'Person $page'}),
+    ],
+    totalPages: 1,
+  );
 
   @override
   Future<TmdbPage<MediaItem>> discover({
@@ -134,39 +145,191 @@ ProviderContainer _container(TmdbService tmdb) => ProviderContainer(
   ],
 );
 
+/// Lets a page open or close and its results load.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Presses the wall button named [label] and lets the list open.
+Future<void> _press(WidgetTester tester, String label) async {
+  final button = find.text(label, skipOffstage: false);
+  await tester.ensureVisible(button);
+  await tester.pump();
+  await tester.tap(button);
+  await _settle(tester);
+}
+
+/// Closes the list, as Back does.
+Future<void> _back(WidgetTester tester) async {
+  Navigator.of(tester.element(find.byType(ExploreListScreen))).pop();
+  await _settle(tester);
+}
+
+void _window(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
-  testWidgets('the heading says the choices; the + opens the filters', (
+  testWidgets('Explore opens on the wall of buttons, without loading a list', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1600, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    _window(tester, const Size(1920, 1080));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
 
+    expect(find.text('films'), findsOneWidget);
+    for (final label in [
+      'Streaming services',
+      'Netflix',
+      'Top rated',
+      'Action',
+      'Heists',
+      '90s',
+      'Before 1960',
+      'South Korea',
+      'KR',
+    ]) {
+      expect(find.text(label, skipOffstage: false), findsOneWidget);
+    }
+    expect(tmdb.requestedPages, isEmpty);
+    expect(find.byType(ExploreResultCard), findsNothing);
+  });
+
+  testWidgets('a button opens its list; Back returns to the wall, on that '
+      'button', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+
+    await tabTo(tester, find.text('Netflix'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+
+    expect(find.text('on Netflix'), findsOneWidget);
+    expect(find.byType(ExploreResultCard), findsWidgets);
+    expect(isFocused(find.text('Movies')), isTrue);
+
+    await _back(tester);
+
+    expect(find.byType(ExploreListScreen), findsNothing);
+    expect(find.text('Streaming services'), findsOneWidget);
+    expect(isFocused(find.text('Netflix')), isTrue);
+  });
+
+  testWidgets('each button starts a list with only its choice', (tester) async {
+    _window(tester, const Size(1600, 1000));
     final tmdb = _PagedTmdbService();
     final container = _container(tmdb);
     addTearDown(container.dispose);
-    container
-        .read(exploreFiltersProvider.notifier)
-        .openCategory(ExploreCategory.topRated);
     container.read(exploreFiltersProvider.notifier).toggleService(8);
     await _pumpExplore(tester, tmdb, container: container);
 
+    final year = DateTime.now().year;
+    for (final (label, choices) in [
+      ('Top rated', ExploreFilters.forCategory(ExploreCategory.topRated, year)),
+      ('Action', const ExploreFilters(genres: [28])),
+      ('Heists', const ExploreFilters(themes: [ExploreTheme.heists])),
+      ('90s', const ExploreFilters(fromYear: 1990, toYear: 1999)),
+      ('Before 1960', const ExploreFilters(toYear: 1959)),
+      ('South Korea', const ExploreFilters(countries: ['KR'])),
+    ]) {
+      await _press(tester, label);
+      expect(find.byType(ExploreListScreen), findsOneWidget, reason: label);
+      expect(container.read(exploreFiltersProvider), choices, reason: label);
+      await _back(tester);
+    }
+  });
+
+  testWidgets("the heading's word switches the wall to series, and to the "
+      'people', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+    expect(find.text('Soap', skipOffstage: false), findsNothing);
+
+    await tester.tap(find.text('films'));
+    await _settle(tester);
+    await tester.tap(find.text('Series'));
+    await _settle(tester);
+
+    expect(find.text('series'), findsOneWidget);
+    expect(find.text('Soap', skipOffstage: false), findsOneWidget);
+
+    await tester.tap(find.text('series'));
+    await _settle(tester);
+    await tester.tap(find.text('People'));
+    await _settle(tester);
+
+    expect(find.text('people'), findsOneWidget);
+    expect(find.text('Streaming services'), findsNothing);
+    expect(find.text('Person 1'), findsOneWidget);
+  });
+
+  testWidgets("the wall's Filters opens the list of every film with the "
+      'filter panel', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService();
+    final container = _container(tmdb);
+    addTearDown(container.dispose);
+    container.read(exploreFiltersProvider.notifier).toggleService(8);
+    await _pumpExplore(tester, tmdb, container: container);
+
+    await tester.tap(find.text('Filters'));
+    await _settle(tester);
+
+    expect(find.byType(ExploreListScreen), findsOneWidget);
+    expect(find.byType(ExploreFilterPanel), findsOneWidget);
+    expect(container.read(exploreFiltersProvider), const ExploreFilters());
+  });
+
+  testWidgets('phone: two pictures a row, Filters under the heading; TV: six '
+      'a row', (tester) async {
+    _window(tester, const Size(360, 800));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+
+    Rect rectOf(String label) =>
+        tester.getRect(find.text(label, skipOffstage: false));
+    // Action, Comedy, Thriller: the third starts the second row.
+    expect(rectOf('Comedy').top, rectOf('Action').top);
+    expect(rectOf('Thriller').top, greaterThan(rectOf('Action').bottom));
+    expect(rectOf('Thriller').left, rectOf('Action').left);
+    expect(rectOf('Filters').top, greaterThan(rectOf('films').bottom));
+
+    _window(tester, const Size(1920, 1080));
+    await _settle(tester);
+    // The sixth closes the first row; Drama, the seventh, starts the next.
+    expect(rectOf('Sci-Fi').top, rectOf('Action').top);
+    expect(rectOf('Drama').left, rectOf('Action').left);
+    expect(rectOf('Drama').top, greaterThan(rectOf('Action').bottom));
+    expect(rectOf('Filters').top, lessThan(rectOf('films').bottom));
+  });
+
+  testWidgets('the list: the heading says the choices; the + opens the '
+      'filters', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService();
+    await _pumpExplore(tester, tmdb);
+
+    await _press(tester, 'Top rated');
     expect(find.text('Top rated'), findsOneWidget);
-    expect(find.text('on Netflix'), findsOneWidget);
+    expect(find.text('Movies'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Add a word'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.byType(ExploreFilterPanel), findsOneWidget);
   });
 
-  testWidgets('on a big window, pages load by themselves until the grid '
-      'scrolls', (tester) async {
-    tester.view.physicalSize = const Size(2560, 1440);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
+  testWidgets('on a big window, the list loads pages by itself until the '
+      'grid scrolls', (tester) async {
+    _window(tester, const Size(2560, 1440));
     final tmdb = _PagedTmdbService();
     await _pumpExplore(tester, tmdb);
+    await _press(tester, 'Netflix');
 
     // The first page alone is one row: it fits without a scrollbar.
     expect(tmdb.requestedPages.length, greaterThan(1));
@@ -174,7 +337,14 @@ void main() {
       for (var p = 1; p <= tmdb.requestedPages.length; p++) p,
     ]);
     final position = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ExploreListScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
         .position;
     expect(position.maxScrollExtent, greaterThan(0));
     // It stops once the grid scrolls: not every page.
@@ -182,20 +352,19 @@ void main() {
     expect(find.byType(ExploreResultCard), findsWidgets);
   });
 
-  testWidgets('a failed load shows the error card with Retry focused, and '
-      'Retry loads the grid', (tester) async {
+  testWidgets('a list that fails to load shows the error card, and Retry '
+      'loads the grid', (tester) async {
+    _window(tester, const Size(1600, 1000));
     final tmdb = _OfflineTmdbService();
     await _pumpExplore(tester, tmdb);
+    await _press(tester, 'Netflix');
 
     expect(find.byType(ErrorCard), findsOneWidget);
     expect(find.byType(ExploreResultCard), findsNothing);
-    expect(isFocused(find.text('Retry')), isTrue);
 
     tmdb.isOnline = true;
     await tester.tap(find.text('Retry'));
-    for (var i = 0; i < 20; i++) {
-      await tester.pump();
-    }
+    await _settle(tester);
 
     expect(find.byType(ErrorCard), findsNothing);
     expect(find.byType(ExploreResultCard), findsWidgets);

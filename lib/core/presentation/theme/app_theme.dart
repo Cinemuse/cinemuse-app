@@ -59,6 +59,10 @@ class AppTheme {
     0x26FFFFFF,
   ); // 15% white for glass borders
 
+  /// The fade under a name written on a picture (Explore's picture
+  /// buttons), so it reads on light images: the background at 85%.
+  static const Color pictureScrim = Color(0xD90f0518);
+
   // Stream Metadata Badge Tokens
   static const Color badgeHdr = Color(0xFFf97316); // Orange 500
   static const Color badgeResolution = Color(0xFF3b82f6); // Blue 500
@@ -462,6 +466,24 @@ class DesktopTypography {
     fontWeight: FontWeight.w600,
     height: 1.3,
     color: AppTheme.textWhite,
+  );
+
+  /// A button's name on Explore's opening screen (on a picture or alone).
+  static const exploreTileLabel = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.15,
+    color: AppTheme.textWhite,
+  );
+
+  /// The small words on Explore's buttons: a service's name, a country's
+  /// code.
+  static const exploreTileCaption = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: AppTheme.textSecondary,
   );
 
   static const captionMeta = TextStyle(

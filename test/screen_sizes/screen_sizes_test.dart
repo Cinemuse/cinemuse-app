@@ -15,6 +15,7 @@ import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
@@ -152,6 +153,12 @@ final _screens = [
   _Screen(
     'Explore',
     (t) => _openTab(t, NavTab.explore),
+    // The wall's first category.
+    () => find.text('I più votati'),
+  ),
+  _Screen(
+    'Explore list',
+    (t) => _openPage(t, const ExploreListScreen()),
     () => find.text(filmTitle),
   ),
   _Screen(

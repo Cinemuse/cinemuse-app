@@ -90,6 +90,20 @@ void main() {
     expect(removed, const ExploreFilters(genres: [35]));
   });
 
+  test(
+    'a decade button sets its ten years; "Older" everything before 1960',
+    () {
+      expect(
+        ExploreChoices.forDecade(1990),
+        const ExploreFilters(fromYear: 1990, toYear: 1999),
+      );
+      expect(
+        ExploreChoices.forDecade(null),
+        const ExploreFilters(toYear: 1959),
+      );
+    },
+  );
+
   test('null clears the years and the language; left out, they stay', () {
     const set = ExploreFilters(fromYear: 2000, toYear: 2009, language: 'ko');
 

@@ -6,6 +6,8 @@ import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'explore_word_button.dart';
+
 /// The list's heading: the sentence of pressable words and one "+", with
 /// the category's name small above it. Two lines at most on the TV and the
 /// PC, three on the phone; past that it takes the smaller size. With the
@@ -16,12 +18,16 @@ class ExploreSentenceHeading extends StatefulWidget {
   final ValueChanged<ExploreWord> onWordPressed;
   final VoidCallback onAddPressed;
 
+  /// The first word takes the focus when the heading appears.
+  final bool autofocus;
+
   const ExploreSentenceHeading({
     super.key,
     required this.pieces,
     required this.onWordPressed,
     required this.onAddPressed,
     this.categoryName,
+    this.autofocus = false,
   });
 
   /// The big size when the sentence fits in its lines at [maxWidth], else
@@ -151,10 +157,11 @@ class _ExploreSentenceHeadingState extends State<ExploreSentenceHeading> {
                     WidgetSpan(
                       alignment: PlaceholderAlignment.baseline,
                       baseline: TextBaseline.alphabetic,
-                      child: _Word(
+                      child: ExploreWordButton(
                         text: pieces[i].text,
                         style: style,
                         focusNode: _nodes[i],
+                        autofocus: widget.autofocus && i == 0,
                         onTap: () => widget.onWordPressed(pieces[i].word),
                         onKeyEvent: (_, event) => _onKey(i, event),
                       ),
@@ -177,42 +184,6 @@ class _ExploreSentenceHeadingState extends State<ExploreSentenceHeading> {
           ],
         );
       },
-    );
-  }
-}
-
-class _Word extends StatelessWidget {
-  final String text;
-  final TextStyle style;
-  final FocusNode focusNode;
-  final VoidCallback onTap;
-  final FocusOnKeyEventCallback onKeyEvent;
-
-  const _Word({
-    required this.text,
-    required this.style,
-    required this.focusNode,
-    required this.onTap,
-    required this.onKeyEvent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DpadFocusable(
-      focusNode: focusNode,
-      onTap: onTap,
-      onKeyEvent: onKeyEvent,
-      borderRadius: AppTheme.radiusSm,
-      child: Text(
-        text,
-        // Inside a WidgetSpan the sentence's style isn't inherited.
-        style: style.copyWith(
-          color: AppTheme.accent,
-          decoration: TextDecoration.underline,
-          decorationStyle: TextDecorationStyle.dotted,
-          decorationColor: AppTheme.accent,
-        ),
-      ),
     );
   }
 }

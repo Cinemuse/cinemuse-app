@@ -1271,6 +1271,57 @@
   "exploreAddWord": "Add a word",
   "@exploreAddWord": {
     "description": "Tooltip of the + at the end of Explore's heading sentence"
+  },
+  "exploreHeadingLead": "Explore",
+  "@exploreHeadingLead": {
+    "description": "Explore's opening heading before its pressable word: 'Explore films'"
+  },
+  "exploreTypeWord": "{type, select, movie{films} tv{series} person{people} other{}}",
+  "@exploreTypeWord": {
+    "description": "The pressable word of Explore's opening heading; pressing it switches between films, series and people",
+    "placeholders": {
+      "type": { "type": "String" }
+    }
+  },
+  "exploreWallServices": "Streaming services",
+  "@exploreWallServices": { "description": "Explore's opening screen: the services' section title" },
+  "exploreWallCategories": "Categories",
+  "@exploreWallCategories": { "description": "Explore's opening screen: the categories' section title" },
+  "exploreWallGenres": "Genres",
+  "@exploreWallGenres": { "description": "Explore's opening screen: the genres' section title" },
+  "exploreWallThemes": "Themes",
+  "@exploreWallThemes": { "description": "Explore's opening screen: the themes' section title" },
+  "exploreWallDecades": "Decades",
+  "@exploreWallDecades": { "description": "Explore's opening screen: the decades' section title" },
+  "exploreWallCountries": "Countries",
+  "@exploreWallCountries": { "description": "Explore's opening screen: the countries' section title" },
+  "exploreThemeName": "{theme, select, superheroes{Superheroes} heists{Heists} timeTravel{Time travel} trueStories{True stories} dystopias{Dystopias} comingOfAge{Coming of age} roadTrips{Road trips} serialKillers{Serial killers} space{Set in space} zombies{Zombies} revenge{Revenge} darkComedies{Dark comedies} other{}}",
+  "@exploreThemeName": {
+    "description": "A theme's name on its button on Explore's opening screen",
+    "placeholders": {
+      "theme": { "type": "String" }
+    }
+  },
+  "exploreCountryName": "{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} other{{country}}}",
+  "@exploreCountryName": {
+    "description": "A country's name on its button on Explore's opening screen",
+    "placeholders": {
+      "country": { "type": "String" }
+    }
+  },
+  "exploreDecadeName": "{decade, select, 1960{60s} 1970{70s} 1980{80s} 1990{90s} other{{decade}s}}",
+  "@exploreDecadeName": {
+    "description": "A decade's button on Explore's opening screen; decade is its first year",
+    "placeholders": {
+      "decade": { "type": "String" }
+    }
+  },
+  "exploreBeforeYearName": "Before {year}",
+  "@exploreBeforeYearName": {
+    "description": "The button for every title older than the decades, on Explore's opening screen",
+    "placeholders": {
+      "year": { "type": "String" }
+    }
   }
 }
 

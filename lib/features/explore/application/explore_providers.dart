@@ -45,6 +45,9 @@ class ExploreFiltersNotifier extends Notifier<ExploreFilters> {
 
   void clear() => state = const ExploreFilters();
 
+  /// A wall button: a new list with only its choices.
+  void start(ExploreFilters filters) => state = filters;
+
   void openCategory(ExploreCategory category) =>
       state = ExploreFilters.forCategory(category, DateTime.now().year);
 
