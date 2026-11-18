@@ -359,21 +359,20 @@ void main() {
     expect(person.cast.single.id, 1396);
   });
 
-  test('only a series\' details ask for its first episode', () async {
+  test('only a series\' details ask for its first episode and its cast '
+      'across all seasons', () async {
     final adapter = _FakeAdapter();
     final service = _service(adapter);
 
     await service.getMediaDetails('1396', 'tv');
-    expect(
-      adapter.lastRequest!.queryParameters['append_to_response'],
-      contains(MediaItem.firstEpisodeResponse),
-    );
+    final series = adapter.lastRequest!.queryParameters['append_to_response'];
+    expect(series, contains(MediaItem.firstEpisodeResponse));
+    expect(series, contains('aggregate_credits'));
 
     await service.getMediaDetails('27205', 'movie');
-    expect(
-      adapter.lastRequest!.queryParameters['append_to_response'],
-      isNot(contains(MediaItem.firstEpisodeResponse)),
-    );
+    final film = adapter.lastRequest!.queryParameters['append_to_response'];
+    expect(film, isNot(contains(MediaItem.firstEpisodeResponse)));
+    expect(film, isNot(contains('aggregate_credits')));
   });
 
   group('single lookups still return null, but log why', () {

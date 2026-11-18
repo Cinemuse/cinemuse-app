@@ -80,10 +80,24 @@ class CastMember {
     return CastMember(
       id: (map['id'] as num?)?.toInt() ?? 0,
       name: map['name'] as String? ?? '',
-      character: map['character'] as String?,
+      character: map['character'] as String? ?? _mainRole(map['roles']),
       profilePath: map['profile_path'] as String?,
       order: (map['order'] as num?)?.toInt(),
     );
+  }
+
+  /// A series' cast across all its seasons lists each actor's roles: the one
+  /// played in the most episodes stands for them.
+  static String? _mainRole(Object? roles) {
+    if (roles is! List) return null;
+    Map? main;
+    for (final role in roles.whereType<Map>()) {
+      final episodes = (role['episode_count'] as num?) ?? 0;
+      if (main == null || episodes > ((main['episode_count'] as num?) ?? 0)) {
+        main = role;
+      }
+    }
+    return main?['character'] as String?;
   }
 }
 

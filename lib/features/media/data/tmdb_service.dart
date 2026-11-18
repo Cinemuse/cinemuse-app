@@ -160,7 +160,7 @@ class TmdbService {
         'language': _language,
         'append_to_response':
             'credits,videos,similar,recommendations,external_ids,translations,reviews,images'
-            '${normalizedType == 'tv' ? ',${MediaItem.firstEpisodeResponse}' : ''}',
+            '${normalizedType == 'tv' ? ',aggregate_credits,${MediaItem.firstEpisodeResponse}' : ''}',
         'include_image_language': 'en,it,null',
         // A title's videos in both languages, mixed by date: the videos row
         // puts the app's language first.

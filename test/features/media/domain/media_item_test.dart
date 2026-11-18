@@ -189,6 +189,64 @@ void main() {
       );
     });
 
+    test('a series\' cast is everyone from all its seasons', () {
+      final series = MediaItem.fromTmdbDetails({
+        'id': 456,
+        // Only the latest season's actors.
+        'credits': {
+          'cast': [
+            {'id': 1, 'name': 'Dan Castellaneta', 'character': 'Homer'},
+          ],
+        },
+        'aggregate_credits': {
+          'cast': [
+            {
+              'id': 1,
+              'name': 'Dan Castellaneta',
+              'roles': [
+                {'character': 'Homer Simpson', 'episode_count': 816},
+              ],
+            },
+            {
+              'id': 2,
+              'name': 'Pamela Hayden',
+              'roles': [
+                {'character': 'Rod Flanders', 'episode_count': 12},
+                {'character': 'Milhouse Van Houten', 'episode_count': 380},
+                {'character': 'Jimbo Jones', 'episode_count': 90},
+              ],
+            },
+            {'id': 3, 'name': 'Marcia Wallace', 'roles': []},
+          ],
+        },
+      }, MediaKind.tv);
+
+      expect(
+        [for (final c in series.cast!) (c.name, c.character)],
+        [
+          ('Dan Castellaneta', 'Homer Simpson'),
+          ('Pamela Hayden', 'Milhouse Van Houten'),
+          ('Marcia Wallace', null),
+        ],
+      );
+    });
+
+    test('a film\'s cast is its credits', () {
+      final film = MediaItem.fromTmdbDetails({
+        'id': 27205,
+        'credits': {
+          'cast': [
+            {'id': 6193, 'name': 'Leonardo DiCaprio', 'character': 'Cobb'},
+          ],
+        },
+      }, MediaKind.movie);
+
+      expect(
+        [for (final c in film.cast!) (c.name, c.character)],
+        [('Leonardo DiCaprio', 'Cobb')],
+      );
+    });
+
     test('a film: its title, and its IMDb number outside external_ids', () {
       final film = MediaItem.fromTmdbDetails({
         'id': 27205,

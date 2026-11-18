@@ -181,8 +181,12 @@ class MediaItem {
     final titleIt = extractTitleFromTmdb(details, 'it');
     final titleEn = extractTitleFromTmdb(details, 'en');
 
-    // Extract cast members
-    final rawCast = (details['credits']?['cast'] as List?) ?? [];
+    // A series' `credits` hold only its latest season's actors: its cast
+    // across all seasons is asked for apart.
+    final rawCast =
+        (details['aggregate_credits']?['cast'] as List?) ??
+        (details['credits']?['cast'] as List?) ??
+        [];
     final cast = rawCast.whereType<Map>().map((c) {
       return CastMember.fromTmdbMap(Map<String, dynamic>.from(c));
     }).toList();
