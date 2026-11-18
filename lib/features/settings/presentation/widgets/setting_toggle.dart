@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 
 /// A settings row that is one switch: a click, tap or Enter anywhere on

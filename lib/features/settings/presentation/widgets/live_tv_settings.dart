@@ -1,9 +1,9 @@
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/playlist_management_sheet.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/setting_choice.dart';
+import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/save_settings.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -2,7 +2,7 @@ import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/info_update_settings.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/release_notes.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';

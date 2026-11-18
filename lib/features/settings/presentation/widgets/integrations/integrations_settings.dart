@@ -4,7 +4,7 @@ import 'package:cinemuse_app/features/settings/presentation/widgets/integrations
 import 'package:cinemuse_app/features/settings/presentation/widgets/integrations/installed_addons_section.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/integrations/open_subtitles_section.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/integrations/search_options_section.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 

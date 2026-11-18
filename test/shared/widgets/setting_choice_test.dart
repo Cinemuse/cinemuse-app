@@ -1,12 +1,12 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/setting_choice.dart';
+import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:cinemuse_app/shared/widgets/focus_ring.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../helpers/app_font.dart';
-import '../../../../helpers/focus_helpers.dart';
+import '../../helpers/app_font.dart';
+import '../../helpers/focus_helpers.dart';
 
 void main() {
   setUpAll(loadAppFont);

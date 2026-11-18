@@ -79,7 +79,7 @@ void main() {
 
     // "Restart": the local cache is empty, as on a new device.
     await forgetLocally(id);
-    await container.read(mediaRepositoryProvider).cacheMissingFromRemote([
+    await container.read(mediaRepositoryProvider).refreshFromRemote([
       (id: id, type: MediaKind.movie),
     ]);
     final local = await db.getMediaItem(id, 'movie');

@@ -18,7 +18,7 @@ import 'package:cinemuse_app/features/settings/application/settings_service.dart
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/setting_choice.dart';
+import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';

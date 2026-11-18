@@ -4,9 +4,9 @@ import 'package:cinemuse_app/features/settings/application/local_settings_servic
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/save_settings.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/setting_choice.dart';
+import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/setting_toggle.dart';
-import 'package:cinemuse_app/features/settings/presentation/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/subtitle_appearance_form.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/watch_region_dropdown.dart';
 import 'package:cinemuse_app/features/streaming/models/stream_metadata.dart';
