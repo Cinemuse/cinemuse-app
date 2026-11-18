@@ -82,7 +82,10 @@ class _Harness {
   final stream = _MockPlayerStream();
   final resolver = _MockResolver();
   final errors = <Object?>[];
-  final fallbackManager = StreamFallbackManager();
+
+  /// The time the reconnect counter reads.
+  var now = DateTime.utc(2026, 11, 18, 21);
+  late final fallbackManager = StreamFallbackManager(now: () => now);
   final LiveTvPlaybackCoordinator? liveTv;
   final TrackManager? tracks;
 
@@ -177,6 +180,7 @@ void main() {
       expect(h.errors, isEmpty);
       expect(h.state.currentStream?.candidate, _sourceB);
       expect(h.state.isResolving, isFalse);
+      expect(h.state.isReconnecting, isFalse);
     });
 
     test('with no other source, a failed retry shows the error', () async {
@@ -390,6 +394,93 @@ void main() {
       );
     });
 
+    group('a film that fails to decode a bit', () {
+      const at = Duration(minutes: 10);
+
+      void showing(_Harness h, Duration position, {bool playing = true}) =>
+          when(
+            () => h.player.state,
+          ).thenReturn(PlayerState(playing: playing, position: position));
+
+      test('plays on past it: nothing reconnects', () {
+        fakeAsync((async) {
+          final h = _Harness();
+          addTearDown(h.container.dispose);
+          showing(h, at);
+
+          h.coordinator.handlePlayerError('Error decoding video.');
+          showing(h, at + const Duration(seconds: 8));
+          async.elapse(PlayerSourceCoordinator.stuckAfter);
+          async.flushMicrotasks();
+
+          verifyNeverResolved(_sourceA, h);
+          verifyNeverResolved(_sourceB, h);
+          expect(h.state.isResolving, isFalse);
+          expect(h.errors, isEmpty);
+        });
+      });
+
+      test('stuck at the same spot: it reconnects, once', () {
+        fakeAsync((async) {
+          final h = _Harness();
+          addTearDown(h.container.dispose);
+          showing(h, at);
+          h.resolves(
+            _sourceA,
+            ResolvedStream(
+              url: 'https://a',
+              provider: 'test',
+              candidate: _sourceA,
+            ),
+          );
+
+          for (var i = 0; i < 5; i++) {
+            h.coordinator.handlePlayerError('Error decoding audio.');
+          }
+          async.elapse(PlayerSourceCoordinator.stuckAfter);
+          async.flushMicrotasks();
+
+          verify(
+            () => h.resolver.resolveStream(
+              _sourceA,
+              season: any(named: 'season'),
+              episode: any(named: 'episode'),
+              fileId: any(named: 'fileId'),
+            ),
+          ).called(1);
+          verifyNeverResolved(_sourceB, h);
+        });
+      });
+
+      test('paused by the user: nothing reconnects', () {
+        fakeAsync((async) {
+          final h = _Harness();
+          addTearDown(h.container.dispose);
+          showing(h, at, playing: false);
+
+          h.coordinator.handlePlayerError('Error decoding video.');
+          async.elapse(PlayerSourceCoordinator.stuckAfter);
+          async.flushMicrotasks();
+
+          verifyNeverResolved(_sourceA, h);
+          verifyNeverResolved(_sourceB, h);
+        });
+      });
+
+      test('the player closed: the check stops', () {
+        fakeAsync((async) {
+          final h = _Harness();
+          addTearDown(h.container.dispose);
+          showing(h, at);
+
+          h.coordinator.handlePlayerError('Error decoding video.');
+          h.coordinator.dispose();
+
+          expect(async.pendingTimers, isEmpty);
+        });
+      });
+    });
+
     test('a decoder that fails to start keeps the film', () async {
       final h = _Harness();
       addTearDown(h.container.dispose);
@@ -519,6 +610,60 @@ void main() {
 
       expect(h.state.currentStream?.candidate, _sourceB);
       verifyNever(h.player.play);
+    });
+
+    test('the video stays on screen while it reconnects', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: true);
+      final link = Completer<ResolvedStream?>();
+      when(
+        () => h.resolver.resolveStream(
+          _sourceA,
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          fileId: any(named: 'fileId'),
+        ),
+      ).thenAnswer((_) => link.future);
+
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      expect(h.state.isResolving, isFalse);
+      expect(h.state.isReconnecting, isTrue);
+
+      link.complete(linkA);
+      await pumpEventQueue();
+
+      expect(h.state.isReconnecting, isFalse);
+      expect(h.state.currentStream?.candidate, _sourceA);
+    });
+
+    test('drops minutes apart each reconnect the same source', () async {
+      final h = _Harness();
+      addTearDown(h.container.dispose);
+      playing(h, isPlaying: true);
+      h.resolves(_sourceA, linkA);
+      h.resolves(_sourceB, linkB);
+      for (var i = 0; i < StreamFallbackManager.maxRetries; i++) {
+        h.fallbackManager.recordRetryAttempt();
+      }
+
+      h.now = h.now.add(
+        StreamFallbackManager.retryMemory + const Duration(seconds: 1),
+      );
+      h.coordinator.handlePlayerError(dropped);
+      await pumpEventQueue();
+
+      expect(h.state.currentStream?.candidate, _sourceA);
+      verifyNever(
+        () => h.resolver.resolveStream(
+          _sourceB,
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          fileId: any(named: 'fileId'),
+        ),
+      );
     });
 
     test('while a source is loading: it plays', () async {

@@ -50,11 +50,36 @@ class StreamFallbackManager {
     return resume;
   }
 
-  int get retryCount => _retryCount;
-  bool get canSoftRetry => _retryCount < maxRetries;
+  /// A reconnect this long ago is forgotten: drops far apart in a long
+  /// episode each get their reconnects, and only a source that keeps
+  /// failing moves on. Kept for good, the third drop of an evening
+  /// switched source.
+  static const retryMemory = Duration(minutes: 2);
+  final DateTime Function() _now;
+  DateTime? _lastRetry;
+
+  StreamFallbackManager({DateTime Function()? now})
+    : _now = now ?? DateTime.now;
+
+  int get retryCount {
+    _forgetOldRetries();
+    return _retryCount;
+  }
+
+  bool get canSoftRetry => retryCount < maxRetries;
 
   void recordRetryAttempt() {
+    _forgetOldRetries();
     _retryCount++;
+    _lastRetry = _now();
+  }
+
+  void _forgetOldRetries() {
+    final last = _lastRetry;
+    if (last != null && _now().difference(last) > retryMemory) {
+      _retryCount = 0;
+      _lastRetry = null;
+    }
   }
 
   void resetRetryCount() {

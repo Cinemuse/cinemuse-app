@@ -99,6 +99,10 @@ class CinemaPlayerState {
   final NextEpisodeInfo? nextEpisode;
   final bool isCasting;
   final bool isResolving;
+
+  /// The source playing is opened again where it was (a connection that
+  /// dropped): the video stays on screen with a spinner over it.
+  final bool isReconnecting;
   final String? error;
   final CastDevice? selectedCastDevice;
   final Duration remotePosition;
@@ -122,6 +126,7 @@ class CinemaPlayerState {
     this.nextEpisode,
     this.isCasting = false,
     this.isResolving = false,
+    this.isReconnecting = false,
     this.error,
     this.selectedCastDevice,
     this.remotePosition = Duration.zero,
@@ -146,6 +151,7 @@ class CinemaPlayerState {
     Object? nextEpisode = _sentinel,
     bool? isCasting,
     bool? isResolving,
+    bool? isReconnecting,
     Object? error = _sentinel,
     Object? selectedCastDevice = _sentinel,
     Duration? remotePosition,
@@ -173,6 +179,7 @@ class CinemaPlayerState {
           : (nextEpisode as NextEpisodeInfo?),
       isCasting: isCasting ?? this.isCasting,
       isResolving: isResolving ?? this.isResolving,
+      isReconnecting: isReconnecting ?? this.isReconnecting,
       error: error == _sentinel ? this.error : (error as String?),
       selectedCastDevice: selectedCastDevice == _sentinel
           ? this.selectedCastDevice

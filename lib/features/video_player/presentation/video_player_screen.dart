@@ -352,6 +352,14 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                             ),
                           ),
                         ),
+                        if (state.isReconnecting)
+                          const IgnorePointer(
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: AppTheme.accent,
+                              ),
+                            ),
+                          ),
                         CustomVideoControls(
                           videoState: videoState,
                           playerState: state,

@@ -41,13 +41,18 @@ class PlayerSourceCoordinator {
     caseSensitive: false,
   );
 
-  /// mpv skips a broken bit of a live stream and keeps playing. Reopening
-  /// the channel for it turned the screen black every few seconds; a stream
-  /// that really stops is caught by the stall watchdog.
-  static final _liveDecodeError = RegExp(
+  /// mpv skips a broken bit of a stream and keeps playing. Reopening for it
+  /// turned live channels black every few seconds, and sent films and
+  /// episodes back to the source search again and again.
+  static final _decodeError = RegExp(
     r'^error decoding (audio|video)',
     caseSensitive: false,
   );
+
+  /// How long a film may stand still after a decoding error before it is
+  /// reconnected.
+  static const stuckAfter = Duration(seconds: 8);
+  Timer? _stuckCheck;
 
   /// mpv couldn't start one decoder (often the chip's) and goes on with the
   /// next one. Reopening for it looped live channels and dropped good films.
@@ -93,6 +98,7 @@ class PlayerSourceCoordinator {
     onStateChanged(
       currentState.copyWith(
         isResolving: true,
+        isReconnecting: false,
         error: null,
         notification: isManual ? null : currentState.notification,
       ),
@@ -410,7 +416,8 @@ class PlayerSourceCoordinator {
         );
         return;
       }
-      if (_liveDecodeError.hasMatch(error)) {
+      // A stream that really stops is caught by the stall watchdog.
+      if (_decodeError.hasMatch(error)) {
         developer.log(
           'Ignoring live decoding error: $error',
           name: 'VideoPlayer.PlayerSourceCoordinator',
@@ -439,12 +446,41 @@ class PlayerSourceCoordinator {
       return;
     }
 
+    if (_decodeError.hasMatch(error)) return _recoverIfStuck(error);
+    _recover(error);
+  }
+
+  /// Films have no stall watchdog: after a decoding error, only a video
+  /// still playing at the same spot [stuckAfter] later is reconnected.
+  void _recoverIfStuck(String error) {
+    if (_stuckCheck?.isActive ?? false) return;
+    final from = player.state.position;
+    _stuckCheck = Timer(stuckAfter, () {
+      final now = player.state;
+      if (!now.playing || now.position != from) return;
+      developer.log(
+        'Stuck after a decoding error: $error',
+        name: 'VideoPlayer.PlayerSourceCoordinator',
+        level: 800,
+      );
+      _recover(error);
+    });
+  }
+
+  /// Stops the check started by a decoding error.
+  void dispose() => _stuckCheck?.cancel();
+
+  /// Reconnects, tries another sound track or moves on to the next source.
+  void _recover(String error) {
     if (isMounted()) {
       // A video the user paused, or the app paused when it went to the
       // background, comes back paused: a reconnect used to start it again
       // with no one watching. While a source is loading, it plays.
+      final current = getCurrentState();
       final play =
-          player.state.playing || (getCurrentState()?.isResolving ?? false);
+          player.state.playing ||
+          (current?.isResolving ?? false) ||
+          (current?.isReconnecting ?? false);
 
       // A sound track the engine can't decode: another track of the file
       // first; with none left, a retry would fail the same way.
@@ -547,15 +583,11 @@ class PlayerSourceCoordinator {
       episode: resolvedParams.episode,
       fileId: currentState.currentStream?.activeFileId,
       shouldPlay: () => play && isMounted(),
-      onResolving: () => _updateState(
-        (s) => s.copyWith(
-          isResolving: true,
-          providerStatuses: const [],
-          error: null,
-        ),
-      ),
+      // The same source again: the video stays, not the source search.
+      onResolving: () =>
+          _updateState((s) => s.copyWith(isReconnecting: true, error: null)),
       onSuccess: (resolvedStream) => _updateState(
-        (s) => s.copyWith(currentStream: resolvedStream, isResolving: false),
+        (s) => s.copyWith(currentStream: resolvedStream, isReconnecting: false),
       ),
       // A failed retry moves on to the next source; the error screen can't
       // switch source, so it comes only when none is left (REV-144).

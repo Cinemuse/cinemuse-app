@@ -58,7 +58,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   EventManager? _eventManager;
   LiveTvPlaybackCoordinator? _liveTvCoordinator;
   PlayerInitializationCoordinator? _initializationCoordinator;
-  late PlayerSourceCoordinator _sourceCoordinator;
+  PlayerSourceCoordinator? _sourceCoordinator;
 
   bool _isCompletionLogged = false;
 
@@ -118,10 +118,11 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     _player?.dispose();
     _castHandler.dispose();
     _liveTvCoordinator?.dispose();
+    _sourceCoordinator?.dispose();
     // Retry builds again on this object: the next start-up begins empty.
     _player = _controller = _initializationCoordinator = null;
     _eventManager = _progressTracker = _trackManager = null;
-    _liveTvCoordinator = null;
+    _liveTvCoordinator = _sourceCoordinator = null;
   }
 
   void _emit(Object session, AsyncValue<CinemaPlayerState> value) {
@@ -177,12 +178,14 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       ref: ref,
       player: _player!,
       onStateChanged: _triggerStateUpdate,
-      onError: (err) => _sourceCoordinator.handlePlayerError(err),
-      onCompleted: () => _sourceCoordinator.handlePlaybackCompleted(),
+      onError: (err) => _sourceCoordinator?.handlePlayerError(err),
+      onCompleted: () => _sourceCoordinator?.handlePlaybackCompleted(),
       onFormatDetected: _handleFormatDetected,
     );
     _eventManager!.initialize();
 
+    // Live TV only: its buffering watch suggested a lower quality on films.
+    if (resolvedParams.type != 'livetv') return;
     _liveTvCoordinator = LiveTvPlaybackCoordinator(
       player: _player!,
       controller: _controller!,
@@ -216,7 +219,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       applyTrackPreferences: _applyTrackPreferences,
       // The first source is the app's pick, so it may be skipped.
       onVodSourceStarted: () => unawaited(
-        _sourceCoordinator.skipIfSoundLanguageMissing(isManual: false),
+        _sourceCoordinator!.skipIfSoundLanguageMissing(isManual: false),
       ),
     );
 
@@ -292,9 +295,10 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> changeSource(
     StreamCandidate candidate, {
     bool isManual = true,
-  }) => _sourceCoordinator.changeSource(candidate, isManual: isManual);
+  }) async => _sourceCoordinator?.changeSource(candidate, isManual: isManual);
 
-  Future<void> changeFile(int fileId) => _sourceCoordinator.changeFile(fileId);
+  Future<void> changeFile(int fileId) async =>
+      _sourceCoordinator?.changeFile(fileId);
 
   void clearError() {
     // value: `value` rethrows in the error state (REV-155).
