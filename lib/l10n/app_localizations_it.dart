@@ -2814,4 +2814,218 @@ class AppLocalizationsIt extends AppLocalizations {
   String playerErrorPrefix(String error) {
     return 'Errore: $error';
   }
+
+  @override
+  String exploreMovieGenres(String genre) {
+    String _temp0 = intl.Intl.selectLogic(genre, {
+      'g28': 'film d\'azione',
+      'g12': 'film d\'avventura',
+      'g16': 'film d\'animazione',
+      'g35': 'commedie',
+      'g80': 'film polizieschi',
+      'g99': 'documentari',
+      'g18': 'drammi',
+      'g10751': 'film per famiglie',
+      'g14': 'film fantasy',
+      'g36': 'film storici',
+      'g27': 'film horror',
+      'g10402': 'film musicali',
+      'g9648': 'gialli',
+      'g10749': 'film romantici',
+      'g878': 'film di fantascienza',
+      'g10770': 'film per la TV',
+      'g53': 'thriller',
+      'g10752': 'film di guerra',
+      'g37': 'western',
+      'other': 'film',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreSeriesGenres(String genre) {
+    String _temp0 = intl.Intl.selectLogic(genre, {
+      'g10759': 'serie d\'azione e avventura',
+      'g16': 'serie animate',
+      'g35': 'serie comiche',
+      'g80': 'serie poliziesche',
+      'g99': 'docuserie',
+      'g18': 'serie drammatiche',
+      'g10751': 'serie per famiglie',
+      'g10762': 'serie per bambini',
+      'g9648': 'serie gialle',
+      'g10765': 'serie di fantascienza e fantasy',
+      'g10766': 'soap opera',
+      'g10768': 'serie di guerra e politica',
+      'g37': 'serie western',
+      'other': 'serie TV',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreWhatGender(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {
+      'movie35': 'feminine',
+      'tv': 'feminine',
+      'tv10759': 'feminine',
+      'tv16': 'feminine',
+      'tv35': 'feminine',
+      'tv80': 'feminine',
+      'tv99': 'feminine',
+      'tv18': 'feminine',
+      'tv10751': 'feminine',
+      'tv10762': 'feminine',
+      'tv9648': 'feminine',
+      'tv10765': 'feminine',
+      'tv10766': 'feminine',
+      'tv10768': 'feminine',
+      'tv37': 'feminine',
+      'other': 'masculine',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreCountries(String country, String gender) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'IT': 'italiane',
+      'US': 'americane',
+      'GB': 'britanniche',
+      'FR': 'francesi',
+      'ES': 'spagnole',
+      'KR': 'coreane',
+      'JP': 'giapponesi',
+      'IN': 'indiane',
+      'other': '$country',
+    });
+    String _temp1 = intl.Intl.selectLogic(country, {
+      'IT': 'italiani',
+      'US': 'americani',
+      'GB': 'britannici',
+      'FR': 'francesi',
+      'ES': 'spagnoli',
+      'KR': 'coreani',
+      'JP': 'giapponesi',
+      'IN': 'indiani',
+      'other': '$country',
+    });
+    String _temp2 = intl.Intl.selectLogic(gender, {
+      'feminine': '$_temp0',
+      'other': '$_temp1',
+    });
+    return '$_temp2';
+  }
+
+  @override
+  String exploreCountryWhatOrder(String country, String what) {
+    return '$what $country';
+  }
+
+  @override
+  String exploreInGenres(int count) {
+    return 'di $count generi';
+  }
+
+  @override
+  String exploreFromCountries(int count) {
+    return 'di $count paesi';
+  }
+
+  @override
+  String exploreThemes(String theme) {
+    String _temp0 = intl.Intl.selectLogic(theme, {
+      'superheroes': 'sui supereroi',
+      'heists': 'sulle rapine',
+      'timeTravel': 'sui viaggi nel tempo',
+      'trueStories': 'tratti da storie vere',
+      'dystopias': 'in un mondo distopico',
+      'comingOfAge': 'sul diventare grandi',
+      'roadTrips': 'sui viaggi on the road',
+      'serialKillers': 'sui serial killer',
+      'space': 'nello spazio',
+      'zombies': 'sugli zombi',
+      'revenge': 'sulla vendetta',
+      'darkComedies': 'con umorismo nero',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreAboutThemes(int count) {
+    return 'su $count temi';
+  }
+
+  @override
+  String exploreOnServices(String names) {
+    return 'su $names';
+  }
+
+  @override
+  String exploreOnServiceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'su $count servizi',
+      one: 'su 1 servizio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreOr => 'o';
+
+  @override
+  String exploreDecade(String decade) {
+    String _temp0 = intl.Intl.selectLogic(decade, {
+      '1960': 'degli anni \'60',
+      '1970': 'degli anni \'70',
+      '1980': 'degli anni \'80',
+      '1990': 'degli anni \'90',
+      'other': 'degli anni $decade',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreBeforeYear(String year) {
+    return 'prima del $year';
+  }
+
+  @override
+  String exploreFromYear(String year) {
+    return 'dal $year in poi';
+  }
+
+  @override
+  String exploreUpToYear(String year) {
+    return 'fino al $year';
+  }
+
+  @override
+  String exploreInYear(String year) {
+    return 'del $year';
+  }
+
+  @override
+  String exploreYearRange(String from, String to) {
+    return 'dal $from al $to';
+  }
+
+  @override
+  String exploreCategoryName(String category) {
+    String _temp0 = intl.Intl.selectLogic(category, {
+      'topRated': 'I più votati',
+      'under90': 'Sotto i 90 minuti',
+      'longEpics': 'Grandi epopee',
+      'newThisYear': 'Novità dell\'anno',
+      'classics': 'Classici prima del 1970',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreAddWord => 'Aggiungi una parola';
 }

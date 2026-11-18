@@ -431,6 +431,39 @@ class DesktopTypography {
     color: AppTheme.textSecondary,
   );
 
+  /// Explore's heading sentence on the TV and the PC, and its smaller size
+  /// when it would take more than two lines.
+  static const exploreSentence = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 32,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppTheme.textWhite,
+  );
+  static const exploreSentenceSmall = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 26,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppTheme.textWhite,
+  );
+
+  /// [exploreSentence] on a phone, and its size past three lines.
+  static const exploreSentenceCompact = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppTheme.textWhite,
+  );
+  static const exploreSentenceCompactSmall = TextStyle(
+    fontFamily: 'Outfit',
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    color: AppTheme.textWhite,
+  );
+
   static const captionMeta = TextStyle(
     fontFamily: 'Outfit',
     fontSize: 16,

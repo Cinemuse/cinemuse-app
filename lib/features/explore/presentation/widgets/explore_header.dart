@@ -1,6 +1,7 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
+import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
@@ -10,10 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'active_filters_list.dart';
 import 'explore_filter_panel.dart';
+import 'explore_sentence_heading.dart';
 import 'explore_type_selector.dart';
 
-/// The top of Explore: the type tabs, the Filters button (not for people)
-/// and the active filter chips. Narrow: the button goes under the tabs;
+/// The top of Explore: the type tabs, the Filters button, the heading
+/// sentence (neither for people) and the active filter chips. Narrow: the button goes under the tabs;
 /// wide: it sits at the right, the tabs stay centred.
 class ExploreHeader extends ConsumerWidget {
   /// Given to the selected tab, so the navbar can move the focus here.
@@ -65,12 +67,56 @@ class ExploreHeader extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 24),
+        if (type != ExploreType.person) ...[
+          const SizedBox(width: double.infinity, child: _SentenceHeading()),
+          const SizedBox(height: 16),
+        ],
         ActiveFiltersList(
           filters: filters,
           onChanged: filtersNotifier.set,
           onClear: filtersNotifier.clear,
         ),
       ],
+    );
+  }
+}
+
+// TODO: the heading's words open the words sheet at their word, once it
+// is built; until then they open the filter panel too.
+void _openFilterPanel(BuildContext context) => AppBottomSheet.show(
+  context: context,
+  child: const AppBottomSheet(
+    child: SingleChildScrollView(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24.0),
+        child: ExploreFilterPanel(),
+      ),
+    ),
+  ),
+);
+
+/// The sentence written from the current choices.
+class _SentenceHeading extends ConsumerWidget {
+  const _SentenceHeading();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final filters = ref.watch(exploreFiltersProvider);
+    final services = ref.watch(exploreServicesProvider).value ?? const [];
+    final category = filters.category;
+    return ExploreSentenceHeading(
+      pieces: ExploreSentence.build(
+        filters: filters,
+        type: ref.watch(exploreMediaTypeProvider),
+        l10n: l10n,
+        serviceNames: {for (final s in services) s.id: s.name},
+      ),
+      categoryName: category == null
+          ? null
+          : l10n.exploreCategoryName(category.name),
+      onWordPressed: (_) => _openFilterPanel(context),
+      onAddPressed: () => _openFilterPanel(context),
     );
   }
 }
@@ -82,17 +128,7 @@ class _FilterToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
-      onTap: () => AppBottomSheet.show(
-        context: context,
-        child: const AppBottomSheet(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 24.0),
-              child: ExploreFilterPanel(),
-            ),
-          ),
-        ),
-      ),
+      onTap: () => _openFilterPanel(context),
       scale: 1.05,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

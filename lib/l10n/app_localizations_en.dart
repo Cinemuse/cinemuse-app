@@ -2792,4 +2792,179 @@ class AppLocalizationsEn extends AppLocalizations {
   String playerErrorPrefix(String error) {
     return 'Error: $error';
   }
+
+  @override
+  String exploreMovieGenres(String genre) {
+    String _temp0 = intl.Intl.selectLogic(genre, {
+      'g28': 'action movies',
+      'g12': 'adventure movies',
+      'g16': 'animated movies',
+      'g35': 'comedies',
+      'g80': 'crime movies',
+      'g99': 'documentaries',
+      'g18': 'dramas',
+      'g10751': 'family movies',
+      'g14': 'fantasy movies',
+      'g36': 'history movies',
+      'g27': 'horror movies',
+      'g10402': 'music movies',
+      'g9648': 'mysteries',
+      'g10749': 'romance movies',
+      'g878': 'sci-fi movies',
+      'g10770': 'TV movies',
+      'g53': 'thrillers',
+      'g10752': 'war movies',
+      'g37': 'westerns',
+      'other': 'movies',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreSeriesGenres(String genre) {
+    String _temp0 = intl.Intl.selectLogic(genre, {
+      'g10759': 'action & adventure series',
+      'g16': 'animated series',
+      'g35': 'comedy series',
+      'g80': 'crime series',
+      'g99': 'docuseries',
+      'g18': 'drama series',
+      'g10751': 'family series',
+      'g10762': 'kids\' series',
+      'g9648': 'mystery series',
+      'g10765': 'sci-fi & fantasy series',
+      'g10766': 'soaps',
+      'g10768': 'war & politics series',
+      'g37': 'western series',
+      'other': 'series',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreWhatGender(String what) {
+    String _temp0 = intl.Intl.selectLogic(what, {'other': 'other'});
+    return '$_temp0';
+  }
+
+  @override
+  String exploreCountries(String country, String gender) {
+    String _temp0 = intl.Intl.selectLogic(country, {
+      'IT': 'Italian',
+      'US': 'American',
+      'GB': 'British',
+      'FR': 'French',
+      'ES': 'Spanish',
+      'KR': 'Korean',
+      'JP': 'Japanese',
+      'IN': 'Indian',
+      'other': '$country',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreCountryWhatOrder(String country, String what) {
+    return '$country $what';
+  }
+
+  @override
+  String exploreInGenres(int count) {
+    return 'in $count genres';
+  }
+
+  @override
+  String exploreFromCountries(int count) {
+    return 'from $count countries';
+  }
+
+  @override
+  String exploreThemes(String theme) {
+    String _temp0 = intl.Intl.selectLogic(theme, {
+      'superheroes': 'about superheroes',
+      'heists': 'about heists',
+      'timeTravel': 'about time travel',
+      'trueStories': 'based on true stories',
+      'dystopias': 'set in a dystopia',
+      'comingOfAge': 'about growing up',
+      'roadTrips': 'about road trips',
+      'serialKillers': 'about serial killers',
+      'space': 'set in space',
+      'zombies': 'about zombies',
+      'revenge': 'about revenge',
+      'darkComedies': 'with dark humor',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String exploreAboutThemes(int count) {
+    return 'about $count themes';
+  }
+
+  @override
+  String exploreOnServices(String names) {
+    return 'on $names';
+  }
+
+  @override
+  String exploreOnServiceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'on $count services',
+      one: 'on 1 service',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreOr => 'or';
+
+  @override
+  String exploreDecade(String decade) {
+    return 'from the ${decade}s';
+  }
+
+  @override
+  String exploreBeforeYear(String year) {
+    return 'from before $year';
+  }
+
+  @override
+  String exploreFromYear(String year) {
+    return 'from $year on';
+  }
+
+  @override
+  String exploreUpToYear(String year) {
+    return 'up to $year';
+  }
+
+  @override
+  String exploreInYear(String year) {
+    return 'from $year';
+  }
+
+  @override
+  String exploreYearRange(String from, String to) {
+    return 'from $from to $to';
+  }
+
+  @override
+  String exploreCategoryName(String category) {
+    String _temp0 = intl.Intl.selectLogic(category, {
+      'topRated': 'Top rated',
+      'under90': 'Under 90 minutes',
+      'longEpics': 'Long epics',
+      'newThisYear': 'New this year',
+      'classics': 'Classics before 1970',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get exploreAddWord => 'Add a word';
 }

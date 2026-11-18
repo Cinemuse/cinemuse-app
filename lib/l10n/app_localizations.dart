@@ -4907,6 +4907,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Error: {error}'**
   String playerErrorPrefix(String error);
+
+  /// Explore's heading sentence: what is listed, a movie genre in the plural (g + TMDB's genre number), or movies when no genre is picked
+  ///
+  /// In en, this message translates to:
+  /// **'{genre, select, g28{action movies} g12{adventure movies} g16{animated movies} g35{comedies} g80{crime movies} g99{documentaries} g18{dramas} g10751{family movies} g14{fantasy movies} g36{history movies} g27{horror movies} g10402{music movies} g9648{mysteries} g10749{romance movies} g878{sci-fi movies} g10770{TV movies} g53{thrillers} g10752{war movies} g37{westerns} other{movies}}'**
+  String exploreMovieGenres(String genre);
+
+  /// Explore's heading sentence: what is listed, a series genre in the plural (g + TMDB's genre number), or series when no genre is picked
+  ///
+  /// In en, this message translates to:
+  /// **'{genre, select, g10759{action & adventure series} g16{animated series} g35{comedy series} g80{crime series} g99{docuseries} g18{drama series} g10751{family series} g10762{kids\' series} g9648{mystery series} g10765{sci-fi & fantasy series} g10766{soaps} g10768{war & politics series} g37{western series} other{series}}'**
+  String exploreSeriesGenres(String genre);
+
+  /// The grammatical gender (masculine, feminine or other) of what is listed: movie or tv, followed by the genre's number when one is picked (movie35 is comedies). It picks the country word's ending in exploreCountries; for two genres, feminine only when both are.
+  ///
+  /// In en, this message translates to:
+  /// **'{what, select, other{other}}'**
+  String exploreWhatGender(String what);
+
+  /// Explore's heading sentence: the country word, agreeing with the gender given by exploreWhatGender
+  ///
+  /// In en, this message translates to:
+  /// **'{country, select, IT{Italian} US{American} GB{British} FR{French} ES{Spanish} KR{Korean} JP{Japanese} IN{Indian} other{{country}}}'**
+  String exploreCountries(String country, String gender);
+
+  /// Only sets the order of the country word and what is listed (Korean thrillers); keep both placeholders and the space
+  ///
+  /// In en, this message translates to:
+  /// **'{country} {what}'**
+  String exploreCountryWhatOrder(String country, String what);
+
+  /// Explore's heading sentence, after what is listed, when three or more genres are picked
+  ///
+  /// In en, this message translates to:
+  /// **'in {count} genres'**
+  String exploreInGenres(int count);
+
+  /// Explore's heading sentence, after what is listed, when three or more countries are picked
+  ///
+  /// In en, this message translates to:
+  /// **'from {count} countries'**
+  String exploreFromCountries(int count);
+
+  /// Explore's heading sentence: the theme, with the word that leads to it
+  ///
+  /// In en, this message translates to:
+  /// **'{theme, select, superheroes{about superheroes} heists{about heists} timeTravel{about time travel} trueStories{based on true stories} dystopias{set in a dystopia} comingOfAge{about growing up} roadTrips{about road trips} serialKillers{about serial killers} space{set in space} zombies{about zombies} revenge{about revenge} darkComedies{with dark humor} other{}}'**
+  String exploreThemes(String theme);
+
+  /// Explore's heading sentence, when three or more themes are picked
+  ///
+  /// In en, this message translates to:
+  /// **'about {count} themes'**
+  String exploreAboutThemes(int count);
+
+  /// Explore's heading sentence: one service, or two joined by exploreOr
+  ///
+  /// In en, this message translates to:
+  /// **'on {names}'**
+  String exploreOnServices(String names);
+
+  /// Explore's heading sentence, when three or more services are picked, or their names are not loaded yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{on 1 service} other{on {count} services}}'**
+  String exploreOnServiceCount(int count);
+
+  /// Joins two choices of a kind in Explore's heading sentence (comedies or dramas)
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get exploreOr;
+
+  /// Explore's heading sentence: a decade, given by its first year (1990)
+  ///
+  /// In en, this message translates to:
+  /// **'from the {decade}s'**
+  String exploreDecade(String decade);
+
+  /// No description provided for @exploreBeforeYear.
+  ///
+  /// In en, this message translates to:
+  /// **'from before {year}'**
+  String exploreBeforeYear(String year);
+
+  /// No description provided for @exploreFromYear.
+  ///
+  /// In en, this message translates to:
+  /// **'from {year} on'**
+  String exploreFromYear(String year);
+
+  /// No description provided for @exploreUpToYear.
+  ///
+  /// In en, this message translates to:
+  /// **'up to {year}'**
+  String exploreUpToYear(String year);
+
+  /// Explore's heading sentence: one year only
+  ///
+  /// In en, this message translates to:
+  /// **'from {year}'**
+  String exploreInYear(String year);
+
+  /// No description provided for @exploreYearRange.
+  ///
+  /// In en, this message translates to:
+  /// **'from {from} to {to}'**
+  String exploreYearRange(String from, String to);
+
+  /// An Explore category's name, also shown small above the heading sentence
+  ///
+  /// In en, this message translates to:
+  /// **'{category, select, topRated{Top rated} under90{Under 90 minutes} longEpics{Long epics} newThisYear{New this year} classics{Classics before 1970} other{}}'**
+  String exploreCategoryName(String category);
+
+  /// Tooltip of the + at the end of Explore's heading sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Add a word'**
+  String get exploreAddWord;
 }
 
 class _AppLocalizationsDelegate

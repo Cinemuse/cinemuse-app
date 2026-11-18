@@ -2,12 +2,16 @@ import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/connectivity_service.dart';
+import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
+import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filter_panel.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
+import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
@@ -27,6 +31,12 @@ class _PagedTmdbService extends TmdbService {
   _PagedTmdbService() : super(Dio(), 'en-US', () async => 'test-key');
 
   final requestedPages = <int>[];
+
+  @override
+  Future<List<WatchProvider>> getWatchProviders(
+    String type,
+    String region,
+  ) async => const [WatchProvider(id: 8, name: 'Netflix')];
 
   @override
   Future<TmdbPage<MediaItem>> discover({
@@ -90,19 +100,14 @@ class _OfflineTmdbService extends _PagedTmdbService {
   }
 }
 
-Future<void> _pumpExplore(WidgetTester tester, TmdbService tmdb) async {
+Future<void> _pumpExplore(
+  WidgetTester tester,
+  TmdbService tmdb, {
+  ProviderContainer? container,
+}) async {
   await tester.pumpWidget(
-    ProviderScope(
-      retry: noProviderRetry,
-      overrides: [
-        tmdbServiceProvider.overrideWithValue(tmdb),
-        localizationsProvider.overrideWithValue(AppLocalizationsEn()),
-        watchRegionProvider.overrideWithValue('IT'),
-        connectivityProvider.overrideWith(
-          (ref) => Stream.value(ConnectivityResult.wifi),
-        ),
-        watchHistoryStoreProvider.overrideWith((ref) => Stream.value({})),
-      ],
+    UncontrolledProviderScope(
+      container: container ?? _container(tmdb),
       child: MaterialApp(
         theme: AppTheme.darkTheme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -116,7 +121,44 @@ Future<void> _pumpExplore(WidgetTester tester, TmdbService tmdb) async {
   }
 }
 
+ProviderContainer _container(TmdbService tmdb) => ProviderContainer(
+  retry: noProviderRetry,
+  overrides: [
+    tmdbServiceProvider.overrideWithValue(tmdb),
+    localizationsProvider.overrideWithValue(AppLocalizationsEn()),
+    watchRegionProvider.overrideWithValue('IT'),
+    connectivityProvider.overrideWith(
+      (ref) => Stream.value(ConnectivityResult.wifi),
+    ),
+    watchHistoryStoreProvider.overrideWith((ref) => Stream.value({})),
+  ],
+);
+
 void main() {
+  testWidgets('the heading says the choices; the + opens the filters', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final tmdb = _PagedTmdbService();
+    final container = _container(tmdb);
+    addTearDown(container.dispose);
+    container
+        .read(exploreFiltersProvider.notifier)
+        .openCategory(ExploreCategory.topRated);
+    container.read(exploreFiltersProvider.notifier).toggleService(8);
+    await _pumpExplore(tester, tmdb, container: container);
+
+    expect(find.text('Top rated'), findsOneWidget);
+    expect(find.text('on Netflix'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add a word'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreFilterPanel), findsOneWidget);
+  });
+
   testWidgets('on a big window, pages load by themselves until the grid '
       'scrolls', (tester) async {
     tester.view.physicalSize = const Size(2560, 1440);
