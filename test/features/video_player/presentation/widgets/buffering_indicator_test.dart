@@ -36,9 +36,8 @@ void main() {
     await buffering.close();
   });
 
-  Future<void> pumpIndicator(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(home: BufferingIndicator(player: player)),
-  );
+  Future<void> pumpIndicator(WidgetTester tester) =>
+      tester.pumpWidget(MaterialApp(home: BufferingIndicator(player: player)));
 
   Future<void> emit(WidgetTester tester, StreamController<bool> c, bool v) {
     c.add(v);
