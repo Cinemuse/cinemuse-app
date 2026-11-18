@@ -10,17 +10,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'filter_section_label.dart';
 
-/// "Watch providers": the main streaming services in the region, as logos.
+/// "Watch providers": Explore's services, as logos.
 class WatchProviderFilterSection extends ConsumerWidget {
   const WatchProviderFilterSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final picked = ref.watch(
-      exploreFiltersProvider.select((f) => f.watchProviders),
-    );
-    final providersAsync = ref.watch(watchProvidersListProvider);
+    final picked = ref.watch(exploreFiltersProvider.select((f) => f.services));
+    final providersAsync = ref.watch(exploreServicesProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,7 +37,7 @@ class WatchProviderFilterSection extends ConsumerWidget {
                   isSelected: picked.contains(p.id),
                   onTap: () => ref
                       .read(exploreFiltersProvider.notifier)
-                      .toggleWatchProvider(p.id),
+                      .toggleService(p.id),
                 ),
             ],
           ),

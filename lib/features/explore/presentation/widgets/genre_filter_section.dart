@@ -22,13 +22,13 @@ class GenreFilterSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FilterSectionLabel(l10n.searchGenres, subtitle: l10n.searchMatchAll),
+        FilterSectionLabel(l10n.searchGenres, subtitle: l10n.searchMatchAny),
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final genreId in ExploreFilters.genreIdsFor(type))
+            for (final genreId in ExploreChoices.genreIdsFor(type))
               _GenreChip(
                 label: l10n.genreName(genreId),
                 isSelected: picked.contains(genreId),

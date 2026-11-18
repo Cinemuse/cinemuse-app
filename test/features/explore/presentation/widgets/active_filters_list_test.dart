@@ -20,7 +20,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ActiveFiltersList(
-              filters: ExploreFilters(genres: const [28]),
+              filters: const ExploreFilters(genres: [28]),
               onChanged: (_) {},
               onClear: () {},
             ),

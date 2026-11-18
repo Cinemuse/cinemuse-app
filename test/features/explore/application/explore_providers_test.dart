@@ -30,18 +30,19 @@ class _FlakyTmdbService extends TmdbService {
   Future<TmdbPage<MediaItem>> discover({
     required String type,
     required int page,
-    String? sortBy,
-    List<int>? genres,
-    List<String>? languages,
-    double? minRating,
-    double? maxRating,
-    int? minYear,
-    int? maxYear,
+    String sortBy = 'popularity.desc',
+    List<int> anyGenres = const [],
+    List<int> withoutGenres = const [],
+    List<String> anyCountries = const [],
+    List<int> anyKeywords = const [],
+    String? language,
+    int? minRating,
     int? minVotes,
-    int? maxVotes,
     int? minRuntime,
     int? maxRuntime,
-    List<int>? watchProviders,
+    int? fromYear,
+    int? toYear,
+    List<int> watchProviders = const [],
     String? watchRegion,
   }) async {
     if (page > 1) await nextPageGate?.future;
@@ -54,7 +55,7 @@ class _FlakyTmdbService extends TmdbService {
         MediaItem.fromTmdbMap({
           'id': page,
           'media_type': type,
-          'title': 'Genres $genres',
+          'title': 'Genres $anyGenres',
         }),
       ],
       totalPages: 5,
@@ -74,32 +75,50 @@ class _FlakyTmdbService extends TmdbService {
   );
 }
 
-/// Remembers the country each call was made for.
+/// Remembers the country each call was made for, and what discover was
+/// asked.
 class _RegionTmdbService extends TmdbService {
   _RegionTmdbService() : super(Dio(), 'en-US', () async => 'test-key');
 
   String? discoverRegion;
   String? providersRegion;
+  Map<String, Object?> asked = {};
 
   @override
   Future<TmdbPage<MediaItem>> discover({
     required String type,
     required int page,
-    String? sortBy,
-    List<int>? genres,
-    List<String>? languages,
-    double? minRating,
-    double? maxRating,
-    int? minYear,
-    int? maxYear,
+    String sortBy = 'popularity.desc',
+    List<int> anyGenres = const [],
+    List<int> withoutGenres = const [],
+    List<String> anyCountries = const [],
+    List<int> anyKeywords = const [],
+    String? language,
+    int? minRating,
     int? minVotes,
-    int? maxVotes,
     int? minRuntime,
     int? maxRuntime,
-    List<int>? watchProviders,
+    int? fromYear,
+    int? toYear,
+    List<int> watchProviders = const [],
     String? watchRegion,
   }) async {
     discoverRegion = watchRegion;
+    asked = {
+      'sortBy': sortBy,
+      'anyGenres': anyGenres,
+      'withoutGenres': withoutGenres,
+      'anyCountries': anyCountries,
+      'anyKeywords': anyKeywords,
+      'language': language,
+      'minRating': minRating,
+      'minVotes': minVotes,
+      'minRuntime': minRuntime,
+      'maxRuntime': maxRuntime,
+      'fromYear': fromYear,
+      'toYear': toYear,
+      'watchProviders': watchProviders,
+    };
     return (results: <MediaItem>[], totalPages: 1);
   }
 
@@ -165,7 +184,7 @@ void main() {
 
     container
         .read(exploreFiltersProvider.notifier)
-        .set(ExploreFilters(genres: const [35]));
+        .set(const ExploreFilters(genres: [35]));
     final fresh = await container.read(exploreResultsProvider.future);
     tmdb.nextPageGate!.complete();
     await pending;
@@ -203,44 +222,127 @@ void main() {
     );
     addTearDown(usContainer.dispose);
 
-    usContainer.read(exploreFiltersProvider.notifier).toggleWatchProvider(8);
+    usContainer.read(exploreFiltersProvider.notifier).toggleService(8);
     await usContainer.read(exploreResultsProvider.future);
-    await usContainer.read(watchProvidersListProvider.future);
+    await usContainer.read(exploreServicesProvider.future);
 
     expect(regionTmdb.discoverRegion, 'US');
     expect(regionTmdb.providersRegion, 'US');
   });
 
-  group('mainWatchProviders', () {
-    /// TMDB's service [name], read for Italy.
-    WatchProvider provider(
-      String name, {
-      int? global,
-      Map<String, int>? byRegion,
-    }) => WatchProvider.fromTmdbMap({
-      'provider_name': name,
-      'display_priority': ?global,
-      'display_priorities': ?byRegion,
-    }, 'IT');
+  group('what TMDB is asked', () {
+    late _RegionTmdbService askTmdb;
+    late ProviderContainer asking;
 
-    test('keeps the services ranked first in the region', () {
-      final result = mainWatchProviders([
-        provider('Now Playing TV', global: 1, byRegion: {'IT': 50}),
-        provider('Netflix', global: 2, byRegion: {'IT': 1}),
-        provider('NOW', global: 9, byRegion: {'IT': 2}),
-        provider('Other', global: 3),
-      ], count: 3);
-
-      expect(result.map((p) => p.name), ['Netflix', 'NOW', 'Other']);
+    setUp(() {
+      askTmdb = _RegionTmdbService();
+      asking = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          tmdbServiceProvider.overrideWithValue(askTmdb),
+          watchRegionProvider.overrideWithValue('IT'),
+        ],
+      );
     });
 
-    test('providers without a priority go last', () {
-      final result = mainWatchProviders([
-        provider('Unranked'),
-        provider('Ranked', global: 5),
-      ]);
+    tearDown(() => asking.dispose());
 
-      expect(result.map((p) => p.name), ['Ranked', 'Unranked']);
+    test(
+      'the defaults: most popular, 100 votes or more, nothing else',
+      () async {
+        await asking.read(exploreResultsProvider.future);
+
+        expect(askTmdb.asked, {
+          'sortBy': 'popularity.desc',
+          'anyGenres': <int>[],
+          'withoutGenres': <int>[],
+          'anyCountries': <String>[],
+          'anyKeywords': <int>[],
+          'language': null,
+          'minRating': null,
+          'minVotes': 100,
+          'minRuntime': null,
+          'maxRuntime': null,
+          'fromYear': null,
+          'toYear': null,
+          'watchProviders': <int>[],
+        });
+      },
+    );
+
+    test('Korean thrillers about revenge from the 2000s, 7+, under 90 '
+        'minutes, in Korean', () async {
+      final notifier = asking.read(exploreFiltersProvider.notifier);
+      notifier
+        ..toggleGenre(53)
+        ..toggleCountry('KR')
+        ..toggleTheme(ExploreTheme.revenge)
+        ..setYears(2000, 2009)
+        ..setMinRating(7)
+        ..setLength(ExploreLength.under90)
+        ..setMinVotes(0)
+        ..setLanguage('ko');
+      await asking.read(exploreResultsProvider.future);
+
+      expect(askTmdb.asked, containsPair('anyGenres', [53]));
+      expect(askTmdb.asked, containsPair('anyCountries', ['KR']));
+      expect(askTmdb.asked, containsPair('anyKeywords', [9748]));
+      expect(askTmdb.asked, containsPair('fromYear', 2000));
+      expect(askTmdb.asked, containsPair('toYear', 2009));
+      expect(askTmdb.asked, containsPair('minRating', 7));
+      expect(askTmdb.asked, containsPair('minRuntime', 1));
+      expect(askTmdb.asked, containsPair('maxRuntime', 89));
+      expect(askTmdb.asked, containsPair('minVotes', null));
+      expect(askTmdb.asked, containsPair('language', 'ko'));
     });
+
+    test('series on a service leave out talk, reality and news and start '
+        'from 2015', () async {
+      asking.read(exploreMediaTypeProvider.notifier).select(ExploreType.tv);
+      asking.read(exploreFiltersProvider.notifier).toggleService(8);
+      await asking.read(exploreResultsProvider.future);
+
+      expect(
+        askTmdb.asked,
+        containsPair('withoutGenres', [10767, 10764, 10763]),
+      );
+      expect(askTmdb.asked, containsPair('fromYear', 2015));
+      expect(askTmdb.asked, containsPair('watchProviders', [8]));
+    });
+  });
+
+  test('a category stays named until one of its own settings changes', () {
+    final notifier = container.read(exploreFiltersProvider.notifier);
+    notifier.openCategory(ExploreCategory.topRated);
+    notifier.toggleService(8);
+    expect(
+      container.read(exploreFiltersProvider).category,
+      ExploreCategory.topRated,
+    );
+
+    notifier.setMinVotes(100);
+    final filters = container.read(exploreFiltersProvider);
+    expect(filters.category, isNull);
+    expect(filters.order, ExploreOrder.topRated);
+    expect(filters.services, [8]);
+  });
+
+  test("Explore's services are the fixed ten in their order; one TMDB "
+      "doesn't list in the country is left out", () {
+    WatchProvider provider(int id, String name) =>
+        WatchProvider(id: id, name: name);
+
+    final result = exploreServices([
+      provider(2, 'Apple TV Store'),
+      provider(119, 'Amazon Prime Video'),
+      provider(8, 'Netflix'),
+      provider(283, 'Crunchyroll'),
+    ]);
+
+    expect(result.map((p) => p.name), [
+      'Netflix',
+      'Amazon Prime Video',
+      'Crunchyroll',
+    ]);
   });
 }

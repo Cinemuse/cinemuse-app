@@ -36,56 +36,23 @@ class ActiveFiltersList extends StatelessWidget {
           );
         }),
 
-        // Languages
-        ...filters.languages.map((code) {
-          return _FilterChip(
+        // Language
+        if (filters.language case final code?)
+          _FilterChip(
             label: l10n.languageName(code),
             icon: Icons.language,
-            onDelete: () => onChanged(filters.removeLanguage(code)),
-          );
-        }),
+            onDelete: () => onChanged(filters.copyWith(language: null)),
+          ),
 
-        // Year
-        if (filters.hasYearFilter)
+        // Years
+        if (filters.fromYear != null || filters.toYear != null)
           _FilterChip(
             label:
-                '${filters.year.start.round()} - ${filters.year.end.round()}',
+                '${filters.fromYear ?? ExploreChoices.firstYear} - '
+                '${filters.toYear ?? ExploreChoices.lastYear}',
             icon: Icons.calendar_today,
             onDelete: () =>
-                onChanged(filters.copyWith(year: ExploreFilters.yearLimits)),
-          ),
-
-        // Rating
-        if (filters.hasRatingFilter)
-          _FilterChip(
-            label:
-                '${filters.rating.start.round()} - ${filters.rating.end.round()}',
-            icon: Icons.whatshot,
-            onDelete: () => onChanged(
-              filters.copyWith(rating: ExploreFilters.ratingLimits),
-            ),
-          ),
-
-        // Vote Count
-        if (filters.hasVoteCountFilter)
-          _FilterChip(
-            label:
-                '${filters.voteCount.start.round()} - ${filters.voteCount.end >= ExploreFilters.voteCountLimits.end ? l10n.filterMax : filters.voteCount.end.round()}',
-            icon: Icons.thumb_up,
-            onDelete: () => onChanged(
-              filters.copyWith(voteCount: ExploreFilters.defaultVoteCount),
-            ),
-          ),
-
-        // Runtime
-        if (filters.hasRuntimeFilter)
-          _FilterChip(
-            label:
-                '${filters.runtime.start.round()}m - ${filters.runtime.end >= ExploreFilters.runtimeLimits.end ? l10n.filterMax : '${filters.runtime.end.round()}m'}',
-            icon: Icons.access_time,
-            onDelete: () => onChanged(
-              filters.copyWith(runtime: ExploreFilters.runtimeLimits),
-            ),
+                onChanged(filters.copyWith(fromYear: null, toYear: null)),
           ),
 
         // Clear All

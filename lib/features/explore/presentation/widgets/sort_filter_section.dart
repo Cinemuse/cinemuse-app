@@ -15,12 +15,11 @@ class SortFilterSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final filters = ref.watch(exploreFiltersProvider);
-    final type = ref.watch(exploreMediaTypeProvider);
+    final order = ref.watch(exploreFiltersProvider.select((f) => f.order));
     final options = [
-      (l10n.searchMostPopular, ExploreFilters.defaultSortBy),
-      (l10n.searchHighestRated, 'vote_average.desc'),
-      (l10n.searchNewestReleases, ExploreFilters.newestSortFor(type)),
+      (l10n.searchMostPopular, ExploreOrder.popular),
+      (l10n.searchHighestRated, ExploreOrder.topRated),
+      (l10n.searchNewestReleases, ExploreOrder.newest),
     ];
 
     return Column(
@@ -32,10 +31,9 @@ class SortFilterSection extends ConsumerWidget {
           const SizedBox(height: 8),
           _SortOption(
             label: label,
-            isSelected: filters.sortBy == value,
-            onTap: () => ref
-                .read(exploreFiltersProvider.notifier)
-                .set(filters.copyWith(sortBy: value)),
+            isSelected: order == value,
+            onTap: () =>
+                ref.read(exploreFiltersProvider.notifier).setOrder(value),
           ),
         ],
       ],

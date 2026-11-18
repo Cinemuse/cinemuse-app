@@ -18,7 +18,7 @@ void main() {
     FocusRing.debugWatchKeys();
     final container = ProviderContainer(retry: noProviderRetry);
     addTearDown(container.dispose);
-    container.read(exploreFiltersProvider.notifier).addLanguage('it');
+    container.read(exploreFiltersProvider.notifier).setLanguage('it');
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

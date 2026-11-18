@@ -33,23 +33,43 @@ final exploreFiltersProvider =
       ExploreFiltersNotifier.new,
     );
 
-/// The filter panel's choices; each method is one user action.
+/// Explore's choices; each method is one user action.
 class ExploreFiltersNotifier extends Notifier<ExploreFilters> {
   @override
-  ExploreFilters build() => ExploreFilters();
+  ExploreFilters build() => const ExploreFilters();
 
-  void set(ExploreFilters filters) => state = filters;
+  /// Every change goes through here, so a category whose settings changed
+  /// stops being named.
+  void set(ExploreFilters filters) =>
+      state = filters.keepCategoryIfHolds(DateTime.now().year);
 
-  void clear() => state = ExploreFilters();
+  void clear() => state = const ExploreFilters();
 
-  void toggleGenre(int genreId) => state = state.toggleGenre(genreId);
+  void openCategory(ExploreCategory category) =>
+      state = ExploreFilters.forCategory(category, DateTime.now().year);
 
-  void toggleWatchProvider(int providerId) =>
-      state = state.toggleWatchProvider(providerId);
+  void toggleGenre(int genreId) => set(state.toggleGenre(genreId));
 
-  void addLanguage(String code) => state = state.addLanguage(code);
+  void toggleCountry(String code) => set(state.toggleCountry(code));
 
-  void removeLanguage(String code) => state = state.removeLanguage(code);
+  void toggleTheme(ExploreTheme theme) => set(state.toggleTheme(theme));
+
+  void toggleService(int providerId) => set(state.toggleService(providerId));
+
+  /// Null is no limit on that side.
+  void setYears(int? from, int? to) =>
+      set(state.copyWith(fromYear: from, toYear: to));
+
+  void setOrder(ExploreOrder order) => set(state.copyWith(order: order));
+
+  void setMinRating(int rating) => set(state.copyWith(minRating: rating));
+
+  void setLength(ExploreLength length) => set(state.copyWith(length: length));
+
+  void setMinVotes(int votes) => set(state.copyWith(minVotes: votes));
+
+  /// Null is any language.
+  void setLanguage(String? code) => set(state.copyWith(language: code));
 }
 
 final exploreResultsProvider =
@@ -102,21 +122,23 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
         hasMore: page < people.totalPages,
       );
     }
+    final f = _filters;
     final titles = await _tmdb.discover(
       type: _type == ExploreType.movie ? 'movie' : 'tv',
       page: page,
-      sortBy: _filters.sortBy,
-      genres: _filters.genres,
-      languages: _filters.languages,
-      minRating: _filters.rating.start,
-      maxRating: _filters.rating.end,
-      minYear: _filters.year.start.round(),
-      maxYear: _filters.year.end.round(),
-      minVotes: _filters.voteCount.start.round(),
-      maxVotes: _filters.voteCount.end.round(),
-      minRuntime: _filters.runtime.start.round(),
-      maxRuntime: _filters.runtime.end.round(),
-      watchProviders: _filters.watchProviders,
+      sortBy: f.order.sortByFor(_type),
+      anyGenres: f.genres,
+      withoutGenres: f.leftOutGenresFor(_type),
+      anyCountries: f.countries,
+      anyKeywords: [for (final t in f.themes) t.keywordId],
+      language: f.language,
+      minRating: f.minRating > 0 ? f.minRating : null,
+      minVotes: f.minVotes > 0 ? f.minVotes : null,
+      minRuntime: f.length.minMinutes,
+      maxRuntime: f.length.maxMinutes,
+      fromYear: f.lookupFromYearFor(_type),
+      toYear: f.toYear,
+      watchProviders: f.services,
       watchRegion: _watchRegion,
     );
     return ExploreResults(
@@ -159,24 +181,15 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
   }
 }
 
-/// How many streaming services the filter panel shows.
-const _mainWatchProviderCount = 8;
-
-/// The [count] services TMDB ranks first in their country; services with
-/// no rank go last.
-List<WatchProvider> mainWatchProviders(
-  List<WatchProvider> providers, {
-  int count = _mainWatchProviderCount,
-}) {
-  int priorityOf(WatchProvider p) => p.priority ?? 1 << 30;
-
-  final sorted = [...providers]
-    ..sort((a, b) => priorityOf(a).compareTo(priorityOf(b)));
-  return sorted.take(count).toList();
+/// [ExploreChoices.services] as TMDB names them in the region, in that
+/// order; one TMDB doesn't list there is left out.
+List<WatchProvider> exploreServices(List<WatchProvider> providers) {
+  final byId = {for (final p in providers) p.id: p};
+  return [for (final id in ExploreChoices.services) ?byId[id]];
 }
 
-/// The main streaming services for the current media type and region.
-final watchProvidersListProvider = FutureProvider<List<WatchProvider>>((
+/// Explore's services for the current media type and region.
+final exploreServicesProvider = FutureProvider<List<WatchProvider>>((
   ref,
 ) async {
   final tmdbService = ref.watch(tmdbServiceProvider);
@@ -187,5 +200,5 @@ final watchProvidersListProvider = FutureProvider<List<WatchProvider>>((
     mediaType == ExploreType.movie ? 'movie' : 'tv',
     watchRegion,
   );
-  return mainWatchProviders(providers);
+  return exploreServices(providers);
 });

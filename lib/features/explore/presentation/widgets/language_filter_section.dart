@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'filter_section_label.dart';
 
 /// "Languages": a search box with the matching languages under it, and the
-/// picked ones as chips.
+/// picked one as a chip.
 class LanguageFilterSection extends ConsumerStatefulWidget {
   const LanguageFilterSection({super.key});
 
@@ -34,7 +34,7 @@ class _LanguageFilterSectionState extends ConsumerState<LanguageFilterSection> {
   }
 
   void _select(String code) {
-    ref.read(exploreFiltersProvider.notifier).addLanguage(code);
+    ref.read(exploreFiltersProvider.notifier).setLanguage(code);
     _searchController.clear();
     setState(() => _isOpen = false);
   }
@@ -49,14 +49,14 @@ class _LanguageFilterSectionState extends ConsumerState<LanguageFilterSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final languages = ref.watch(
-      exploreFiltersProvider.select((f) => f.languages),
+    final language = ref.watch(
+      exploreFiltersProvider.select((f) => f.language),
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FilterSectionLabel(l10n.searchLanguages, subtitle: l10n.searchMatchAny),
+        FilterSectionLabel(l10n.searchLanguages),
         const SizedBox(height: 12),
         DpadTextBox(
           textFocusNode: _searchNode,
@@ -103,12 +103,11 @@ class _LanguageFilterSectionState extends ConsumerState<LanguageFilterSection> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final code in languages)
+            if (language != null)
               _PickedLanguageChip(
-                label: l10n.languageName(code),
-                onRemove: () => ref
-                    .read(exploreFiltersProvider.notifier)
-                    .removeLanguage(code),
+                label: l10n.languageName(language),
+                onRemove: () =>
+                    ref.read(exploreFiltersProvider.notifier).setLanguage(null),
               ),
           ],
         ),

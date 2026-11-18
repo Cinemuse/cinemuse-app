@@ -369,53 +369,52 @@ class TmdbService {
   );
 
   /// One page of [type]'s titles (movie or tv) that match the filters.
+  /// Several genres, countries, keywords or services mean any of them;
+  /// [withoutGenres] are left out. Years are whole years.
   Future<TmdbPage<MediaItem>> discover({
     required String type,
     required int page,
-    String? sortBy,
-    List<int>? genres,
-    List<String>? languages,
-    double? minRating,
-    double? maxRating,
-    int? minYear,
-    int? maxYear,
+    String sortBy = 'popularity.desc',
+    List<int> anyGenres = const [],
+    List<int> withoutGenres = const [],
+    List<String> anyCountries = const [],
+    List<int> anyKeywords = const [],
+    String? language,
+    int? minRating,
     int? minVotes,
-    int? maxVotes,
     int? minRuntime,
     int? maxRuntime,
-    List<int>? watchProviders,
+    int? fromYear,
+    int? toYear,
+    List<int> watchProviders = const [],
     String? watchRegion,
   }) async {
+    // TMDB reads "|" as either and "," as both.
+    String any(List<Object> values) => values.join('|');
+    final dateField = type == 'movie'
+        ? 'primary_release_date'
+        : 'first_air_date';
     final queryParams = <String, dynamic>{
       'page': page,
       'language': _language,
       'include_adult': false,
-      'sort_by': sortBy ?? 'popularity.desc',
+      'sort_by': sortBy,
+      if (anyGenres.isNotEmpty) 'with_genres': any(anyGenres),
+      if (withoutGenres.isNotEmpty) 'without_genres': any(withoutGenres),
+      if (anyCountries.isNotEmpty) 'with_origin_country': any(anyCountries),
+      if (anyKeywords.isNotEmpty) 'with_keywords': any(anyKeywords),
+      'with_original_language': ?language,
+      'vote_average.gte': ?minRating,
+      'vote_count.gte': ?minVotes,
+      'with_runtime.gte': ?minRuntime,
+      'with_runtime.lte': ?maxRuntime,
+      if (fromYear != null) '$dateField.gte': '$fromYear-01-01',
+      if (toYear != null) '$dateField.lte': '$toYear-12-31',
+      if (watchProviders.isNotEmpty) ...{
+        'with_watch_providers': any(watchProviders),
+        'watch_region': ?watchRegion,
+      },
     };
-
-    if (genres != null && genres.isNotEmpty) {
-      queryParams['with_genres'] = genres.join(',');
-    }
-    if (languages != null && languages.isNotEmpty) {
-      queryParams['with_original_language'] = languages.join('|');
-    }
-    if (minRating != null) queryParams['vote_average.gte'] = minRating;
-    if (maxRating != null) queryParams['vote_average.lte'] = maxRating;
-    if (minVotes != null) queryParams['vote_count.gte'] = minVotes;
-    if (maxVotes != null) queryParams['vote_count.lte'] = maxVotes;
-    if (minRuntime != null) queryParams['with_runtime.gte'] = minRuntime;
-    if (maxRuntime != null) queryParams['with_runtime.lte'] = maxRuntime;
-
-    if (watchProviders != null && watchProviders.isNotEmpty) {
-      queryParams['with_watch_providers'] = watchProviders.join('|');
-      if (watchRegion != null) queryParams['watch_region'] = watchRegion;
-    }
-
-    final dateField = type == 'movie'
-        ? 'primary_release_date'
-        : 'first_air_date';
-    if (minYear != null) queryParams['$dateField.gte'] = '$minYear-01-01';
-    if (maxYear != null) queryParams['$dateField.lte'] = '$maxYear-12-31';
 
     final data = await _get('/discover/$type', queryParams);
     // Discover's results don't say their kind: it is the one asked for.

@@ -172,6 +172,36 @@ void main() {
     expect(adapter.lastRequest!.path, endsWith('/discover/tv'));
   });
 
+  test('discover asks for any of several genres, countries, themes and '
+      'services, and leaves genres out', () async {
+    final adapter = _FakeAdapter(body: '{"results": [], "total_pages": 1}');
+
+    await _service(adapter).discover(
+      type: 'tv',
+      page: 1,
+      anyGenres: [53, 27],
+      withoutGenres: [10767, 10764],
+      anyCountries: ['KR', 'JP'],
+      anyKeywords: [9748, 10051],
+      watchProviders: [8, 119],
+      watchRegion: 'IT',
+      fromYear: 2015,
+      minRating: 7,
+    );
+
+    final asked = adapter.lastRequest!.queryParameters;
+    expect(asked['with_genres'], '53|27');
+    expect(asked['without_genres'], '10767|10764');
+    expect(asked['with_origin_country'], 'KR|JP');
+    expect(asked['with_keywords'], '9748|10051');
+    expect(asked['with_watch_providers'], '8|119');
+    expect(asked['watch_region'], 'IT');
+    expect(asked['first_air_date.gte'], '2015-01-01');
+    expect(asked['vote_average.gte'], 7);
+    expect(asked, isNot(contains('first_air_date.lte')));
+    expect(asked, isNot(contains('vote_count.lte')));
+  });
+
   test('popular people come back as people', () async {
     final adapter = _FakeAdapter(
       body:

@@ -1,61 +1,146 @@
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the default filters count as "not filtered"', () {
-    expect(ExploreFilters().isFiltered, isFalse);
-  });
-
-  test('the year range reaches next year', () {
-    expect(ExploreFilters().year.end, DateTime.now().year + 1);
-  });
-
-  test('resetting a slider to its default clears the filter', () {
-    final filtered = ExploreFilters().copyWith(
-      voteCount: const RangeValues(500, 20000),
+  test('the defaults count as "not filtered" and hide titles with fewer '
+      'than 100 votes', () {
+    expect(const ExploreFilters().isFiltered, isFalse);
+    expect(const ExploreFilters().minVotes, 100);
+    expect(
+      const ExploreFilters().copyWith(order: ExploreOrder.newest).isFiltered,
+      isTrue,
     );
-    expect(filtered.isFiltered, isTrue);
-
-    final reset = filtered.copyWith(voteCount: ExploreFilters.defaultVoteCount);
-    expect(reset.hasVoteCountFilter, isFalse);
-    expect(reset.isFiltered, isFalse);
   });
 
-  test('moving the filters to series drops movie-only genres and renames '
-      'the "newest" sort', () {
-    final movieFilters = ExploreFilters(
-      genres: const [28, 35],
-      sortBy: ExploreFilters.newestSortFor(ExploreType.movie),
+  test('the year lists reach next year', () {
+    expect(ExploreChoices.lastYear, DateTime.now().year + 1);
+  });
+
+  test('"newest" asks for each kind\'s own date field', () {
+    expect(
+      ExploreOrder.newest.sortByFor(ExploreType.movie),
+      'primary_release_date.desc',
     );
-
-    final tvFilters = movieFilters.forType(ExploreType.tv);
-
-    expect(tvFilters.genres, [35]);
-    expect(tvFilters.sortBy, 'first_air_date.desc');
+    expect(
+      ExploreOrder.newest.sortByFor(ExploreType.tv),
+      'first_air_date.desc',
+    );
+    expect(ExploreOrder.popular.sortByFor(ExploreType.tv), 'popularity.desc');
   });
 
-  test('picking a genre or service twice removes it; a language is added '
-      'once', () {
-    final picked = ExploreFilters()
+  test('moving the choices to series drops movie-only genres', () {
+    const movieFilters = ExploreFilters(genres: [28, 35]);
+
+    expect(movieFilters.forType(ExploreType.tv).genres, [35]);
+  });
+
+  test('series offer no talk, reality or news genres and leave them out of '
+      'every lookup', () {
+    final tvGenres = ExploreChoices.genreIdsFor(ExploreType.tv);
+
+    expect(tvGenres, isNot(contains(10767)));
+    expect(tvGenres, isNot(contains(10764)));
+    expect(tvGenres, isNot(contains(10763)));
+    expect(tvGenres, contains(18));
+    expect(const ExploreFilters().leftOutGenresFor(ExploreType.tv), [
+      10767,
+      10764,
+      10763,
+    ]);
+    expect(const ExploreFilters().leftOutGenresFor(ExploreType.movie), isEmpty);
+  });
+
+  test('series on a service start from 2015 unless "when" is set', () {
+    const onNetflix = ExploreFilters(services: [8]);
+
+    expect(onNetflix.lookupFromYearFor(ExploreType.tv), 2015);
+    expect(onNetflix.lookupFromYearFor(ExploreType.movie), isNull);
+    expect(const ExploreFilters().lookupFromYearFor(ExploreType.tv), isNull);
+    expect(
+      onNetflix.copyWith(fromYear: 1990).lookupFromYearFor(ExploreType.tv),
+      1990,
+    );
+    // "Up to 1999" on a service: 2015 would leave nothing.
+    expect(
+      onNetflix.copyWith(toYear: 1999).lookupFromYearFor(ExploreType.tv),
+      isNull,
+    );
+  });
+
+  test('picking a genre, country, theme or service twice removes it', () {
+    final picked = const ExploreFilters()
         .toggleGenre(28)
         .toggleGenre(35)
-        .toggleWatchProvider(8)
-        .addLanguage('it')
-        .addLanguage('it');
+        .toggleCountry('KR')
+        .toggleTheme(ExploreTheme.revenge)
+        .toggleService(8);
 
     expect(picked.genres, [28, 35]);
-    expect(picked.watchProviders, [8]);
-    expect(picked.languages, ['it']);
+    expect(picked.countries, ['KR']);
+    expect(picked.themes, [ExploreTheme.revenge]);
+    expect(picked.services, [8]);
 
     final removed = picked
         .toggleGenre(28)
-        .toggleWatchProvider(8)
-        .removeLanguage('it');
+        .toggleCountry('KR')
+        .toggleTheme(ExploreTheme.revenge)
+        .toggleService(8);
 
-    expect(removed.genres, [35]);
-    expect(removed.watchProviders, isEmpty);
-    expect(removed.languages, isEmpty);
+    expect(removed, const ExploreFilters(genres: [35]));
+  });
+
+  test('null clears the years and the language; left out, they stay', () {
+    const set = ExploreFilters(fromYear: 2000, toYear: 2009, language: 'ko');
+
+    expect(set.copyWith(order: ExploreOrder.newest).fromYear, 2000);
+    expect(set.copyWith(language: null).language, isNull);
+    expect(set.copyWith(fromYear: null, toYear: null).isFiltered, isTrue);
+    expect(
+      set.copyWith(fromYear: null, toYear: null, language: null).isFiltered,
+      isFalse,
+    );
+  });
+
+  group('categories', () {
+    test('each opens with its settings in their places', () {
+      expect(
+        ExploreFilters.forCategory(ExploreCategory.topRated, 2026),
+        const ExploreFilters(
+          order: ExploreOrder.topRated,
+          minVotes: 1000,
+          category: ExploreCategory.topRated,
+        ),
+      );
+      expect(
+        ExploreFilters.forCategory(ExploreCategory.under90, 2026).length,
+        ExploreLength.under90,
+      );
+      expect(
+        ExploreFilters.forCategory(ExploreCategory.newThisYear, 2026).fromYear,
+        2026,
+      );
+      expect(
+        ExploreFilters.forCategory(ExploreCategory.classics, 2026).toYear,
+        1969,
+      );
+    });
+
+    test('a change to one of its settings drops it; another change keeps '
+        'it', () {
+      final topRated = ExploreFilters.forCategory(
+        ExploreCategory.topRated,
+        2026,
+      );
+
+      final onNetflix = topRated.toggleService(8).keepCategoryIfHolds(2026);
+      expect(onNetflix.category, ExploreCategory.topRated);
+
+      final newest = onNetflix
+          .copyWith(order: ExploreOrder.newest)
+          .keepCategoryIfHolds(2026);
+      expect(newest.category, isNull);
+      expect(newest.minVotes, 1000);
+    });
   });
 }

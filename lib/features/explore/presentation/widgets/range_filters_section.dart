@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'filter_range_slider.dart';
 
-/// The sliders: rating, years, vote count, runtime.
+/// The years slider; an end left at its limit is no limit.
 class RangeFiltersSection extends ConsumerWidget {
   const RangeFiltersSection({super.key});
 
@@ -14,54 +14,26 @@ class RangeFiltersSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final filters = ref.watch(exploreFiltersProvider);
-    void update(ExploreFilters next) =>
-        ref.read(exploreFiltersProvider.notifier).set(next);
+    const first = ExploreChoices.firstYear;
+    final last = ExploreChoices.lastYear;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FilterRangeSlider(
-          min: ExploreFilters.ratingLimits.start,
-          max: ExploreFilters.ratingLimits.end,
-          values: filters.rating,
-          onChanged: (v) => update(filters.copyWith(rating: v)),
-          label: l10n.searchRating,
-          formatValue: (v) => '${v.start.round()} - ${v.end.round()}',
-          icon: Icons.whatshot,
-        ),
-        const SizedBox(height: 32),
-        FilterRangeSlider(
-          min: ExploreFilters.yearLimits.start,
-          max: ExploreFilters.yearLimits.end,
-          values: filters.year,
-          onChanged: (v) => update(filters.copyWith(year: v)),
-          label: l10n.searchYearRange,
-          formatValue: (v) => '${v.start.round()} - ${v.end.round()}',
-          icon: Icons.calendar_today_outlined,
-        ),
-        const SizedBox(height: 32),
-        FilterRangeSlider(
-          min: ExploreFilters.voteCountLimits.start,
-          max: ExploreFilters.voteCountLimits.end,
-          values: filters.voteCount,
-          onChanged: (v) => update(filters.copyWith(voteCount: v)),
-          label: l10n.searchVoteCount,
-          formatValue: (v) =>
-              '${v.start.round()} - ${v.end >= ExploreFilters.voteCountLimits.end ? l10n.filterMax : v.end.round()}',
-          icon: Icons.thumb_up_outlined,
-        ),
-        const SizedBox(height: 32),
-        FilterRangeSlider(
-          min: ExploreFilters.runtimeLimits.start,
-          max: ExploreFilters.runtimeLimits.end,
-          values: filters.runtime,
-          onChanged: (v) => update(filters.copyWith(runtime: v)),
-          label: l10n.searchRuntime,
-          formatValue: (v) =>
-              '${v.start.round()}m - ${v.end >= ExploreFilters.runtimeLimits.end ? l10n.filterMax : '${v.end.round()}m'}',
-          icon: Icons.access_time,
-        ),
-      ],
+    return FilterRangeSlider(
+      min: first.toDouble(),
+      max: last.toDouble(),
+      values: RangeValues(
+        (filters.fromYear ?? first).toDouble(),
+        (filters.toYear ?? last).toDouble(),
+      ),
+      onChanged: (v) {
+        final from = v.start.round();
+        final to = v.end.round();
+        ref
+            .read(exploreFiltersProvider.notifier)
+            .setYears(from == first ? null : from, to == last ? null : to);
+      },
+      label: l10n.searchYearRange,
+      formatValue: (v) => '${v.start.round()} - ${v.end.round()}',
+      icon: Icons.calendar_today_outlined,
     );
   }
 }
