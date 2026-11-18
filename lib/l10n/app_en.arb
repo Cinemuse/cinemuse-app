@@ -1141,7 +1141,7 @@
       "what": { "type": "String" }
     }
   },
-  "exploreCountries": "{country, select, IT{Italian} US{American} GB{British} FR{French} ES{Spanish} KR{Korean} JP{Japanese} IN{Indian} other{{country}}}",
+  "exploreCountries": "{country, select, IT{Italian} US{American} GB{British} FR{French} ES{Spanish} KR{Korean} JP{Japanese} IN{Indian} DE{German} other{{country}}}",
   "@exploreCountries": {
     "description": "Explore's heading sentence: the country word, agreeing with the gender given by exploreWhatGender",
     "placeholders": {
@@ -1173,9 +1173,10 @@
   },
   "exploreThemes": "{theme, select, superheroes{about superheroes} heists{about heists} timeTravel{about time travel} trueStories{based on true stories} dystopias{set in a dystopia} comingOfAge{about growing up} roadTrips{about road trips} serialKillers{about serial killers} space{set in space} zombies{about zombies} revenge{about revenge} darkComedies{with dark humor} other{}}",
   "@exploreThemes": {
-    "description": "Explore's heading sentence: the theme, with the word that leads to it",
+    "description": "Explore's heading sentence: the theme, with the word that leads to it; 'gender' (masculine or feminine) is what the sentence lists, for the languages whose words agree with it",
     "placeholders": {
-      "theme": { "type": "String" }
+      "theme": { "type": "String" },
+      "gender": { "type": "String" }
     }
   },
   "exploreAboutThemes": "about {count} themes",
@@ -1255,9 +1256,9 @@
   },
   "exploreHeadingLead": "Explore",
   "@exploreHeadingLead": {
-    "description": "Explore's opening heading before its pressable word: 'Explore films'"
+    "description": "Explore's opening heading before its pressable word: 'Explore movies'"
   },
-  "exploreTypeWord": "{type, select, movie{films} tv{series} person{people} other{}}",
+  "exploreTypeWord": "{type, select, movie{movies} tv{series} person{people} other{}}",
   "@exploreTypeWord": {
     "description": "The pressable word of Explore's opening heading; pressing it switches between films, series and people",
     "placeholders": {
@@ -1283,7 +1284,7 @@
       "theme": { "type": "String" }
     }
   },
-  "exploreCountryName": "{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} other{{country}}}",
+  "exploreCountryName": "{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} DE{Germany} other{{country}}}",
   "@exploreCountryName": {
     "description": "A country's name on its button on Explore's opening screen",
     "placeholders": {
@@ -1317,7 +1318,7 @@
   "@exploreFromYearRow": { "description": "Explore's words sheet, When: the row that opens the list of the first year" },
   "exploreToYearRow": "To",
   "@exploreToYearRow": { "description": "Explore's words sheet, When: the row that opens the list of the last year" },
-  "exploreShowMovies": "{count, plural, =1{Show 1 film} other{Show {count} films}}",
+  "exploreShowMovies": "{count, plural, =1{Show 1 movie} other{Show {count} movies}}",
   "@exploreShowMovies": {
     "description": "Explore's words sheet: the button that closes it, with how many films the choices find",
     "placeholders": {

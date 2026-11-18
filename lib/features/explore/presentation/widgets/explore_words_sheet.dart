@@ -228,7 +228,7 @@ class _TvWordsState extends ConsumerState<_TvWords> {
             onKeyEvent: _onButtonsKey,
             child: SingleChildScrollView(
               key: ValueKey(_word),
-              // Room for the buttons' focus ring and grow.
+              // Room for the buttons' focus ring.
               padding: const EdgeInsets.all(8),
               child: ExploreWordChoices(word: _word, isWide: true),
             ),

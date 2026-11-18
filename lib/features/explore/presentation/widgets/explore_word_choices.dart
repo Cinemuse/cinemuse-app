@@ -26,8 +26,6 @@ class ExploreWordChoices extends ConsumerWidget {
     required this.isWide,
   });
 
-  static const _gap = 8.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
@@ -37,7 +35,8 @@ class ExploreWordChoices extends ConsumerWidget {
     ExploreTileGrid grid(int wide, int narrow, List<Widget> tiles) =>
         ExploreTileGrid(
           columns: isWide ? wide : narrow,
-          gap: _gap,
+          // Room for the focus ring between the buttons.
+          gap: isWide ? 12 : 8,
           children: tiles,
         );
 
@@ -46,6 +45,7 @@ class ExploreWordChoices extends ConsumerWidget {
       ExploreWord.country => grid(4, 2, [
         for (final code in ExploreChoices.countries)
           ExploreTextTile(
+            grows: false,
             label: l10n.exploreCountryName(code),
             isPicked: filters.countries.contains(code),
             onTap: () => notifier.toggleCountry(code),
@@ -54,6 +54,7 @@ class ExploreWordChoices extends ConsumerWidget {
       ExploreWord.theme => grid(3, 2, [
         for (final theme in ExploreTheme.values)
           ExploreTextTile(
+            grows: false,
             label: l10n.exploreThemeName(theme.name),
             isPicked: filters.themes.contains(theme),
             onTap: () => notifier.toggleTheme(theme),
@@ -69,6 +70,7 @@ class ExploreWordChoices extends ConsumerWidget {
                     name: s.name,
                     logoUrl: TmdbImageHelper.logoUrl(s.logoPath),
                     isPicked: filters.services.contains(s.id),
+                    grows: false,
                     onTap: () => notifier.toggleService(s.id),
                   ),
               ]),
@@ -111,6 +113,7 @@ class _What extends ConsumerWidget {
             (ExploreType.tv, l10n.searchSeries),
           ])
             ExploreTextTile(
+              grows: false,
               label: label,
               isPicked: type == t,
               onTap: () =>
@@ -121,6 +124,7 @@ class _What extends ConsumerWidget {
         grid(4, 2, [
           for (final id in ExploreChoices.genreIdsFor(type))
             ExploreTextTile(
+              grows: false,
               label: l10n.genreName(id),
               isPicked: genres.contains(id),
               onTap: () => notifier.toggleGenre(id),
@@ -151,8 +155,9 @@ class _When extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         grid(4, 4, [
-          for (final decade in [...ExploreChoices.decades, null])
+          for (final decade in [null, ...ExploreChoices.decades])
             ExploreTextTile(
+              grows: false,
               label: decade == null
                   ? l10n.exploreBeforeYearName(
                       '${ExploreChoices.olderUpTo + 1}',

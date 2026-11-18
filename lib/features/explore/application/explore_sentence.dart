@@ -80,7 +80,7 @@ class ExploreSentence {
       pieces.add((
         word: ExploreWord.theme,
         text: themes.length <= 2
-            ? or(themes.map((t) => l10n.exploreThemes(t.name)))
+            ? or(themes.map((t) => l10n.exploreThemes(t.name, gender)))
             : l10n.exploreAboutThemes(themes.length),
       ));
     }

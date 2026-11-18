@@ -17,10 +17,11 @@ void main() {
     );
   });
 
-  test('the films show twelve of their genres, all real TMDB film genres', () {
-    final genres = ExploreWallPictures.genresFor(ExploreType.movie).keys;
-    expect(genres, hasLength(12));
-    expect(TmdbConstants.movieGenreIds, containsAll(genres));
+  test('the films show every film genre', () {
+    expect(
+      ExploreWallPictures.genresFor(ExploreType.movie).keys.toSet(),
+      TmdbConstants.movieGenreIds.toSet(),
+    );
   });
 
   test('every picture is a TMDB image path', () {

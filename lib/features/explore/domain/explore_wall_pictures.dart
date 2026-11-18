@@ -5,7 +5,7 @@ import 'explore_type.dart';
 /// backdrop path) per button, fixed here so the wall never waits for a
 /// lookup. The maps' order is the wall's order.
 class ExploreWallPictures {
-  /// The film genres the wall shows.
+  /// Every film genre.
   static const movieGenres = {
     28: '/gqrnQA6Xppdl8vIb2eJc58VC1tW.jpg', // Mad Max: Fury Road
     35: '/jK65srQczOKTpW62wPxwwKztGgE.jpg', // The Grand Budapest Hotel
@@ -19,6 +19,13 @@ class ExploreWallPictures {
     14: '/oiwc338EoBgS4sEI2ixAny4KQKg.jpg', // The Fellowship of the Ring
     80: '/tSPT36ZKlP2WVHJLM4cQPLSzv3b.jpg', // The Godfather
     10751: '/iJgNOTSBNrC90U2xyYq9ln0b35o.jpg', // Paddington 2
+    12: '/zPACwR32amTNvzId9qyapCWXYDJ.jpg', // Raiders of the Lost Ark
+    9648: '/4HWAQu28e2yaWrtupFPGFkdNU7V.jpg', // Knives Out
+    36: '/1m1c5gIWWkb1FEC9lzsoXHhhs7b.jpg', // Braveheart
+    10752: '/2lBOQK06tltt8SQaswgb8d657Mv.jpg', // 1917
+    37: '/rvRGFevvZK48onX0PYI1eQLbuJd.jpg', // Unforgiven
+    10402: '/fRGxZuo7jJUWQsVg9PREb98Aclp.jpg', // Whiplash
+    10770: '/2p1nyBVSEBiCTrrZeVSV9nIsqHr.jpg', // High School Musical
   };
 
   /// Every genre series offer ([ExploreChoices.genreIdsFor]).
@@ -64,6 +71,7 @@ class ExploreWallPictures {
     'US': '/suaEOtk1N1sgg2MTM7oZd2cfVp3.jpg', // Pulp Fiction
     'GB': '/dkfBKDUIWP1peEszdqK10MkMZCP.jpg', // Trainspotting
     'FR': '/6n53UI4mX9QMfe2S0Pgt8mGebY1.jpg', // Amélie
+    'DE': '/wRcm3iwi4BeMN59U4fjO7u3dOVI.jpg', // Run Lola Run
     'ES': '/6G6nqSW9S7EHA9HrYl0Z8uo2H7f.jpg', // Pan's Labyrinth
     'KR': '/rwf5SUTiEsmfkXAgy15R0UtJUtv.jpg', // Oldboy
     'JP': '/m4TUa2ciEWSlk37rOsjiSIvZDXE.jpg', // Spirited Away

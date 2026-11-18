@@ -2801,6 +2801,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'KR': 'Korean',
       'JP': 'Japanese',
       'IN': 'Indian',
+      'DE': 'German',
       'other': '$country',
     });
     return '$_temp0';
@@ -2822,7 +2823,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String exploreThemes(String theme) {
+  String exploreThemes(String theme, String gender) {
     String _temp0 = intl.Intl.selectLogic(theme, {
       'superheroes': 'about superheroes',
       'heists': 'about heists',
@@ -2917,7 +2918,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String exploreTypeWord(String type) {
     String _temp0 = intl.Intl.selectLogic(type, {
-      'movie': 'films',
+      'movie': 'movies',
       'tv': 'series',
       'person': 'people',
       'other': '',
@@ -2974,6 +2975,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'KR': 'South Korea',
       'JP': 'Japan',
       'IN': 'India',
+      'DE': 'Germany',
       'other': '$country',
     });
     return '$_temp0';
@@ -3027,8 +3029,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Show $countString films',
-      one: 'Show 1 film',
+      other: 'Show $countString movies',
+      one: 'Show 1 movie',
     );
     return '$_temp0';
   }

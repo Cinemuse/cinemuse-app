@@ -38,7 +38,7 @@ class _PagedTmdbService extends TmdbService {
 
   final requestedPages = <int>[];
 
-  // What TMDB says it found in all, for "Show 24 films".
+  // What TMDB says it found in all, for "Show 24 movies".
   int totalResults = 200;
 
   @override
@@ -189,7 +189,7 @@ void main() {
     final tmdb = _PagedTmdbService();
     await _pumpExplore(tester, tmdb);
 
-    expect(find.text('films'), findsOneWidget);
+    expect(find.text('movies'), findsOneWidget);
     for (final label in [
       'Streaming services',
       'Netflix',
@@ -259,7 +259,7 @@ void main() {
     await _pumpExplore(tester, tmdb);
     expect(find.text('Soap', skipOffstage: false), findsNothing);
 
-    await tester.tap(find.text('films'));
+    await tester.tap(find.text('movies'));
     await _settle(tester);
     await tester.tap(find.text('Series'));
     await _settle(tester);
@@ -308,7 +308,7 @@ void main() {
       expect(rectOf('Comedy').top, rectOf('Action').top);
       expect(rectOf('Thriller').top, greaterThan(rectOf('Action').bottom));
       expect(rectOf('Thriller').left, rectOf('Action').left);
-      expect(rectOf('More filters').top, greaterThan(rectOf('films').bottom));
+      expect(rectOf('More filters').top, greaterThan(rectOf('movies').bottom));
 
       _window(tester, const Size(1920, 1080));
       await _settle(tester);
@@ -316,7 +316,7 @@ void main() {
       expect(rectOf('Sci-Fi').top, rectOf('Action').top);
       expect(rectOf('Drama').left, rectOf('Action').left);
       expect(rectOf('Drama').top, greaterThan(rectOf('Action').bottom));
-      expect(rectOf('More filters').top, lessThan(rectOf('films').bottom));
+      expect(rectOf('More filters').top, lessThan(rectOf('movies').bottom));
     },
   );
 
@@ -361,7 +361,7 @@ void main() {
     await _settle(tester);
     expect(find.byType(ExploreWordsSheet), findsOneWidget);
     expect(isFocused(find.text('Theme')), isTrue);
-    expect(find.text('Show 200 films'), findsOneWidget);
+    expect(find.text('Show 200 movies'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _settle(tester);

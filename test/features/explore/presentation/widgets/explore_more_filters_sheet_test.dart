@@ -131,10 +131,10 @@ void main() {
 
     expect(isFocused(find.text('Order')), isTrue);
     expect(find.text('Most popular'), findsOneWidget);
-    expect(find.text('Show 1,240 films'), findsOneWidget);
+    expect(find.text('Show 1,240 movies'), findsOneWidget);
     // Up from the first row reaches the button on top (Clear is off).
     await _key(tester, LogicalKeyboardKey.arrowUp);
-    expect(isFocused(find.text('Show 1,240 films')), isTrue);
+    expect(isFocused(find.text('Show 1,240 movies')), isTrue);
     await _key(tester, LogicalKeyboardKey.arrowDown);
     expect(isFocused(find.text('Order')), isTrue);
 
@@ -200,7 +200,7 @@ void main() {
       ),
     );
     expect(previous.onPressed, isNull);
-    expect(find.text('Show 1,240 films'), findsOneWidget);
+    expect(find.text('Show 1,240 movies'), findsOneWidget);
   });
 
   testWidgets('phone: nothing spills over in Italian', (tester) async {

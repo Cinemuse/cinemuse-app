@@ -2840,6 +2840,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'KR': 'coreane',
       'JP': 'giapponesi',
       'IN': 'indiane',
+      'DE': 'tedesche',
       'other': '$country',
     });
     String _temp1 = intl.Intl.selectLogic(country, {
@@ -2851,6 +2852,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'KR': 'coreani',
       'JP': 'giapponesi',
       'IN': 'indiani',
+      'DE': 'tedeschi',
       'other': '$country',
     });
     String _temp2 = intl.Intl.selectLogic(gender, {
@@ -2876,23 +2878,27 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String exploreThemes(String theme) {
-    String _temp0 = intl.Intl.selectLogic(theme, {
+  String exploreThemes(String theme, String gender) {
+    String _temp0 = intl.Intl.selectLogic(gender, {
+      'feminine': 'tratte da storie vere',
+      'other': 'tratti da storie vere',
+    });
+    String _temp1 = intl.Intl.selectLogic(theme, {
       'superheroes': 'sui supereroi',
       'heists': 'sulle rapine',
       'timeTravel': 'sui viaggi nel tempo',
-      'trueStories': 'tratti da storie vere',
+      'trueStories': '$_temp0',
       'dystopias': 'in un mondo distopico',
       'comingOfAge': 'sul diventare grandi',
       'roadTrips': 'sui viaggi on the road',
       'serialKillers': 'sui serial killer',
       'space': 'nello spazio',
-      'zombies': 'sugli zombi',
+      'zombies': 'sugli zombie',
       'revenge': 'sulla vendetta',
       'darkComedies': 'con umorismo nero',
       'other': '',
     });
-    return '$_temp0';
+    return '$_temp1';
   }
 
   @override
@@ -3035,6 +3041,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'KR': 'Corea del Sud',
       'JP': 'Giappone',
       'IN': 'India',
+      'DE': 'Germania',
       'other': '$country',
     });
     return '$_temp0';

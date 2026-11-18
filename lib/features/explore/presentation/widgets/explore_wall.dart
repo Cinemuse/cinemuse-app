@@ -122,7 +122,7 @@ class ExploreWall extends ConsumerWidget {
                 columns: isWide ? 8 : 4,
                 gap: gap,
                 children: [
-                  for (final decade in [...ExploreChoices.decades, null])
+                  for (final decade in [null, ...ExploreChoices.decades])
                     ExploreTextTile(
                       label: decade == null
                           ? l10n.exploreBeforeYearName(

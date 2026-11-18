@@ -4815,7 +4815,7 @@ abstract class AppLocalizations {
   /// Explore's heading sentence: the country word, agreeing with the gender given by exploreWhatGender
   ///
   /// In en, this message translates to:
-  /// **'{country, select, IT{Italian} US{American} GB{British} FR{French} ES{Spanish} KR{Korean} JP{Japanese} IN{Indian} other{{country}}}'**
+  /// **'{country, select, IT{Italian} US{American} GB{British} FR{French} ES{Spanish} KR{Korean} JP{Japanese} IN{Indian} DE{German} other{{country}}}'**
   String exploreCountries(String country, String gender);
 
   /// Only sets the order of the country word and what is listed (Korean thrillers); keep both placeholders and the space
@@ -4836,11 +4836,11 @@ abstract class AppLocalizations {
   /// **'from {count} countries'**
   String exploreFromCountries(int count);
 
-  /// Explore's heading sentence: the theme, with the word that leads to it
+  /// Explore's heading sentence: the theme, with the word that leads to it; 'gender' (masculine or feminine) is what the sentence lists, for the languages whose words agree with it
   ///
   /// In en, this message translates to:
   /// **'{theme, select, superheroes{about superheroes} heists{about heists} timeTravel{about time travel} trueStories{based on true stories} dystopias{set in a dystopia} comingOfAge{about growing up} roadTrips{about road trips} serialKillers{about serial killers} space{set in space} zombies{about zombies} revenge{about revenge} darkComedies{with dark humor} other{}}'**
-  String exploreThemes(String theme);
+  String exploreThemes(String theme, String gender);
 
   /// Explore's heading sentence, when three or more themes are picked
   ///
@@ -4914,7 +4914,7 @@ abstract class AppLocalizations {
   /// **'Add a word'**
   String get exploreAddWord;
 
-  /// Explore's opening heading before its pressable word: 'Explore films'
+  /// Explore's opening heading before its pressable word: 'Explore movies'
   ///
   /// In en, this message translates to:
   /// **'Explore'**
@@ -4923,7 +4923,7 @@ abstract class AppLocalizations {
   /// The pressable word of Explore's opening heading; pressing it switches between films, series and people
   ///
   /// In en, this message translates to:
-  /// **'{type, select, movie{films} tv{series} person{people} other{}}'**
+  /// **'{type, select, movie{movies} tv{series} person{people} other{}}'**
   String exploreTypeWord(String type);
 
   /// Explore's opening screen: the services' section title
@@ -4971,7 +4971,7 @@ abstract class AppLocalizations {
   /// A country's name on its button on Explore's opening screen
   ///
   /// In en, this message translates to:
-  /// **'{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} other{{country}}}'**
+  /// **'{country, select, IT{Italy} US{USA} GB{United Kingdom} FR{France} ES{Spain} KR{South Korea} JP{Japan} IN{India} DE{Germany} other{{country}}}'**
   String exploreCountryName(String country);
 
   /// A decade's button on Explore's opening screen; decade is its first year
@@ -5013,7 +5013,7 @@ abstract class AppLocalizations {
   /// Explore's words sheet: the button that closes it, with how many films the choices find
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Show 1 film} other{Show {count} films}}'**
+  /// **'{count, plural, =1{Show 1 movie} other{Show {count} movies}}'**
   String exploreShowMovies(int count);
 
   /// Explore's words sheet: the button that closes it, with how many series the choices find

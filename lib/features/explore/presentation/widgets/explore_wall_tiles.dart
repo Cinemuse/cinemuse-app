@@ -95,12 +95,18 @@ class ExploreServiceTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool isPicked;
 
+  /// Grows a little under the focus or the mouse; off where the buttons
+  /// are wide and close (the words sheet), or the grown button and its
+  /// focus ring would cover the next ones.
+  final bool grows;
+
   const ExploreServiceTile({
     super.key,
     required this.name,
     required this.logoUrl,
     required this.onTap,
     this.isPicked = false,
+    this.grows = true,
   });
 
   @override
@@ -108,7 +114,7 @@ class ExploreServiceTile extends StatelessWidget {
     final logoUrl = this.logoUrl;
     return DpadFocusable(
       onTap: onTap,
-      scale: 1.05,
+      scale: grows ? 1.05 : 1,
       borderRadius: AppTheme.radius12,
       // Passthrough: the tile keeps the width its grid cell gives it.
       child: Stack(
@@ -169,18 +175,22 @@ class ExploreTextTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool isPicked;
 
+  /// See [ExploreServiceTile.grows].
+  final bool grows;
+
   const ExploreTextTile({
     super.key,
     required this.label,
     required this.onTap,
     this.isPicked = false,
+    this.grows = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
       onTap: onTap,
-      scale: 1.05,
+      scale: grows ? 1.05 : 1,
       borderRadius: AppTheme.radius12,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

@@ -11,9 +11,12 @@ class ExploreChoices {
   static const services = [8, 119, 337, 350, 39, 531, 222, 359, 11, 283];
 
   /// Production countries (ISO 3166-1, as TMDB's `with_origin_country`).
-  static const countries = ['IT', 'US', 'GB', 'FR', 'ES', 'KR', 'JP', 'IN'];
+  static const countries = [
+    'IT', 'US', 'GB', 'FR', 'DE', 'ES', 'KR', 'JP', 'IN', //
+  ];
 
-  /// The first year of each decade button; "Older" is everything before.
+  /// The first year of each decade button; "Older", shown before them, is
+  /// everything before.
   static const decades = [1960, 1970, 1980, 1990, 2000, 2010, 2020];
   static const olderUpTo = 1959;
 

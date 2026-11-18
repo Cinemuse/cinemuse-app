@@ -216,7 +216,11 @@ void main() {
   test('every theme and offered genre has its own words', () {
     for (final l10n in [_en, _it]) {
       for (final theme in ExploreTheme.values) {
-        expect(l10n.exploreThemes(theme.name), isNotEmpty, reason: '$theme');
+        expect(
+          l10n.exploreThemes(theme.name, 'masculine'),
+          isNotEmpty,
+          reason: '$theme',
+        );
       }
       for (final type in [ExploreType.movie, ExploreType.tv]) {
         final plain = _say(const ExploreFilters(), type: type, l10n: l10n);

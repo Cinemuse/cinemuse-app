@@ -144,7 +144,7 @@ void main() {
     expect(find.text('Heists'), findsOneWidget);
     // Only the word with the focus shows its buttons.
     expect(find.text('South Korea'), findsNothing);
-    expect(find.text('Show 1,240 films'), findsOneWidget);
+    expect(find.text('Show 1,240 movies'), findsOneWidget);
     expect(_sentence('Movies'), findsOneWidget);
 
     await tester.tap(find.text('Heists'));
@@ -175,7 +175,7 @@ void main() {
     // Pressed again, a button is un-picked.
     await tester.tap(find.text('India'));
     await _settle(tester);
-    expect(find.text('Show 1,240 films'), findsOneWidget);
+    expect(find.text('Show 1,240 movies'), findsOneWidget);
   });
 
   testWidgets('TV, the arrows: up and down go through the words, showing '
@@ -201,7 +201,7 @@ void main() {
     // Down a row, still the first column: left goes back to "Country",
     // not to the word level with the button.
     await _key(tester, LogicalKeyboardKey.arrowDown);
-    expect(isFocused(find.text('Spain')), isTrue);
+    expect(isFocused(find.text('Germany')), isTrue);
     await _key(tester, LogicalKeyboardKey.arrowLeft);
     expect(isFocused(find.text('Country')), isTrue);
     expect(find.text('South Korea'), findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
         .position;
     expect(position.pixels, greaterThan(0));
     expect(tester.getRect(find.text('90s')).bottom, lessThan(800));
-    expect(find.text('Show 1,240 films'), findsOneWidget);
+    expect(find.text('Show 1,240 movies'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
