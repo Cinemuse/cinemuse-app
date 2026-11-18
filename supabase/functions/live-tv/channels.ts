@@ -247,7 +247,7 @@ export const channels: Channel[] = [
     guide: [["rai", "rai-sport"], ["sky", "8317", "DTT"], ["iptv_epg", "RAISport.it"], ["open_epg_8", "Rai Sport.it"]] },
   { key: "discoveryturbo", name: "Discovery Turbo", lcn: 59, category: "Intrattenimento", logo: "discoveryturbo.png", streams: [["discovery", "TURBO"]],
     guide: [["discovery", "motortrend"], ["sky", "12131", "DTH"], ["open_epg_3", "Discovery Turbo.it"], ["iptv_epg", "MotorTrend.it"]] },
-  { key: "sportitalia", name: "Sportitalia", lcn: 60, category: "Sport", logo: "sportitalia.png", streams: [["url", "https://edge-001.streamup.eu/sportitalia/sihd_abr/playlist.m3u8", "Sportitalia"]],
+  { key: "sportitalia", name: "Sportitalia", lcn: 60, category: "Sport", logo: "sportitalia.png", streams: [["url", "https://edge-001.streamup.eu/sportitalia/sihd_abr2/playlist.m3u8", "Sportitalia"]],
     guide: [["open_epg_3", "Sportitalia.it"], ["iptv_epg", "Sportitalia.it"], ["open_epg_8", "Sportitalia.it"]] },
   { key: "solocalcio", name: "Solocalcio", lcn: 61, category: "Sport", logo: "", streams: [["url", "https://distribution.sportitalialive.it/sportitalia/sisolocalcio_abr/playlist.m3u8", "Sportitalia"],
       ["url", "https://edge-001.streamup.eu/sportitalia/sisolocalcio_abr/playlist.m3u8", "Sportitalia (backup)"],
