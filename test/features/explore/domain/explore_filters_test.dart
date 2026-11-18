@@ -3,14 +3,8 @@ import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('the defaults count as "not filtered" and hide titles with fewer '
-      'than 100 votes', () {
-    expect(const ExploreFilters().isFiltered, isFalse);
+  test('the defaults hide titles with fewer than 100 votes', () {
     expect(const ExploreFilters().minVotes, 100);
-    expect(
-      const ExploreFilters().copyWith(order: ExploreOrder.newest).isFiltered,
-      isTrue,
-    );
   });
 
   test('the year lists reach next year', () {
@@ -109,10 +103,13 @@ void main() {
 
     expect(set.copyWith(order: ExploreOrder.newest).fromYear, 2000);
     expect(set.copyWith(language: null).language, isNull);
-    expect(set.copyWith(fromYear: null, toYear: null).isFiltered, isTrue);
     expect(
-      set.copyWith(fromYear: null, toYear: null, language: null).isFiltered,
-      isFalse,
+      set.copyWith(fromYear: null, toYear: null),
+      const ExploreFilters(language: 'ko'),
+    );
+    expect(
+      set.copyWith(fromYear: null, toYear: null, language: null),
+      const ExploreFilters(),
     );
   });
 

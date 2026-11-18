@@ -87,9 +87,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get commonClearSearch => 'Cancella ricerca';
 
   @override
-  String get commonRemoveFilter => 'Rimuovi filtro';
-
-  @override
   String get commonShow => 'Mostra';
 
   @override
@@ -106,9 +103,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get liveTvRemoveFromFavorites => 'Rimuovi dai preferiti';
-
-  @override
-  String get filterMax => 'Max';
 
   @override
   String get offlineScreenTitle => 'Connessione Richiesta';
@@ -149,67 +143,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get searchPersons => 'Persone';
 
   @override
-  String get searchAdvancedFilters => 'Filtri Avanzati';
-
-  @override
-  String get searchFilterAction => 'Filtri';
-
-  @override
-  String get searchFilteredResults => 'Risultati';
-
-  @override
-  String get searchSortBy => 'Ordina per';
-
-  @override
-  String get searchMostPopular => 'Più Popolari';
-
-  @override
   String get searchHighestRated => 'Più Votati';
 
   @override
   String get searchNewestReleases => 'Ultime Uscite';
 
   @override
-  String get searchLanguages => 'Lingue';
-
-  @override
-  String get searchGenres => 'Generi';
-
-  @override
-  String get searchRating => 'Valutazione';
-
-  @override
-  String get searchYearRange => 'Anno';
-
-  @override
-  String get searchVoteCount => 'Numero di voti';
-
-  @override
-  String get searchRuntime => 'Durata';
-
-  @override
-  String get searchWatchProviders => 'Piattaforme';
-
-  @override
-  String get searchClearAll => 'Cancella Tutto';
-
-  @override
   String get searchNoResultsTitle => 'Nessun risultato trovato';
 
   @override
   String get searchTryAdjusting => 'Prova a modificare i filtri';
-
-  @override
-  String get searchMatchAny => 'Qualsiasi';
-
-  @override
-  String get searchMatchAll => 'Tutte';
-
-  @override
-  String get searchLanguagePlaceholder => 'Aggiungi una lingua...';
-
-  @override
-  String get searchNoLanguagesFound => 'Nessuna lingua trovata';
 
   @override
   String get searchFilteredByPerson => 'Filtrato per persona';
@@ -3193,7 +3136,7 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get exploreMinRatingRow => 'Voto almeno';
+  String get exploreMinRatingRow => 'Voto minimo';
 
   @override
   String get exploreLengthRow => 'Durata';

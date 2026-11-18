@@ -87,9 +87,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonClearSearch => 'Clear search';
 
   @override
-  String get commonRemoveFilter => 'Remove filter';
-
-  @override
   String get commonShow => 'Show';
 
   @override
@@ -106,9 +103,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveTvRemoveFromFavorites => 'Remove from favorites';
-
-  @override
-  String get filterMax => 'Max';
 
   @override
   String get offlineScreenTitle => 'Connection Required';
@@ -149,67 +143,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchPersons => 'People';
 
   @override
-  String get searchAdvancedFilters => 'Advanced Filters';
-
-  @override
-  String get searchFilterAction => 'Filters';
-
-  @override
-  String get searchFilteredResults => 'Results';
-
-  @override
-  String get searchSortBy => 'Sort By';
-
-  @override
-  String get searchMostPopular => 'Most Popular';
-
-  @override
   String get searchHighestRated => 'Highest Rated';
 
   @override
   String get searchNewestReleases => 'Newest Releases';
 
   @override
-  String get searchLanguages => 'Languages';
-
-  @override
-  String get searchGenres => 'Genres';
-
-  @override
-  String get searchRating => 'Rating';
-
-  @override
-  String get searchYearRange => 'Year Range';
-
-  @override
-  String get searchVoteCount => 'Vote Count';
-
-  @override
-  String get searchRuntime => 'Runtime';
-
-  @override
-  String get searchWatchProviders => 'Watch Providers';
-
-  @override
-  String get searchClearAll => 'Clear All';
-
-  @override
   String get searchNoResultsTitle => 'No results found';
 
   @override
   String get searchTryAdjusting => 'Try adjusting your filters';
-
-  @override
-  String get searchMatchAny => 'Match Any';
-
-  @override
-  String get searchMatchAll => 'Match All';
-
-  @override
-  String get searchLanguagePlaceholder => 'Add a language...';
-
-  @override
-  String get searchNoLanguagesFound => 'No languages found';
 
   @override
   String get searchFilteredByPerson => 'Filtered by person';

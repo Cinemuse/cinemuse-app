@@ -15,7 +15,10 @@ import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
@@ -121,6 +124,17 @@ Future<void> _openSettings(
   await _settle(tester);
 }
 
+/// Opens Explore's list, then one of its sheets over it.
+Future<void> _openExploreSheet(
+  WidgetTester tester,
+  Future<void> Function(BuildContext context) show,
+) async {
+  await _openPage(tester, const ExploreListScreen());
+  // Not awaited: the sheet's Future ends only when it closes.
+  show(tester.element(find.byType(ExploreListScreen))).ignore();
+  await _settle(tester);
+}
+
 Future<void> _openSearch(WidgetTester tester) async {
   SearchOverlay.show(
     tester.element(find.byType(AppShell)),
@@ -160,6 +174,19 @@ final _screens = [
     'Explore list',
     (t) => _openPage(t, const ExploreListScreen()),
     () => find.text(filmTitle),
+  ),
+  _Screen(
+    'Explore words sheet',
+    (t) => _openExploreSheet(
+      t,
+      (context) => showExploreWordsSheet(context, ExploreWord.what),
+    ),
+    () => find.text('Cosa'),
+  ),
+  _Screen(
+    'Explore More filters',
+    (t) => _openExploreSheet(t, showExploreMoreFiltersSheet),
+    () => find.text('Voto minimo'),
   ),
   _Screen(
     'Live TV',

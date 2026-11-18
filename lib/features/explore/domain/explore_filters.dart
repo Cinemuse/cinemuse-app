@@ -306,9 +306,6 @@ class ExploreFilters {
     );
   }
 
-  /// True when anything differs from the defaults ("Clear all" is shown).
-  bool get isFiltered => this != const ExploreFilters();
-
   @override
   bool operator ==(Object other) =>
       other is ExploreFilters &&

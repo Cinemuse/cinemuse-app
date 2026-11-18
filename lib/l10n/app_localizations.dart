@@ -254,12 +254,6 @@ abstract class AppLocalizations {
   /// **'Clear search'**
   String get commonClearSearch;
 
-  /// No description provided for @commonRemoveFilter.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove filter'**
-  String get commonRemoveFilter;
-
   /// No description provided for @commonShow.
   ///
   /// In en, this message translates to:
@@ -295,12 +289,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from favorites'**
   String get liveTvRemoveFromFavorites;
-
-  /// No description provided for @filterMax.
-  ///
-  /// In en, this message translates to:
-  /// **'Max'**
-  String get filterMax;
 
   /// No description provided for @offlineScreenTitle.
   ///
@@ -368,36 +356,6 @@ abstract class AppLocalizations {
   /// **'People'**
   String get searchPersons;
 
-  /// No description provided for @searchAdvancedFilters.
-  ///
-  /// In en, this message translates to:
-  /// **'Advanced Filters'**
-  String get searchAdvancedFilters;
-
-  /// No description provided for @searchFilterAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Filters'**
-  String get searchFilterAction;
-
-  /// No description provided for @searchFilteredResults.
-  ///
-  /// In en, this message translates to:
-  /// **'Results'**
-  String get searchFilteredResults;
-
-  /// No description provided for @searchSortBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Sort By'**
-  String get searchSortBy;
-
-  /// No description provided for @searchMostPopular.
-  ///
-  /// In en, this message translates to:
-  /// **'Most Popular'**
-  String get searchMostPopular;
-
   /// No description provided for @searchHighestRated.
   ///
   /// In en, this message translates to:
@@ -410,54 +368,6 @@ abstract class AppLocalizations {
   /// **'Newest Releases'**
   String get searchNewestReleases;
 
-  /// No description provided for @searchLanguages.
-  ///
-  /// In en, this message translates to:
-  /// **'Languages'**
-  String get searchLanguages;
-
-  /// No description provided for @searchGenres.
-  ///
-  /// In en, this message translates to:
-  /// **'Genres'**
-  String get searchGenres;
-
-  /// No description provided for @searchRating.
-  ///
-  /// In en, this message translates to:
-  /// **'Rating'**
-  String get searchRating;
-
-  /// No description provided for @searchYearRange.
-  ///
-  /// In en, this message translates to:
-  /// **'Year Range'**
-  String get searchYearRange;
-
-  /// No description provided for @searchVoteCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Vote Count'**
-  String get searchVoteCount;
-
-  /// No description provided for @searchRuntime.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime'**
-  String get searchRuntime;
-
-  /// No description provided for @searchWatchProviders.
-  ///
-  /// In en, this message translates to:
-  /// **'Watch Providers'**
-  String get searchWatchProviders;
-
-  /// No description provided for @searchClearAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear All'**
-  String get searchClearAll;
-
   /// No description provided for @searchNoResultsTitle.
   ///
   /// In en, this message translates to:
@@ -469,30 +379,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try adjusting your filters'**
   String get searchTryAdjusting;
-
-  /// No description provided for @searchMatchAny.
-  ///
-  /// In en, this message translates to:
-  /// **'Match Any'**
-  String get searchMatchAny;
-
-  /// No description provided for @searchMatchAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Match All'**
-  String get searchMatchAll;
-
-  /// No description provided for @searchLanguagePlaceholder.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a language...'**
-  String get searchLanguagePlaceholder;
-
-  /// No description provided for @searchNoLanguagesFound.
-  ///
-  /// In en, this message translates to:
-  /// **'No languages found'**
-  String get searchNoLanguagesFound;
 
   /// No description provided for @searchFilteredByPerson.
   ///

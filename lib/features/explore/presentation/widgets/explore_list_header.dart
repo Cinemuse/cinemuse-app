@@ -5,7 +5,6 @@ import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'active_filters_list.dart';
 import 'explore_filters_button.dart';
 import 'explore_more_filters_sheet.dart';
 import 'explore_sentence_heading.dart';
@@ -13,14 +12,13 @@ import 'explore_words_sheet.dart';
 
 /// The top of Explore's list: Back, the heading sentence (its first word
 /// takes the focus), the More filters button (at the right, or under the
-/// sentence on a phone) and the active filter chips.
+/// sentence on a phone).
 class ExploreListHeader extends ConsumerWidget {
   const ExploreListHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(exploreFiltersProvider);
-    final filtersNotifier = ref.read(exploreFiltersProvider.notifier);
     final isCompact = Breakpoints.isCompact(context);
     final filterButton = ExploreFiltersButton(
       count: filters.moreFiltersSet,
@@ -40,12 +38,6 @@ class ExploreListHeader extends ConsumerWidget {
           ],
         ),
         if (isCompact) ...[const SizedBox(height: 12), filterButton],
-        const SizedBox(height: 16),
-        ActiveFiltersList(
-          filters: filters,
-          onChanged: filtersNotifier.set,
-          onClear: filtersNotifier.clear,
-        ),
       ],
     );
   }

@@ -62,10 +62,6 @@ class ExploreFiltersNotifier extends Notifier<ExploreFilters> {
 
   void toggleService(int providerId) => set(state.toggleService(providerId));
 
-  /// Null is no limit on that side.
-  void setYears(int? from, int? to) =>
-      set(state.copyWith(fromYear: from, toYear: to));
-
   /// Null is "Before 1960".
   void toggleDecade(int? decade) => set(state.toggleDecade(decade));
 
