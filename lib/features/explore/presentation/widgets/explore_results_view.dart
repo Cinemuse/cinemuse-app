@@ -3,6 +3,7 @@ import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
+import 'package:cinemuse_app/shared/widgets/sliver_width_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -208,16 +209,14 @@ class _ResultsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = results.items;
 
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
+    return SliverWidthBuilder(
+      builder: (width) {
         const double itemWidth = 200;
         const double spacing = 12;
 
-        // crossAxisExtent is the width available for the grid
-        final crossAxisCount =
-            ((constraints.crossAxisExtent + spacing) / (itemWidth + spacing))
-                .floor()
-                .clamp(2, 12);
+        final crossAxisCount = ((width + spacing) / (itemWidth + spacing))
+            .floor()
+            .clamp(2, 12);
 
         // Only full rows while a next page can fill the last one; the last
         // page shows everything.

@@ -442,4 +442,34 @@ void main() {
     expect(find.byType(ErrorCard), findsNothing);
     expect(find.byType(ExploreResultCard), findsWidgets);
   });
+
+  // Up and Down stuttered: every frame of a scroll built every card again.
+  testWidgets('scrolling the list builds no card on screen again', (
+    tester,
+  ) async {
+    _window(tester, const Size(1200, 900));
+    await _pumpExplore(tester, _PagedTmdbService());
+    await _press(tester, 'Netflix');
+    final before = tester
+        .widgetList<ExploreResultCard>(find.byType(ExploreResultCard))
+        .first;
+
+    tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(ExploreListScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .jumpTo(40);
+    await tester.pump();
+
+    final after = tester
+        .widgetList<ExploreResultCard>(find.byType(ExploreResultCard))
+        .firstWhere((card) => identical(card.result, before.result));
+    expect(identical(after, before), isTrue);
+  });
 }

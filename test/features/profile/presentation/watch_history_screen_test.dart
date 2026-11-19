@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/profile/application/profile_providers.dart
 import 'package:cinemuse_app/features/profile/application/user_data_sync_service.dart';
 import 'package:cinemuse_app/features/profile/domain/watch_history_filter.dart';
 import 'package:cinemuse_app/features/profile/presentation/watch_history_screen.dart';
+import 'package:cinemuse_app/features/profile/presentation/widgets/watch_history_card.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
@@ -439,5 +440,66 @@ void main() {
     expect(find.text('Some Movie'), findsNothing);
     // The Filters button counts the active filter.
     expect(find.text('1'), findsOneWidget);
+  });
+
+  // Up and Down stuttered: every frame of a scroll built every card again.
+  group('scrolling builds no card on screen again', () {
+    final movies = [
+      for (var id = 100; id < 140; id++)
+        WatchHistory(
+          userId: 'user-a',
+          tmdbId: id,
+          mediaType: MediaKind.movie,
+          status: WatchStatus.completed,
+          lastWatchedAt: now.subtract(Duration(seconds: id)),
+          media: MediaItem(
+            tmdbId: id,
+            mediaType: MediaKind.movie,
+            titleEn: 'Movie $id',
+            updatedAt: DateTime.utc(2026),
+          ),
+        ),
+    ];
+
+    Future<void> expectScrollKeepsCards(WidgetTester tester) async {
+      final before = tester
+          .widgetList<WatchHistoryCard>(find.byType(WatchHistoryCard))
+          .first;
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(40);
+      await tester.pump();
+
+      final after = tester
+          .widgetList<WatchHistoryCard>(find.byType(WatchHistoryCard))
+          .firstWhere((card) => card.item.tmdbId == before.item.tmdbId);
+      expect(identical(after, before), isTrue);
+    }
+
+    testWidgets('the grid', (tester) async {
+      wideWindow(tester);
+      await tester.pumpWidget(app(logs: movies));
+      await tester.pumpAndSettle();
+
+      await expectScrollKeepsCards(tester);
+    });
+
+    testWidgets('the timeline', (tester) async {
+      wideWindow(tester);
+      await tester.pumpWidget(app(logs: movies));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.watchHistoryViewTimeline));
+      await tester.pumpAndSettle();
+
+      await expectScrollKeepsCards(tester);
+    });
   });
 }

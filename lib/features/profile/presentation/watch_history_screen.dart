@@ -19,6 +19,7 @@ import 'package:cinemuse_app/features/profile/presentation/widgets/watch_history
 import 'package:cinemuse_app/features/profile/presentation/widgets/watch_history_header.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/watch_history_timeline.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/sliver_width_builder.dart';
 import 'package:cinemuse_app/shared/widgets/wreath.dart';
 
 class WatchHistoryScreen extends ConsumerStatefulWidget {
@@ -197,10 +198,10 @@ class _WatchHistoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverLayoutBuilder(
-      builder: (context, constraints) => SliverGrid(
+    return SliverWidthBuilder(
+      builder: (width) => SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: watchHistoryColumnCount(constraints.crossAxisExtent),
+          crossAxisCount: watchHistoryColumnCount(width),
           childAspectRatio: watchHistoryCardAspectRatio,
           crossAxisSpacing: watchHistoryCardSpacing,
           mainAxisSpacing: watchHistoryCardSpacing,

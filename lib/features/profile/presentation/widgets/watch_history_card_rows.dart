@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/features/profile/presentation/widgets/watch_history_card.dart';
+import 'package:cinemuse_app/shared/widgets/sliver_width_builder.dart';
 import 'package:flutter/material.dart';
 
 /// A header, then its cards.
@@ -26,9 +27,8 @@ class WatchHistoryCardRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.crossAxisExtent;
+    return SliverWidthBuilder(
+      builder: (width) {
         final columns = watchHistoryColumnCount(width);
         final cardWidth =
             (width - (columns - 1) * watchHistoryCardSpacing) / columns;
