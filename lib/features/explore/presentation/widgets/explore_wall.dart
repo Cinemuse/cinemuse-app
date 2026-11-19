@@ -119,7 +119,8 @@ class ExploreWall extends ConsumerWidget {
             _Section(
               title: l10n.exploreWallDecades,
               child: ExploreTileGrid(
-                columns: isWide ? 8 : 4,
+                // Two per row on a phone, so "Prima del 1960" fits.
+                columns: isWide ? 8 : (width < Breakpoints.compact ? 2 : 4),
                 gap: gap,
                 children: [
                   for (final decade in [null, ...ExploreChoices.decades])

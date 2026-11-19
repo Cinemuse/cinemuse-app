@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/title_list_actions.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
@@ -53,19 +54,20 @@ class SearchResultsGrid extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Same column count as SliverGridDelegateWithMaxCrossAxisExtent, so
-        // Up leaves the grid only from the real top row (REV-61).
+        // Three per row on a phone, as in Watch history and the lists;
+        // wider, as many cards as fit (the count also tells Up when it
+        // leaves the grid from the real top row).
         final gridWidth = constraints.maxWidth - 2 * _padding;
-        final columns = math.max(
-          1,
-          (gridWidth / (_maxCardWidth + _spacing)).ceil(),
-        );
+        final isPhone = gridWidth < Breakpoints.compact;
+        final columns = isPhone
+            ? 3
+            : math.max(1, (gridWidth / (_maxCardWidth + _spacing)).ceil());
         return GridView.builder(
           controller: scrollController,
           padding: const EdgeInsets.all(_padding),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: _maxCardWidth,
-            childAspectRatio: 0.56,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            childAspectRatio: isPhone ? 0.54 : 0.56,
             crossAxisSpacing: _spacing,
             mainAxisSpacing: 16,
           ),

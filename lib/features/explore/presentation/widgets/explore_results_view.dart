@@ -1,5 +1,6 @@
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
@@ -214,9 +215,11 @@ class _ResultsGrid extends StatelessWidget {
         const double itemWidth = 200;
         const double spacing = 12;
 
-        final crossAxisCount = ((width + spacing) / (itemWidth + spacing))
-            .floor()
-            .clamp(2, 12);
+        // Three per row on a phone, as in Watch history and the lists.
+        final isPhone = width < Breakpoints.compact;
+        final crossAxisCount = isPhone
+            ? 3
+            : ((width + spacing) / (itemWidth + spacing)).floor().clamp(2, 12);
 
         // Only full rows while a next page can fill the last one; the last
         // page shows everything.
@@ -230,7 +233,7 @@ class _ResultsGrid extends StatelessWidget {
             crossAxisCount: crossAxisCount,
             mainAxisSpacing: 16,
             crossAxisSpacing: spacing,
-            childAspectRatio: 0.56,
+            childAspectRatio: isPhone ? 0.54 : 0.56,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) => ExploreResultCard(result: items[index]),

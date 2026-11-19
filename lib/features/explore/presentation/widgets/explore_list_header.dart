@@ -11,33 +11,43 @@ import 'explore_sentence_heading.dart';
 import 'explore_words_sheet.dart';
 
 /// The top of Explore's list: Back, the heading sentence (its first word
-/// takes the focus), the More filters button (at the right, or under the
-/// sentence on a phone).
+/// takes the focus), the More filters button. On a phone, Back and More
+/// filters share the top row and the sentence takes the whole width under
+/// them.
 class ExploreListHeader extends ConsumerWidget {
   const ExploreListHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(exploreFiltersProvider);
-    final isCompact = Breakpoints.isCompact(context);
+    final backButton = AppBackButton(onTap: () => Navigator.of(context).pop());
     final filterButton = ExploreFiltersButton(
       count: filters.moreFiltersSet,
       onTap: () => showExploreMoreFiltersSheet(context),
     );
 
-    return Column(
+    if (Breakpoints.isCompact(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [backButton, filterButton],
+          ),
+          const SizedBox(height: 16),
+          const _SentenceHeading(),
+        ],
+      );
+    }
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppBackButton(onTap: () => Navigator.of(context).pop()),
-            const SizedBox(width: 16),
-            const Expanded(child: _SentenceHeading()),
-            if (!isCompact) ...[const SizedBox(width: 16), filterButton],
-          ],
-        ),
-        if (isCompact) ...[const SizedBox(height: 12), filterButton],
+        backButton,
+        const SizedBox(width: 16),
+        const Expanded(child: _SentenceHeading()),
+        const SizedBox(width: 16),
+        filterButton,
       ],
     );
   }

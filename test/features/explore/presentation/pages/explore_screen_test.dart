@@ -20,6 +20,7 @@ import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
+import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -319,6 +320,43 @@ void main() {
       expect(rectOf('More filters').top, lessThan(rectOf('movies').bottom));
     },
   );
+
+  testWidgets('phone: the decades two a row, so "Before 1960" fits', (
+    tester,
+  ) async {
+    _window(tester, const Size(360, 800));
+    await _pumpExplore(tester, _PagedTmdbService());
+
+    Rect rectOf(String label) => tester.getRect(
+      find.ancestor(
+        of: find.text(label, skipOffstage: false),
+        matching: find.byType(ExploreTextTile),
+      ),
+    );
+    expect(rectOf('60s').top, rectOf('Before 1960').top);
+    expect(rectOf('70s').top, greaterThan(rectOf('Before 1960').bottom));
+    expect(rectOf('70s').left, rectOf('Before 1960').left);
+  });
+
+  testWidgets('phone list: Back and More filters on one row, the heading '
+      'under them, three cards a row', (tester) async {
+    _window(tester, const Size(360, 800));
+    await _pumpExplore(tester, _PagedTmdbService());
+    await _press(tester, 'Netflix');
+
+    final back = tester.getRect(find.byType(AppBackButton));
+    final filters = tester.getRect(find.byType(ExploreFiltersButton));
+    final heading = tester.getRect(find.text('Movies'));
+    expect(filters.center.dy, closeTo(back.center.dy, 1));
+    expect(filters.left, greaterThan(back.right));
+    expect(heading.top, greaterThan(back.bottom));
+    expect(heading.left, closeTo(back.left, 1));
+
+    Rect cardOf(String title) => tester.getRect(find.text(title));
+    expect(cardOf('Movie 1-2').top, cardOf('Movie 1-0').top);
+    expect(cardOf('Movie 1-3').top, greaterThan(cardOf('Movie 1-0').bottom));
+    expect(cardOf('Movie 1-3').left, cardOf('Movie 1-0').left);
+  });
 
   testWidgets('a service fills its tenth of the row; a category is as wide '
       'as its name', (tester) async {

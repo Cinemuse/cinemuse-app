@@ -390,4 +390,35 @@ void main() {
       equals('Matrix 3'),
     );
   });
+
+  testWidgets('phone: three cards a row', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final searchState = SearchState(
+      query: 'Matrix',
+      status: SearchStatus.loaded,
+      results: List.generate(
+        6,
+        (i) => SearchResult.fromTmdbMap({
+          'id': 100 + i,
+          'title': 'Matrix $i',
+          'media_type': 'movie',
+          'poster_path': null,
+          'vote_average': 8.0,
+        }),
+      ),
+      hasMore: false,
+    );
+
+    await tester.pumpWidget(createTestWidget(initialState: searchState));
+    await tester.pumpAndSettle();
+
+    Rect cardOf(String title) => tester.getRect(
+      find.ancestor(of: find.text(title), matching: find.byType(MediaCard)),
+    );
+    expect(cardOf('Matrix 2').top, cardOf('Matrix 0').top);
+    expect(cardOf('Matrix 3').top, greaterThan(cardOf('Matrix 0').bottom));
+    expect(cardOf('Matrix 3').left, cardOf('Matrix 0').left);
+  });
 }
