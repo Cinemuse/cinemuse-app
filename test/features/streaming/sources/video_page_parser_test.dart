@@ -13,6 +13,7 @@ void main() {
           },
           url: 'https://movies.example/playlist/123?b=1'
         };
+        window.canPlayFHD = false
       </script></body></html>
     ''';
 
@@ -31,17 +32,8 @@ void main() {
 
     final cases = [
       (
-        name: 'movie page, always full HD',
+        name: 'movie page, full HD not offered: not asked for',
         html: moviePage,
-        alwaysFhd: true,
-        addM3u8: false,
-        expected:
-            'https://movies.example/playlist/123?b=1&token=tok&expires=123&h=1',
-      ),
-      (
-        name: 'movie page, full HD only when offered',
-        html: moviePage,
-        alwaysFhd: false,
         addM3u8: false,
         expected:
             'https://movies.example/playlist/123?b=1&token=tok&expires=123',
@@ -49,7 +41,6 @@ void main() {
       (
         name: 'anime page, full HD offered, .m3u8 added',
         html: animePage,
-        alwaysFhd: false,
         addM3u8: true,
         expected:
             'https://videos.example/playlist/1234.m3u8?token=tok&expires=456&h=1',
@@ -57,7 +48,6 @@ void main() {
       (
         name: 'query kept when .m3u8 is added',
         html: moviePage,
-        alwaysFhd: false,
         addM3u8: true,
         expected:
             'https://movies.example/playlist/123.m3u8?b=1&token=tok&expires=123',
@@ -67,10 +57,7 @@ void main() {
     for (final c in cases) {
       test(c.name, () {
         final playlist = VideoPageParser.parse(c.html);
-        expect(
-          playlist?.playlistUrl(alwaysFhd: c.alwaysFhd, addM3u8: c.addM3u8),
-          c.expected,
-        );
+        expect(playlist?.playlistUrl(addM3u8: c.addM3u8), c.expected);
       });
     }
 

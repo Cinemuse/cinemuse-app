@@ -101,7 +101,7 @@ class BuiltInMovieSource extends BaseSource {
       // 3. Read the HLS playlist address from the video page
       final playlist = VideoPageParser.parse(html);
       if (playlist == null) return [];
-      final playlistUrl = playlist.playlistUrl(alwaysFhd: true);
+      final playlistUrl = playlist.playlistUrl();
 
       // 4. Fetch master manifest, filter down to preferred subtitles, and cache locally.
       // This prevents MPV from issuing 80+ sequential HTTP requests probing 40+ unused
@@ -160,7 +160,12 @@ class BuiltInMovieSource extends BaseSource {
           // sound only, a black picture and a growing length.
           reconnects: false,
           metadata: StreamMetadata(
-            video: const VideoMetadata(resolution: VideoResolution.r1080p),
+            // Without full HD the site's best is 720p.
+            video: VideoMetadata(
+              resolution: playlist.canPlayFHD
+                  ? VideoResolution.r1080p
+                  : VideoResolution.r720p,
+            ),
             audio: const AudioMetadata(),
             languages: audioLanguages.isNotEmpty
                 ? audioLanguages

@@ -124,7 +124,15 @@ void main() {
       expect(candidate.provider, 'Movie Site');
       expect(candidate.url, contains('.m3u8'));
       expect(candidate.metadata?.languages, ['ITA', 'ENG']);
-      expect(candidate.metadata?.video.resolution, VideoResolution.r1080p);
+      // The page doesn't offer full HD: asking for it gets the playlist
+      // refused, and the best left is 720p.
+      expect(candidate.metadata?.video.resolution, VideoResolution.r720p);
+      verify(
+        () => mockDio.get(
+          'https://movies.example/playlist/123?b=1&token=test-token&expires=123456789',
+          options: any(named: 'options'),
+        ),
+      ).called(1);
 
       // Verify the generated temp file contains preferred subtitles but excludes unneeded ones
       final savedManifest = await File(candidate.url!).readAsString();
@@ -195,6 +203,7 @@ void main() {
                 },
                 url: 'https://movies.example/playlist/456?b=1'
               };
+              window.canPlayFHD = true
             </script>
           </body>
         </html>
@@ -241,6 +250,14 @@ void main() {
       final candidate = results.first;
       expect(candidate.provider, 'Movie Site');
       expect(candidate.url, contains('.m3u8'));
+      // The page offers full HD, so it is asked for.
+      expect(candidate.metadata?.video.resolution, VideoResolution.r1080p);
+      verify(
+        () => mockDio.get(
+          'https://movies.example/playlist/456?b=1&token=series-token&expires=987654321&h=1',
+          options: any(named: 'options'),
+        ),
+      ).called(1);
     });
   });
 

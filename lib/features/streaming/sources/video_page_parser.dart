@@ -14,10 +14,10 @@ class VideoPagePlaylist {
 
   /// The playlist address with the page's token and expiry.
   ///
-  /// [alwaysFhd] asks for full HD even when the page doesn't offer it
-  /// (the movie source always did). [addM3u8] ends the path with `.m3u8`
-  /// (the anime source always did).
-  String playlistUrl({bool alwaysFhd = false, bool addM3u8 = false}) {
+  /// Full HD is asked for only when the page offers it: the site refuses the
+  /// whole playlist when it is asked for anyway. [addM3u8] ends the path with
+  /// `.m3u8` (the anime source always did).
+  String playlistUrl({bool addM3u8 = false}) {
     final base = Uri.parse(url);
     var path = base.path;
     if (addM3u8 && !path.endsWith('.m3u8')) {
@@ -30,7 +30,7 @@ class VideoPagePlaylist {
             ...base.queryParameters,
             'token': token,
             'expires': expires,
-            if (alwaysFhd || canPlayFHD) 'h': '1',
+            if (canPlayFHD) 'h': '1',
           },
         )
         .toString();
