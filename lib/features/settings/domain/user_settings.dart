@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/features/profile/domain/profile.dart';
 import 'package:cinemuse_app/features/streaming/models/stremio_addon.dart';
 
@@ -23,8 +24,7 @@ class UserSettings {
   final bool smartSearchFilter;
   final bool enableAutoSkipProviders;
   final bool enableAnimeTorrents;
-  final bool enableMovieSite;
-  final bool enableAnimeSite;
+  final List<String> disabledRemoteSources;
   final bool enableRealDebrid;
   final String realDebridKey;
   final bool enableTorBox;
@@ -54,8 +54,7 @@ class UserSettings {
     this.smartSearchFilter = true,
     this.enableAutoSkipProviders = true,
     this.enableAnimeTorrents = true,
-    this.enableMovieSite = true,
-    this.enableAnimeSite = true,
+    this.disabledRemoteSources = const [],
     this.enableRealDebrid = false,
     this.realDebridKey = '',
     this.enableTorBox = false,
@@ -75,6 +74,21 @@ class UserSettings {
   /// The anime torrent feed only returns torrents, which need a debrid service. The one
   /// rule for the resolver and the settings switch (REV-80).
   bool get isAnimeTorrentsActive => enableAnimeTorrents && hasDebrid;
+
+  /// Whether the remote source identified by [addressKey] is enabled by the user.
+  bool isRemoteSourceEnabled(String addressKey) =>
+      !disabledRemoteSources.contains(addressKey);
+
+  /// Returns a copy with [addressKey] enabled or disabled.
+  UserSettings toggleRemoteSource(String addressKey, bool enabled) {
+    final next = List<String>.from(disabledRemoteSources);
+    if (enabled) {
+      next.removeWhere((k) => k == addressKey);
+    } else if (!next.contains(addressKey)) {
+      next.add(addressKey);
+    }
+    return copyWith(disabledRemoteSources: next);
+  }
 
   /// Reads the stored settings from the profile and the [secrets] object. A
   /// value of the wrong type (e.g. `"true"` as a string) falls back to its
@@ -124,8 +138,7 @@ class UserSettings {
         'enableAnimeTorrents',
         d.enableAnimeTorrents,
       ),
-      enableMovieSite: readBool('enableMovieSite', d.enableMovieSite),
-      enableAnimeSite: readBool('enableAnimeSite', d.enableAnimeSite),
+      disabledRemoteSources: _readDisabledRemoteSources(prefs),
       enableRealDebrid: readBool('enableRealDebrid', d.enableRealDebrid),
       realDebridKey: readSecret('realDebridKey'),
       enableTorBox: readBool('enableTorBox', d.enableTorBox),
@@ -145,6 +158,21 @@ class UserSettings {
           ? rewindMinutes
           : d.liveTvRewindMinutes,
     );
+  }
+
+  static List<String> _readDisabledRemoteSources(Map<String, dynamic> prefs) {
+    final raw = prefs['disabledRemoteSources'];
+    if (raw is Iterable) {
+      return raw
+          .whereType<String>()
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    return [
+      if (prefs['enableMovieSite'] == false) ServerAddress.movieSite.key,
+      if (prefs['enableAnimeSite'] == false) ServerAddress.animeSite.key,
+    ];
   }
 
   /// Addons are stored as maps, or as JSON strings by older versions. An
@@ -180,8 +208,7 @@ class UserSettings {
     bool? smartSearchFilter,
     bool? enableAutoSkipProviders,
     bool? enableAnimeTorrents,
-    bool? enableMovieSite,
-    bool? enableAnimeSite,
+    List<String>? disabledRemoteSources,
     bool? enableRealDebrid,
     String? realDebridKey,
     bool? enableTorBox,
@@ -209,8 +236,8 @@ class UserSettings {
       enableAutoSkipProviders:
           enableAutoSkipProviders ?? this.enableAutoSkipProviders,
       enableAnimeTorrents: enableAnimeTorrents ?? this.enableAnimeTorrents,
-      enableMovieSite: enableMovieSite ?? this.enableMovieSite,
-      enableAnimeSite: enableAnimeSite ?? this.enableAnimeSite,
+      disabledRemoteSources:
+          disabledRemoteSources ?? this.disabledRemoteSources,
       enableRealDebrid: enableRealDebrid ?? this.enableRealDebrid,
       realDebridKey: realDebridKey ?? this.realDebridKey,
       enableTorBox: enableTorBox ?? this.enableTorBox,
@@ -260,8 +287,7 @@ class UserSettings {
       'smartSearchFilter': smartSearchFilter,
       'enableAutoSkipProviders': enableAutoSkipProviders,
       'enableAnimeTorrents': enableAnimeTorrents,
-      'enableMovieSite': enableMovieSite,
-      'enableAnimeSite': enableAnimeSite,
+      'disabledRemoteSources': disabledRemoteSources,
       'enableRealDebrid': enableRealDebrid,
       'enableTorBox': enableTorBox,
       'preferredDebridProvider': preferredDebridProvider,

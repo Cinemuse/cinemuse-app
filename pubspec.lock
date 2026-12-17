@@ -676,6 +676,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
+  js_interpreter:
+    dependency: "direct main"
+    description:
+      name: js_interpreter
+      sha256: c5d46cc313a34d448dbc1fce3fe5898727c7105abbbbb655302d20f5ee929fe6
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.5"
   json_annotation:
     dependency: transitive
     description:

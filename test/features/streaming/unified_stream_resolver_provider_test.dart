@@ -1,3 +1,5 @@
+import 'package:cinemuse_app/core/data/remote_source_model.dart';
+import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
@@ -53,6 +55,28 @@ void main() {
               },
           ]),
         ),
+        remoteSourcesProvider.overrideWith(
+          (ref) async => RemoteSources.fromRows([
+            {
+              'address_key': ServerAddress.movieSite.key,
+              'kind': RemoteSource.kindStream,
+              'categories': ['movie', 'tv'],
+              'script': 'async function run() { return []; }',
+              'enabled': true,
+              'address': 'https://movie.example',
+              'display_name': 'Movie Site',
+            },
+            {
+              'address_key': ServerAddress.animeSite.key,
+              'kind': RemoteSource.kindStream,
+              'categories': ['anime'],
+              'script': 'async function run() { return []; }',
+              'enabled': true,
+              'address': 'https://anime.example',
+              'display_name': 'Anime Site',
+            },
+          ]),
+        ),
         dioProvider.overrideWithValue(Dio()),
         tmdbServiceProvider.overrideWithValue(_MockTmdbService()),
         animeMappingServiceProvider.overrideWithValue(
@@ -100,6 +124,7 @@ void main() {
       const UserSettings(enableTorBox: true, torBoxKey: 'key'),
     );
     await container.read(serverAddressesProvider.future);
+    await container.read(remoteSourcesProvider.future);
 
     final names = container
         .read(unifiedStreamResolverProvider)
@@ -107,6 +132,22 @@ void main() {
         .map((s) => s.name);
 
     expect(names, containsAll(['Movie Site', 'Anime Site', 'Torrent Feed']));
+  });
+
+  test('skips remote sources disabled in user preferences', () async {
+    final container = containerWith(
+      UserSettings(disabledRemoteSources: [ServerAddress.movieSite.key]),
+    );
+    await container.read(serverAddressesProvider.future);
+    await container.read(remoteSourcesProvider.future);
+
+    final names = container
+        .read(unifiedStreamResolverProvider)
+        .sources
+        .map((s) => s.name);
+
+    expect(names, isNot(contains('Movie Site')));
+    expect(names, contains('Anime Site'));
   });
 
   // REV-319: an add-on with its own debrid key follows that service's switch.

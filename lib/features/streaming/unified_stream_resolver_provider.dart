@@ -1,3 +1,5 @@
+import 'package:cinemuse_app/core/data/remote_source_model.dart';
+import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
@@ -6,18 +8,18 @@ import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/settings/application/local_settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
-import 'package:cinemuse_app/features/streaming/anime/builtin_anime_lookup_service.dart';
 import 'package:cinemuse_app/features/streaming/anime/anime_mapping_service.dart';
 import 'package:cinemuse_app/features/streaming/debrid/addon_link_check_service.dart';
 import 'package:cinemuse_app/features/streaming/debrid/base_debrid_service.dart';
 import 'package:cinemuse_app/features/streaming/debrid/composite_debrid_service.dart';
 import 'package:cinemuse_app/features/streaming/debrid/real_debrid_service.dart';
 import 'package:cinemuse_app/features/streaming/debrid/torbox_service.dart';
+import 'package:cinemuse_app/features/streaming/remote/js_script_runner.dart';
+import 'package:cinemuse_app/features/streaming/remote/kitsu_title_service.dart';
 import 'package:cinemuse_app/features/streaming/sources/anime_torrent_source.dart';
-import 'package:cinemuse_app/features/streaming/sources/builtin_anime_source.dart';
 import 'package:cinemuse_app/features/streaming/sources/base_source.dart';
+import 'package:cinemuse_app/features/streaming/sources/remote_script_source.dart';
 import 'package:cinemuse_app/features/streaming/sources/stremio_source.dart';
-import 'package:cinemuse_app/features/streaming/sources/builtin_movie_source.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,8 +32,7 @@ final unifiedStreamResolverProvider = Provider((ref) {
       (s) => (
         s.installedAddons,
         s.enableAnimeTorrents,
-        s.enableMovieSite,
-        s.enableAnimeSite,
+        s.disabledRemoteSources,
         s.enableRealDebrid,
         s.realDebridKey,
         s.enableTorBox,
@@ -52,20 +53,19 @@ final unifiedStreamResolverProvider = Provider((ref) {
   final userSettings = UserSettings(
     installedAddons: settings.$1,
     enableAnimeTorrents: settings.$2,
-    enableMovieSite: settings.$3,
-    enableAnimeSite: settings.$4,
-    enableRealDebrid: settings.$5,
-    realDebridKey: settings.$6,
-    enableTorBox: settings.$7,
-    torBoxKey: settings.$8,
-    preferredDebridProvider: settings.$9,
-    smartSearchFilter: settings.$10,
-    playerLanguage: settings.$11,
-    splitAnimePreferences: settings.$12,
-    animeAudioLanguage: settings.$13,
-    enableAutoSkipProviders: settings.$14,
-    subtitleLanguage: settings.$15,
-    animeSubtitleLanguage: settings.$16,
+    disabledRemoteSources: settings.$3,
+    enableRealDebrid: settings.$4,
+    realDebridKey: settings.$5,
+    enableTorBox: settings.$6,
+    torBoxKey: settings.$7,
+    preferredDebridProvider: settings.$8,
+    smartSearchFilter: settings.$9,
+    playerLanguage: settings.$10,
+    splitAnimePreferences: settings.$11,
+    animeAudioLanguage: settings.$12,
+    enableAutoSkipProviders: settings.$13,
+    subtitleLanguage: settings.$14,
+    animeSubtitleLanguage: settings.$15,
   );
 
   final maxResolution = ref.watch(
@@ -78,6 +78,8 @@ final unifiedStreamResolverProvider = Provider((ref) {
   // The built-in sources' names, shown while searching and on their streams.
   final names =
       ref.watch(serverAddressesProvider).value ?? ServerAddresses.empty;
+  final remoteSources =
+      ref.watch(remoteSourcesProvider).value ?? RemoteSources.empty;
 
   final List<BaseSource> sources = [];
 
@@ -104,7 +106,7 @@ final unifiedStreamResolverProvider = Provider((ref) {
     );
   }
 
-  // Register built-in sources
+  // Register built-in torrent feed and enabled remote stream scripts
   if (userSettings.isAnimeTorrentsActive) {
     sources.add(
       AnimeTorrentSource(
@@ -115,25 +117,14 @@ final unifiedStreamResolverProvider = Provider((ref) {
     );
   }
 
-  if (userSettings.enableMovieSite) {
-    sources.add(
-      BuiltInMovieSource(
-        dio,
-        loadAddresses,
-        name: names.name(ServerAddress.movieSite),
-      ),
-    );
-  }
-
-  if (userSettings.enableAnimeSite) {
-    sources.add(
-      BuiltInAnimeSource(
-        dio,
-        BuiltInAnimeLookupService(dio, loadAddresses),
-        loadAddresses,
-        name: names.name(ServerAddress.animeSite),
-      ),
-    );
+  final scriptRunner = JsScriptRunner(
+    dio: dio,
+    kitsuTitles: KitsuTitleService(dio, loadAddresses),
+  );
+  for (final remote in remoteSources.enabledByKind(RemoteSource.kindStream)) {
+    if (userSettings.isRemoteSourceEnabled(remote.addressKey)) {
+      sources.add(RemoteScriptSource(remote, scriptRunner));
+    }
   }
 
   final debridServices = <BaseDebridService>[];

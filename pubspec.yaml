@@ -51,6 +51,7 @@ dependencies:
   vector_math: ^2.1.4
   crypto: ^3.0.7
   xml: ^6.6.1
+  js_interpreter: ^0.0.5
 
 dev_dependencies:
   flutter_test:

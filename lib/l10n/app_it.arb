@@ -1037,6 +1037,9 @@
   "exploreAtLeast": "{count}+",
   "exploreLanguageRow": "Lingua originale",
   "explorePreviousValue": "Precedente",
-  "exploreNextValue": "Successivo"
+  "exploreNextValue": "Successivo",
+  "settingsRefreshSources": "Aggiorna sorgenti",
+  "settingsRefreshSourcesDesc": "Scarica gli ultimi script e indirizzi delle sorgenti dal server",
+  "settingsSourcesRefreshed": "Sorgenti aggiornate"
 }
 

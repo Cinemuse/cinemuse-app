@@ -1,27 +1,69 @@
+import 'package:cinemuse_app/core/data/remote_source_model.dart';
+import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
+import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/save_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/setting_toggle.dart';
-import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-/// The app's own sources: the anime torrent feed (needs debrid), the movie
-/// and series site, the anime site. Their names come from the server's list.
-class BuiltInSourcesSection extends ConsumerWidget {
+/// The app's own sources: the anime torrent feed (needs debrid) and the
+/// server-hosted remote stream scripts. Their names come from the server's
+/// list.
+class BuiltInSourcesSection extends ConsumerStatefulWidget {
   const BuiltInSourcesSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BuiltInSourcesSection> createState() =>
+      _BuiltInSourcesSectionState();
+}
+
+class _BuiltInSourcesSectionState extends ConsumerState<BuiltInSourcesSection> {
+  bool _refreshing = false;
+
+  Future<void> _refreshSources() async {
+    if (_refreshing) return;
+    final l10n = AppLocalizations.of(context)!;
+    final errorMapper = ref.read(errorMapperProvider);
+    setState(() => _refreshing = true);
+    try {
+      ref.invalidate(serverAddressesProvider);
+      ref.invalidate(remoteSourcesProvider);
+      await Future.wait([
+        ref.read(serverAddressesProvider.future),
+        ref.read(remoteSourcesProvider.future),
+      ]);
+      if (!mounted) return;
+      AppSnackBar.show(context, message: l10n.settingsSourcesRefreshed);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        message: errorMapper.map(e).message,
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final save = settingsSaver(context, ref);
     final l10n = AppLocalizations.of(context)!;
     final settings = ref.watch(settingsProvider);
     final names =
         ref.watch(serverAddressesProvider).value ?? ServerAddresses.empty;
+    final remoteSources =
+        (ref.watch(remoteSourcesProvider).value ?? RemoteSources.empty)
+            .enabledByKind(RemoteSource.kindStream);
     final torrentFeed = names.name(ServerAddress.animeTorrents);
 
     return SettingsSection(
@@ -49,24 +91,30 @@ class BuiltInSourcesSection extends ConsumerWidget {
                 indent: 52,
               ),
             ],
-            SettingsToggleTile(
-              label: l10n.settingsEnableSource(
-                names.name(ServerAddress.movieSite),
+            for (final source in remoteSources)
+              SettingsToggleTile(
+                label: l10n.settingsEnableSource(source.displayName),
+                description: source.isAnimeOnly
+                    ? l10n.settingsEnableBuiltInAnimeDesc
+                    : l10n.settingsMovieSiteDesc,
+                icon: LucideIcons.playCircle,
+                value: settings.isRemoteSourceEnabled(source.addressKey),
+                onChanged: (val) =>
+                    save((s) => s.toggleRemoteSource(source.addressKey, val)),
               ),
-              description: l10n.settingsMovieSiteDesc,
-              icon: LucideIcons.playCircle,
-              value: settings.enableMovieSite,
-              onChanged: (val) => save((s) => s.copyWith(enableMovieSite: val)),
-            ),
-            SettingsToggleTile(
-              label: l10n.settingsEnableSource(
-                names.name(ServerAddress.animeSite),
-              ),
-              description: l10n.settingsEnableBuiltInAnimeDesc,
-              icon: LucideIcons.playCircle,
+            SettingsTile(
+              label: l10n.settingsRefreshSources,
+              description: l10n.settingsRefreshSourcesDesc,
+              icon: LucideIcons.refreshCw,
               showDivider: false,
-              value: settings.enableAnimeSite,
-              onChanged: (val) => save((s) => s.copyWith(enableAnimeSite: val)),
+              trailing: _refreshing
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : null,
+              onTap: _refreshing ? null : _refreshSources,
             ),
           ],
         ),

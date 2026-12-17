@@ -3179,4 +3179,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get exploreNextValue => 'Successivo';
+
+  @override
+  String get settingsRefreshSources => 'Aggiorna sorgenti';
+
+  @override
+  String get settingsRefreshSourcesDesc =>
+      'Scarica gli ultimi script e indirizzi delle sorgenti dal server';
+
+  @override
+  String get settingsSourcesRefreshed => 'Sorgenti aggiornate';
 }

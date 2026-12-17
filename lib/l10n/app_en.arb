@@ -1374,6 +1374,9 @@
   "explorePreviousValue": "Previous",
   "@explorePreviousValue": { "description": "Explore's More filters sheet: tooltip of the left arrow, which shows the row's previous value" },
   "exploreNextValue": "Next",
-  "@exploreNextValue": { "description": "Explore's More filters sheet: tooltip of the right arrow, which shows the row's next value" }
+  "@exploreNextValue": { "description": "Explore's More filters sheet: tooltip of the right arrow, which shows the row's next value" },
+  "settingsRefreshSources": "Refresh sources",
+  "settingsRefreshSourcesDesc": "Fetch the latest source scripts and addresses from the server",
+  "settingsSourcesRefreshed": "Sources refreshed"
 }
 

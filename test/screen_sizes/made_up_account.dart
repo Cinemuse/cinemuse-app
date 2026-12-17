@@ -1,4 +1,6 @@
 import 'package:cinemuse_app/core/data/api_keys_repository.dart';
+import 'package:cinemuse_app/core/data/remote_source_model.dart';
+import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
@@ -57,6 +59,7 @@ List<Override> madeUpAccountOverrides() => withOwnOverrides(
     updateProvider.overrideWith(_NoUpdateCheck.new),
     animeMappingSyncServiceProvider.overrideWithValue(_NoAnimeSync()),
     serverAddressesProvider.overrideWith((ref) async => ServerAddresses.empty),
+    remoteSourcesProvider.overrideWith((ref) async => RemoteSources.empty),
     sportScheduleProvider.overrideWith((ref) async => _sportEvents()),
     watchHistoryStoreProvider.overrideWith(
       (ref) => Stream.value({for (final h in _history()) h.titleKey: h}),

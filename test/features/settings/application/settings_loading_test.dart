@@ -169,7 +169,9 @@ void main() {
       expect(container.read(settingsProvider).showSubtitles, isFalse);
 
       await expectLater(
-        notifier.updateSettings((s) => s.copyWith(enableMovieSite: false)),
+        notifier.updateSettings(
+          (s) => s.toggleRemoteSource('src_movie', false),
+        ),
         throwsA(isA<NetworkFailure>()),
       );
       verifyNever(() => profileRepo.patchPreferences(any(), any()));
@@ -228,12 +230,34 @@ void main() {
 
       final notifier = container.read(settingsProvider.notifier);
       await notifier.initSettings();
-      await notifier.updateSettings((s) => s.copyWith(enableMovieSite: false));
+      await notifier.updateSettings(
+        (s) => s.toggleRemoteSource('src_movie', false),
+      );
 
       verify(
-        () =>
-            profileRepo.patchPreferences('user-a', {'enableMovieSite': false}),
+        () => profileRepo.patchPreferences('user-a', {
+          'disabledRemoteSources': ['src_movie'],
+        }),
       ).called(1);
+    },
+  );
+
+  test(
+    'migrates legacy movie and anime toggles into disabledRemoteSources',
+    () async {
+      when(() => profileRepo.getProfile('user-a')).thenAnswer(
+        (_) async => _profile('user-a', {
+          'enableMovieSite': false,
+          'enableAnimeSite': true,
+        }),
+      );
+
+      final notifier = container.read(settingsProvider.notifier);
+      await notifier.initSettings();
+      final loaded = container.read(settingsProvider);
+
+      expect(loaded.isRemoteSourceEnabled('kzt5q9nii880'), isFalse);
+      expect(loaded.isRemoteSourceEnabled('6bmwcfdwmcna'), isTrue);
     },
   );
 

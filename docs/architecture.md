@@ -33,7 +33,7 @@ A shared widget never imports a feature: it takes callbacks or a small interface
 ## From "Play" to the video
 
 1. The player asks `UnifiedStreamResolver` for streams of the title (or episode).
-2. The resolver asks every source at once: the Stremio add-ons, the built-in sources, and for anime the anime sources (which first look up the right anime episode in the anime mapping).
+2. The resolver asks every source at once: the Stremio add-ons, the anime torrent feed, and the remote stream scripts (`remote_sources`, linked to `server_addresses`). Each remote script runs locally inside a timed background worker (`JsScriptRunner`) with safe host tools (the app's HTTP connection, HTML querying, HLS playlist trimming/inspection, and Kitsu title lookup), so a site layout change is fixed on the server without an app release.
 3. The results are filtered and ranked (`streaming/ranking/`): language first, then quality.
 4. The best one is resolved into a playable link: a debrid service turns a torrent into a link, picking the right file.
 5. media_kit plays it. If it fails, the player moves on to the next stream; a sound track the engine can't decode first makes it try the file's other sound tracks. A stream's name can call subtitles "ITA", so once a stream plays the player reads its sound tracks: when they all name a language and none is the preferred one, it moves on to the next stream whose name says that language. A stream the user picked stays, and so does the last one when no other claims the language; a message says so.

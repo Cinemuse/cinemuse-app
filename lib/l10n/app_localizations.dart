@@ -5105,6 +5105,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next'**
   String get exploreNextValue;
+
+  /// No description provided for @settingsRefreshSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh sources'**
+  String get settingsRefreshSources;
+
+  /// No description provided for @settingsRefreshSourcesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch the latest source scripts and addresses from the server'**
+  String get settingsRefreshSourcesDesc;
+
+  /// No description provided for @settingsSourcesRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources refreshed'**
+  String get settingsSourcesRefreshed;
 }
 
 class _AppLocalizationsDelegate

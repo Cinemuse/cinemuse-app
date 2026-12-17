@@ -23,6 +23,7 @@ Public sign-up is off: new users are added in the dashboard (Authentication → 
 | `anime_mapping` | The anime mapping, used only by the server |
 | `anime_mapping_status` | When the anime mapping was last refreshed and its last failure; signed-in users can read it |
 | `server_addresses` | Addresses the app reads from the server instead of having them built in, so a moved service needs no release, and the name the app shows for each (`display_name`, so the code never names the sites); edited in the Table Editor |
+| `remote_sources` | Private JavaScript source scripts run on the device (`address_key` links to `server_addresses`, `kind` separates stream/review/schedule scripts, `categories`, `enabled`), so a site rewrite needs no app release |
 | `api_keys` | Keys of outside services (e.g. TMDB) the app reads after sign-in; entered in the Table Editor, never in a migration |
 | `app_config` | `min_app_version`: an older app shows "Update required" instead of starting |
 | `reviews` | One row per film or series a user rated: the score from 1 to 10 and the review, seen only by that user |

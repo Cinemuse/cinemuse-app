@@ -3113,4 +3113,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreNextValue => 'Next';
+
+  @override
+  String get settingsRefreshSources => 'Refresh sources';
+
+  @override
+  String get settingsRefreshSourcesDesc =>
+      'Fetch the latest source scripts and addresses from the server';
+
+  @override
+  String get settingsSourcesRefreshed => 'Sources refreshed';
 }

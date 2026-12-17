@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:cinemuse_app/core/data/remote_source_model.dart';
+import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 
@@ -412,6 +414,28 @@ void main() {
                 },
             ]),
           ),
+          remoteSourcesProvider.overrideWith(
+            (ref) async => RemoteSources.fromRows([
+              {
+                'address_key': ServerAddress.movieSite.key,
+                'kind': RemoteSource.kindStream,
+                'categories': ['movie', 'tv'],
+                'script': 'async function run() { return []; }',
+                'enabled': true,
+                'address': 'https://movie.example',
+                'display_name': 'Movie Site',
+              },
+              {
+                'address_key': ServerAddress.animeSite.key,
+                'kind': RemoteSource.kindStream,
+                'categories': ['anime'],
+                'script': 'async function run() { return []; }',
+                'enabled': true,
+                'address': 'https://anime.example',
+                'display_name': 'Anime Site',
+              },
+            ]),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -593,7 +617,8 @@ void main() {
       (
         category: l10n.settingsIntegrations,
         row: l10n.settingsEnableSource('Movie Site'),
-        value: (UserSettings s) => s.enableMovieSite,
+        value: (UserSettings s) =>
+            s.isRemoteSourceEnabled(ServerAddress.movieSite.key),
       ),
     ]) {
       testWidgets('${c.row}: a click on the label flips the switch', (
