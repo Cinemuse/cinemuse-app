@@ -9,6 +9,8 @@ import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays
 import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_seekbar.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +21,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 
 import '../../../../helpers/fake_app_window.dart';
+import '../../../../helpers/focus_helpers.dart';
 
 class _MockPlayer extends Mock implements Player {}
 
@@ -117,6 +120,7 @@ void main() {
     VideoState? videoState,
     ValueChanged<bool>? onNextEpisode,
     bool Function()? takeFullscreenResume,
+    bool withBackCallback = true,
   }) async {
     tester.view.physicalSize = const Size(800, 400);
     tester.view.devicePixelRatio = 1;
@@ -153,7 +157,7 @@ void main() {
               ),
               params: const PlayerParams('movie-1', 'movie'),
               onSettingsPressed: (_) async {},
-              onBackPressed: () => backPresses++,
+              onBackPressed: withBackCallback ? () => backPresses++ : null,
             ),
           ),
         ),
@@ -401,5 +405,78 @@ void main() {
       expect(asked, 0);
       expect(video.fullscreenEntries, 0);
     }, variant: windows);
+  });
+
+  group('top-left back button', () {
+    final back = find.byTooltip('Go Back').hitTestable();
+
+    Future<void> moveMouse(WidgetTester tester) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(400, 200));
+      await mouse.moveBy(const Offset(100, 0));
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'pointer input shows back button alongside Stop and tapping back leaves',
+      (tester) async {
+        await pumpControls(tester);
+        await moveMouse(tester);
+
+        expect(back, findsOneWidget);
+        expect(stop, findsOneWidget);
+
+        await tapAndSettle(tester, tester.getCenter(back));
+        expect(backPresses, 1);
+      },
+    );
+
+    testWidgets('navigation key hides back button while Stop stays usable', (
+      tester,
+    ) async {
+      await pumpControls(tester);
+      await moveMouse(tester);
+      expect(back, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+
+      expect(back, findsNothing);
+      expect(stop, findsOneWidget);
+      expect(isFocused(find.byTooltip('Stop')), isTrue);
+      expect(isFocused(find.byTooltip('Go Back')), isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(backPresses, 1);
+    });
+
+    testWidgets('mini-player without onBackPressed omits back button', (
+      tester,
+    ) async {
+      await pumpControls(tester, withBackCallback: false);
+      expect(find.byType(AppBackButton), findsNothing);
+    });
+
+    testWidgets(
+      'controls faded out: a tap where back was brings them back without leaving',
+      (tester) async {
+        await pumpControls(tester);
+        await moveMouse(tester);
+        final backCenter = tester.getCenter(back);
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(back, findsNothing);
+        expect(stop, findsNothing);
+
+        await tapAndSettle(tester, backCenter);
+
+        expect(backPresses, 0);
+        expect(stop, findsOneWidget);
+      },
+      variant: touchLayout,
+    );
   });
 }

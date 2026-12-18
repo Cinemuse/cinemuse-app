@@ -9,7 +9,6 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'dart:io' show Platform;
-import 'package:window_manager/window_manager.dart' show DragToMoveArea;
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_bottom_bar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/next_episode_overlay.dart';
@@ -340,19 +339,23 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
         !_isFullScreen &&
         !ref.watch(appFullScreenProvider) &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-
-    final topBar = VideoTopBar(
-      playerState: widget.playerState,
-      params: widget.params,
-      channel: isLive ? widget.channel : null,
-      isLive: isLive,
-    );
+    final canGoBack = widget.onBackPressed != null || _isFullScreen;
 
     return Positioned(
       top: 0,
       left: 0,
       right: 0,
-      child: isDesktopNonFullscreen ? DragToMoveArea(child: topBar) : topBar,
+      child: ExcludeFocus(
+        excluding: !_visible,
+        child: VideoTopBar(
+          playerState: widget.playerState,
+          params: widget.params,
+          channel: isLive ? widget.channel : null,
+          isLive: isLive,
+          onBackPressed: canGoBack ? _handleBack : null,
+          isDraggable: isDesktopNonFullscreen,
+        ),
+      ),
     );
   }
 
