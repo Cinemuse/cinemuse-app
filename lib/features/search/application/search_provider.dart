@@ -1,10 +1,14 @@
 import 'dart:async';
-import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
+import 'dart:math' as math;
+
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/error/error_service.dart';
-import 'package:cinemuse_app/features/search/application/search_state.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
+import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/profile/application/profile_providers.dart';
+import 'package:cinemuse_app/features/search/application/search_ranker.dart';
+import 'package:cinemuse_app/features/search/application/search_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +32,10 @@ class SearchNotifier extends Notifier<SearchState> {
 
   /// The old device-wide key: nobody knows whose searches it holds.
   static const String _legacyHistoryKey = 'global_search_history';
+
+  /// Fetch up to this many pages in parallel on a new search so famous or
+  /// exact results buried on page 2–3 still rank near the top.
+  static const int _initialPagesToFetch = 3;
 
   @override
   SearchState build() {
@@ -129,16 +137,43 @@ class SearchNotifier extends Notifier<SearchState> {
     );
 
     try {
-      final page = await _tmdbService.searchMulti(query, page: 1);
+      final page1Future = _tmdbService.searchMulti(query, page: 1);
+      final extraFutures = [
+        for (var p = 2; p <= _initialPagesToFetch; p++)
+          _fetchOptionalPage(query, p),
+      ];
+      final pages = await Future.wait<TmdbPage<SearchResult>?>([
+        page1Future,
+        ...extraFutures,
+      ], eagerError: true);
       if (!ref.mounted || requestId != _requestId) return;
 
+      final page1 = pages.first!;
+      final totalPages = page1.totalPages;
+      final targetPages = math.min(_initialPagesToFetch, totalPages);
+
+      final merged = <SearchResult>[];
+      final seenKeys = <String>{};
+      var lastLoadedPage = 0;
+
+      for (var i = 0; i < targetPages && i < pages.length; i++) {
+        final pageData = pages[i];
+        if (pageData == null) break;
+        lastLoadedPage = i + 1;
+        for (final item in pageData.results) {
+          if (seenKeys.add(item.key)) {
+            merged.add(item);
+          }
+        }
+      }
+
+      final ranked = rankSearchResults(merged, query);
+
       state = state.copyWith(
-        results: page.results,
-        status: page.results.isEmpty
-            ? SearchStatus.noResults
-            : SearchStatus.loaded,
-        page: 1,
-        hasMore: page.totalPages > 1,
+        results: ranked,
+        status: ranked.isEmpty ? SearchStatus.noResults : SearchStatus.loaded,
+        page: lastLoadedPage == 0 ? 1 : lastLoadedPage,
+        hasMore: lastLoadedPage < totalPages,
       );
     } catch (e) {
       if (!ref.mounted || requestId != _requestId) return;
@@ -147,6 +182,18 @@ class SearchNotifier extends Notifier<SearchState> {
         status: SearchStatus.error,
         errorMessage: mapped.message,
       );
+    }
+  }
+
+  Future<TmdbPage<SearchResult>?> _fetchOptionalPage(
+    String query,
+    int page,
+  ) async {
+    try {
+      return await _tmdbService.searchMulti(query, page: page);
+    } catch (e) {
+      AppLogger.warn('Search', 'Could not fetch search page $page', error: e);
+      return null;
     }
   }
 
