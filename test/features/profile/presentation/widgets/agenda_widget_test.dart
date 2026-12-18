@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
@@ -15,6 +17,26 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/cursor_helpers.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
+
+class _ReloadCounter extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final _reloadCounterProvider = NotifierProvider<_ReloadCounter, int>(
+  _ReloadCounter.new,
+);
+
+AgendaEvent _scrollEvent(String id, {bool isTbd = false}) => AgendaEvent(
+  id: id,
+  tmdbId: id.hashCode,
+  title: id,
+  releaseDate: isTbd ? DateTime(2099, 12, 31) : DateTime(2026, 12, 18),
+  isTbd: isTbd,
+  type: MediaKind.movie,
+);
 
 void main() {
   // REV-246: an agenda item showed the arrow cursor.
@@ -118,6 +140,165 @@ void main() {
 
       expect(find.text(l10n.offlineScreenTitle), findsOneWidget);
       expect(find.text(l10n.commonRetry), findsOneWidget);
+    });
+  });
+
+  group('initial scroll position', () {
+    final l10n = AppLocalizationsEn();
+
+    List<AgendaEvent> recentEvents() => [
+      for (var i = 0; i < 8; i++) _scrollEvent('Recent $i'),
+    ];
+
+    List<AgendaEvent> targetEvents(String prefix, {bool isTbd = false}) => [
+      for (var i = 0; i < 6; i++) _scrollEvent('$prefix $i', isTbd: isTbd),
+    ];
+
+    Future<ProviderContainer> pumpBoundedAgenda(
+      WidgetTester tester, {
+      required GroupedAgenda Function(Ref ref) buildAgenda,
+      Stream<ConnectivityResult>? connectivity,
+    }) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [
+            agendaProvider.overrideWith((ref) async => buildAgenda(ref)),
+            connectivityProvider.overrideWith(
+              (ref) => connectivity ?? Stream.value(ConnectivityResult.wifi),
+            ),
+            localizationsProvider.overrideWithValue(l10n),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: AgendaWidget()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return ProviderScope.containerOf(
+        tester.element(find.byType(AgendaWidget)),
+      );
+    }
+
+    double scrollOffset(WidgetTester tester) => tester
+        .widget<CustomScrollView>(find.byType(CustomScrollView))
+        .controller!
+        .offset;
+
+    void expectGroupAtTop(WidgetTester tester, String headerText) {
+      expect(scrollOffset(tester), greaterThan(0));
+      final scrollTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      // The sticky header is 36 px tall with the label centred vertically.
+      final headerCenterY = tester.getCenter(find.text(headerText)).dy;
+      expect(headerCenterY, closeTo(scrollTop + 18.0, 2.0));
+    }
+
+    testWidgets('defaults to Today when Today has events', (tester) async {
+      await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (_) => {
+          AgendaGroup.recentlyReleased: recentEvents(),
+          AgendaGroup.today: targetEvents('Today'),
+          AgendaGroup.tomorrow: targetEvents('Tomorrow'),
+        },
+      );
+
+      expectGroupAtTop(tester, l10n.agendaToday.toUpperCase());
+    });
+
+    testWidgets('defaults to next release when Today is empty', (tester) async {
+      await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (_) => {
+          AgendaGroup.recentlyReleased: recentEvents(),
+          AgendaGroup.tomorrow: targetEvents('Tomorrow'),
+          AgendaGroup.later: targetEvents('Later'),
+        },
+      );
+
+      expectGroupAtTop(tester, l10n.agendaTomorrow.toUpperCase());
+    });
+
+    testWidgets('defaults to TBD when only Recently Released and TBD exist', (
+      tester,
+    ) async {
+      await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (_) => {
+          AgendaGroup.recentlyReleased: recentEvents(),
+          AgendaGroup.tbd: targetEvents('Tbd', isTbd: true),
+        },
+      );
+
+      expectGroupAtTop(tester, l10n.agendaTbd.toUpperCase());
+    });
+
+    testWidgets('stays at position 0 when there is no next release', (
+      tester,
+    ) async {
+      await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (_) => {AgendaGroup.recentlyReleased: recentEvents()},
+      );
+
+      expect(scrollOffset(tester), 0.0);
+      expect(find.text('Recent 0'), findsOneWidget);
+    });
+
+    testWidgets('keeps Today position across a watched-dependency reload', (
+      tester,
+    ) async {
+      final container = await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (ref) {
+          ref.watch(_reloadCounterProvider);
+          return {
+            AgendaGroup.recentlyReleased: recentEvents(),
+            AgendaGroup.today: targetEvents('Today'),
+          };
+        },
+      );
+
+      expectGroupAtTop(tester, l10n.agendaToday.toUpperCase());
+
+      container.read(_reloadCounterProvider.notifier).bump();
+      await tester.pumpAndSettle();
+
+      expectGroupAtTop(tester, l10n.agendaToday.toUpperCase());
+    });
+
+    testWidgets('re-scrolls to Today after going offline and back online', (
+      tester,
+    ) async {
+      final controller = StreamController<ConnectivityResult>();
+      addTearDown(controller.close);
+      controller.add(ConnectivityResult.wifi);
+
+      await pumpBoundedAgenda(
+        tester,
+        buildAgenda: (_) => {
+          AgendaGroup.recentlyReleased: recentEvents(),
+          AgendaGroup.today: targetEvents('Today'),
+        },
+        connectivity: controller.stream,
+      );
+
+      expectGroupAtTop(tester, l10n.agendaToday.toUpperCase());
+
+      controller.add(ConnectivityResult.none);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.offlineScreenTitle), findsOneWidget);
+
+      controller.add(ConnectivityResult.wifi);
+      await tester.pumpAndSettle();
+      expectGroupAtTop(tester, l10n.agendaToday.toUpperCase());
     });
   });
 }

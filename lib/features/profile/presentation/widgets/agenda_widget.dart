@@ -28,6 +28,7 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
     for (var group in AgendaGroup.values) group: GlobalKey(),
   };
   bool _hasInitialScrolled = false;
+  bool _initialScrollScheduled = false;
 
   /// The drag's last move went past the list's end, to the page.
   bool _isDragMovingPage = false;
@@ -64,7 +65,7 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
   }
 
   void _scrollToPriorityGroup(Map<AgendaGroup, List<AgendaEvent>> groups) {
-    if (_hasInitialScrolled || !mounted) return;
+    if (_hasInitialScrolled || _initialScrollScheduled || !mounted) return;
 
     // Ordered priority list of target groups (Recently Released is excluded to hide it initially)
     final priorityTargets = [
@@ -76,26 +77,38 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
       AgendaGroup.tbd,
     ];
 
+    _initialScrollScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      _initialScrollScheduled = false;
+      if (!mounted || _hasInitialScrolled || !_scrollController.hasClients) {
+        return;
+      }
 
+      AgendaGroup? firstTarget;
       for (final target in priorityTargets) {
         if (groups.containsKey(target) && groups[target]!.isNotEmpty) {
-          final group = _groupKeys[target]?.currentContext?.findRenderObject();
-          if (group != null && _scrollController.hasClients) {
-            // Only the agenda's own list: Scrollable.ensureVisible would
-            // also scroll the Profile page down to the agenda (REV-317).
-            unawaited(
-              _scrollController.position.ensureVisible(
-                group,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOut,
-              ),
-            );
-            _hasInitialScrolled = true;
-            break;
-          }
+          firstTarget = target;
+          break;
         }
+      }
+
+      if (firstTarget == null) {
+        _hasInitialScrolled = true;
+        return;
+      }
+
+      final group = _groupKeys[firstTarget]?.currentContext?.findRenderObject();
+      if (group != null) {
+        // Only the agenda's own list: Scrollable.ensureVisible would
+        // also scroll the Profile page down to the agenda (REV-317).
+        unawaited(
+          _scrollController.position.ensureVisible(
+            group,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          ),
+        );
+        _hasInitialScrolled = true;
       }
     });
   }
@@ -110,6 +123,7 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
     Widget buildContent() {
       void retry() => ref.invalidate(agendaProvider);
       if (isOffline) {
+        _hasInitialScrolled = false;
         return Padding(
           padding: const EdgeInsets.all(24),
           child: ErrorCard(
@@ -124,8 +138,10 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
       }
 
       return agendaAsync.when(
+        skipLoadingOnReload: true,
         data: (groups) {
           if (groups.isEmpty) {
+            _hasInitialScrolled = false;
             return Padding(
               padding: const EdgeInsets.all(24),
               child: Center(
@@ -196,19 +212,25 @@ class _AgendaWidgetState extends ConsumerState<AgendaWidget> {
             ),
           );
         },
-        loading: () => const Padding(
-          padding: EdgeInsets.all(48),
-          child: Center(
-            child: CircularProgressIndicator(color: AppTheme.accent),
-          ),
-        ),
-        error: (err, stack) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: ErrorCard(
-            error: ref.read(errorMapperProvider).map(err),
-            onRetry: retry,
-          ),
-        ),
+        loading: () {
+          _hasInitialScrolled = false;
+          return const Padding(
+            padding: EdgeInsets.all(48),
+            child: Center(
+              child: CircularProgressIndicator(color: AppTheme.accent),
+            ),
+          );
+        },
+        error: (err, stack) {
+          _hasInitialScrolled = false;
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: ErrorCard(
+              error: ref.read(errorMapperProvider).map(err),
+              onRetry: retry,
+            ),
+          );
+        },
       );
     }
 

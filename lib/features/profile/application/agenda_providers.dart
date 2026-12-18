@@ -7,6 +7,7 @@ import 'package:cinemuse_app/features/media/data/watch_history_repository.dart';
 import 'package:cinemuse_app/features/profile/application/profile_providers.dart';
 import 'package:cinemuse_app/features/profile/data/agenda_repository.dart';
 import 'package:cinemuse_app/features/profile/domain/agenda_event.dart';
+import 'package:cinemuse_app/features/profile/domain/user_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,7 +36,7 @@ final agendaProvider = FutureProvider<GroupedAgenda>((ref) async {
 
   // Reload when a title's status or episode or the lists change.
   ref.watch(watchHistoryRevisionProvider);
-  ref.watch(userListsProvider);
+  ref.watch(userListsProvider.select(listTitlesSignature));
 
   final repo = ref.watch(agendaRepositoryProvider);
 
@@ -131,4 +132,18 @@ GroupedAgenda groupEvents(List<AgendaEvent> events, {DateTime? now}) {
   groups.removeWhere((key, value) => value.isEmpty);
 
   return groups;
+}
+
+/// Sorted unique `mediaType:tmdbId` keys across all lists, or null while
+/// loading. Prevents background list syncs that don't change followed titles
+/// from reloading the agenda.
+@visibleForTesting
+String? listTitlesSignature(AsyncValue<List<UserList>> lists) {
+  final value = lists.value;
+  if (value == null) return null;
+  final keys = {
+    for (final list in value)
+      for (final item in list.items) '${item.mediaType.name}:${item.tmdbId}',
+  }.toList()..sort();
+  return keys.join(',');
 }

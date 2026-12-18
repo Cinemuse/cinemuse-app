@@ -1,6 +1,8 @@
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/profile/application/agenda_providers.dart';
 import 'package:cinemuse_app/features/profile/domain/agenda_event.dart';
+import 'package:cinemuse_app/features/profile/domain/user_list.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 AgendaEvent _event(String id, DateTime date, {bool isTbd = false}) =>
@@ -63,4 +65,81 @@ void main() {
       });
     });
   }
+
+  group('listTitlesSignature', () {
+    UserList list(
+      String id,
+      String name,
+      List<(MediaKind, int)> items, {
+      ListType type = ListType.custom,
+    }) => UserList(
+      id: id,
+      userId: 'user-a',
+      name: name,
+      type: type,
+      createdAt: DateTime(2026),
+      items: [
+        for (final (kind, tmdbId) in items)
+          UserListItem(
+            listId: id,
+            mediaType: kind,
+            tmdbId: tmdbId,
+            addedAt: DateTime(2026),
+          ),
+      ],
+    );
+
+    test('returns null while lists are loading', () {
+      expect(listTitlesSignature(const AsyncLoading<List<UserList>>()), isNull);
+    });
+
+    test(
+      'matches when followed titles are unchanged across lists and order',
+      () {
+        final first = AsyncData([
+          list('l1', 'Watchlist', [
+            (MediaKind.movie, 10),
+            (MediaKind.tv, 20),
+          ], type: ListType.watchlist),
+          list('l2', 'Custom', [(MediaKind.movie, 30)]),
+        ]);
+        final second = AsyncData([
+          list('l2', 'Renamed Custom', [
+            (MediaKind.movie, 30),
+            (MediaKind.tv, 20),
+          ]),
+          list('l1', 'Watchlist', [
+            (MediaKind.movie, 10),
+          ], type: ListType.watchlist),
+        ]);
+
+        expect(listTitlesSignature(second), listTitlesSignature(first));
+      },
+    );
+
+    test('changes when a title is added, removed, or changes media kind', () {
+      final base = listTitlesSignature(
+        AsyncData([
+          list('l1', 'Watchlist', [(MediaKind.movie, 10)]),
+        ]),
+      );
+      final added = listTitlesSignature(
+        AsyncData([
+          list('l1', 'Watchlist', [(MediaKind.movie, 10), (MediaKind.tv, 20)]),
+        ]),
+      );
+      final removed = listTitlesSignature(
+        AsyncData([list('l1', 'Watchlist', [])]),
+      );
+      final kindChanged = listTitlesSignature(
+        AsyncData([
+          list('l1', 'Watchlist', [(MediaKind.tv, 10)]),
+        ]),
+      );
+
+      expect(added, isNot(base));
+      expect(removed, isNot(base));
+      expect(kindChanged, isNot(base));
+    });
+  });
 }
