@@ -2287,6 +2287,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String castConnecting(String deviceName) {
+    return 'Connecting to $deviceName...';
+  }
+
+  @override
+  String get castVolume => 'Volume';
+
+  @override
+  String get castAudioTracks => 'Audio';
+
+  @override
+  String get castSubtitles => 'Subtitles';
+
+  @override
+  String get castSources => 'Sources';
+
+  @override
+  String get castUnsupportedSource =>
+      'This source can\'t be cast. Playing on this device instead.';
+
+  @override
+  String castConnectionLost(String deviceName) {
+    return 'Disconnected from $deviceName';
+  }
+
+  @override
   String castSeasonEpisode(int season, int episode) {
     return 'Season $season • Episode $episode';
   }

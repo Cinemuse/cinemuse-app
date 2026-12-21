@@ -37,6 +37,23 @@ class PlayerProgressTracker {
     });
   }
 
+  /// Records progress ticks received from a remote Cast receiver using the
+  /// same watched-time and 15-second throttle rules as local playback.
+  void recordRemoteProgress(int positionSeconds, int durationSeconds) {
+    if (_lastPlaybackTick != -1) {
+      final delta = positionSeconds - _lastPlaybackTick;
+      if (delta > 0 && delta <= 5) {
+        _actualSecondsWatched += delta;
+      }
+    }
+    _lastPlaybackTick = positionSeconds;
+
+    if ((positionSeconds - _lastSavedPosition).abs() > 15) {
+      onProgress(positionSeconds, durationSeconds);
+      _lastSavedPosition = positionSeconds;
+    }
+  }
+
   void stop() {
     _posSub?.cancel();
     _posSub = null;

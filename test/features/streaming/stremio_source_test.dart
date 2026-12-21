@@ -162,6 +162,24 @@ void main() {
     test('a title without seeders gives 0', () {
       expect(StremioSource.seedersFromTitle('Show.S01E05 💾 1 GB'), 0);
     });
+
+    test('direct URL addon streams are marked not castable', () async {
+      answerWith([
+        {
+          'name': 'Debrid',
+          'title': 'Movie.1080p.WEB.mkv',
+          'url': 'https://debrid.example/file/movie.mkv',
+        },
+      ]);
+
+      final results = await StremioSource(
+        dio,
+        'https://x',
+      ).search(animeContext);
+
+      expect(results, hasLength(1));
+      expect(results.single.isCastable, isFalse);
+    });
   });
 
   group('StremioSource URL Cleaning', () {

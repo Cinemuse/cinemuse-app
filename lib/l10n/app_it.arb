@@ -772,6 +772,23 @@
       "deviceName": { "type": "String" }
     }
   },
+  "castConnecting": "Connessione a {deviceName}...",
+  "@castConnecting": {
+    "placeholders": {
+      "deviceName": { "type": "String" }
+    }
+  },
+  "castVolume": "Volume",
+  "castAudioTracks": "Audio",
+  "castSubtitles": "Sottotitoli",
+  "castSources": "Sorgenti",
+  "castUnsupportedSource": "Questa sorgente non può essere trasmessa. Riproduzione sul dispositivo.",
+  "castConnectionLost": "Disconnesso da {deviceName}",
+  "@castConnectionLost": {
+    "placeholders": {
+      "deviceName": { "type": "String" }
+    }
+  },
   "castSeasonEpisode": "Stagione {season} • Episodio {episode}",
   "@castSeasonEpisode": {
     "placeholders": {

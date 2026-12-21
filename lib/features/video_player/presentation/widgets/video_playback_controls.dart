@@ -34,6 +34,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
   late final FocusNode _tracksFocusNode;
   late final FocusNode _nextEpisodeFocusNode;
   late final FocusNode _fullscreenFocusNode;
+  late final FocusNode _castFocusNode;
   late final FocusNode _prevChannelFocusNode;
   late final FocusNode _nextChannelFocusNode;
   FocusNode? _internalChannelGuideFocusNode;
@@ -61,6 +62,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     _tracksFocusNode = FocusNode(debugLabel: 'TracksTvButton');
     _nextEpisodeFocusNode = FocusNode(debugLabel: 'NextEpisodeTvButton');
     _fullscreenFocusNode = FocusNode(debugLabel: 'FullscreenTvButton');
+    _castFocusNode = FocusNode(debugLabel: 'CastTvButton');
     _prevChannelFocusNode = FocusNode(debugLabel: 'PrevChannelTvButton');
     _nextChannelFocusNode = FocusNode(debugLabel: 'NextChannelTvButton');
   }
@@ -74,6 +76,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     _tracksFocusNode.dispose();
     _nextEpisodeFocusNode.dispose();
     _fullscreenFocusNode.dispose();
+    _castFocusNode.dispose();
     _prevChannelFocusNode.dispose();
     _nextChannelFocusNode.dispose();
     _internalChannelGuideFocusNode?.dispose();
@@ -90,20 +93,31 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     final hasSettings = onSettings != null;
     final hasNext = widget.actions.onNextEpisode != null;
     final hasGuide = widget.actions.onOpenChannelGuide != null;
+    final onCast = widget.actions.onCastPressed;
+    final hasCast = onCast != null;
+    final castNode = hasCast ? _castFocusNode : null;
     final onFullscreen = widget.actions.onToggleFullscreen;
     final fullscreenNode = onFullscreen != null ? _fullscreenFocusNode : null;
 
     if (widget.actions.isLive) {
       final rightStartNode = hasGuide
           ? _channelGuideFocusNode
-          : (hasSettings ? _settingsFocusNode : fullscreenNode);
-      final guideNextNode = hasSettings ? _settingsFocusNode : fullscreenNode;
+          : (hasSettings ? _settingsFocusNode : (castNode ?? fullscreenNode));
+      final guideNextNode = hasSettings
+          ? _settingsFocusNode
+          : (castNode ?? fullscreenNode);
       final settingsPrevNode = hasGuide
           ? _channelGuideFocusNode
           : _nextChannelFocusNode;
-      final fullscreenPrevNode = hasSettings
+      final settingsNextNode = castNode ?? fullscreenNode;
+      final castPrevNode = hasSettings
           ? _settingsFocusNode
           : (hasGuide ? _channelGuideFocusNode : _nextChannelFocusNode);
+      final fullscreenPrevNode = hasCast
+          ? _castFocusNode
+          : (hasSettings
+                ? _settingsFocusNode
+                : (hasGuide ? _channelGuideFocusNode : _nextChannelFocusNode));
 
       return Padding(
         padding: const EdgeInsets.only(top: 4),
@@ -166,9 +180,20 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
                 onKeyEvent: (node, event) => _handleKey(
                   event,
                   prev: settingsPrevNode,
-                  next: fullscreenNode,
+                  next: settingsNextNode,
                 ),
                 onTap: () => onSettings(PlayerSettingsKind.source),
+              ),
+              const SizedBox(width: 4),
+            ],
+            if (hasCast) ...[
+              _buildControlButton(
+                icon: Icons.cast_rounded,
+                tooltip: l10n.castConnectDevice,
+                focusNode: _castFocusNode,
+                onKeyEvent: (node, event) =>
+                    _handleKey(event, prev: castPrevNode, next: fullscreenNode),
+                onTap: onCast,
               ),
               const SizedBox(width: 4),
             ],
@@ -181,12 +206,20 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
 
     final forwardNextNode = hasSettings
         ? _settingsFocusNode
-        : (hasNext ? _nextEpisodeFocusNode : fullscreenNode);
-    final tracksNextNode = hasNext ? _nextEpisodeFocusNode : fullscreenNode;
+        : (hasNext ? _nextEpisodeFocusNode : (castNode ?? fullscreenNode));
+    final tracksNextNode = hasNext
+        ? _nextEpisodeFocusNode
+        : (castNode ?? fullscreenNode);
     final nextPrevNode = hasSettings ? _tracksFocusNode : _forwardFocusNode;
-    final fullscreenPrevNode = hasNext
+    final nextNextNode = castNode ?? fullscreenNode;
+    final castPrevNode = hasNext
         ? _nextEpisodeFocusNode
         : (hasSettings ? _tracksFocusNode : _forwardFocusNode);
+    final fullscreenPrevNode = hasCast
+        ? _castFocusNode
+        : (hasNext
+              ? _nextEpisodeFocusNode
+              : (hasSettings ? _tracksFocusNode : _forwardFocusNode));
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -259,8 +292,19 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
               tooltip: l10n.playerNextEpisode,
               focusNode: _nextEpisodeFocusNode,
               onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: nextPrevNode, next: fullscreenNode),
+                  _handleKey(event, prev: nextPrevNode, next: nextNextNode),
               onTap: widget.actions.onNextEpisode!,
+            ),
+            const SizedBox(width: 4),
+          ],
+          if (hasCast) ...[
+            _buildControlButton(
+              icon: Icons.cast_rounded,
+              tooltip: l10n.castConnectDevice,
+              focusNode: _castFocusNode,
+              onKeyEvent: (node, event) =>
+                  _handleKey(event, prev: castPrevNode, next: fullscreenNode),
+              onTap: onCast,
             ),
             const SizedBox(width: 4),
           ],

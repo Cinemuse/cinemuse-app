@@ -22,6 +22,7 @@ import 'package:cinemuse_app/features/video_player/presentation/helpers/controls
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_seek_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/buffering_indicator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_device_selector.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -359,7 +360,25 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     );
   }
 
+  Future<void> _onCastPressed() async {
+    _hideTimer?.cancel();
+    final device = await CastDeviceSelector.show(context);
+    if (!mounted) return;
+    if (device != null) {
+      unawaited(
+        ref
+            .read(playerControllerProvider(widget.params).notifier)
+            .startCasting(device),
+      );
+    } else {
+      _startHideTimer();
+    }
+  }
+
   Widget _buildBottomBar(bool isLive) {
+    final canShowCast =
+        !PlatformInfo.isTV &&
+        (widget.playerState.currentStream?.isCastable ?? false);
     final actions = PlaybackControlActions(
       onTogglePlayPause: _togglePlayPause,
       onSkip: _performRealSkip,
@@ -389,6 +408,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           ? _openChannelOverlay
           : null,
       channelListFocusNode: _channelListFocusNode,
+      onCastPressed: canShowCast ? _onCastPressed : null,
       onResetHideTimer: _startHideTimer,
     );
 

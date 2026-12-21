@@ -185,6 +185,15 @@ class LiveTvPlaybackCoordinator {
     await _reopen(showSpinner: true);
   }
 
+  /// Updates the tracked channel/link when playback moved to a Cast device so
+  /// stopping casting resumes on the channel currently playing on the TV.
+  void syncCurrentChannel(Channel channel, StreamLink? link) {
+    _currentChannel = channel;
+    _currentLink = link;
+    _resetFailedRounds();
+    _pictureSize.reset();
+  }
+
   /// Plays the channel at [height] until the channel changes.
   void pickPictureSize(int height) => _pictureSize.pick(height);
 

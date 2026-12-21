@@ -4184,6 +4184,48 @@ abstract class AppLocalizations {
   /// **'Casting to {deviceName}'**
   String castCastingTo(String deviceName);
 
+  /// No description provided for @castConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {deviceName}...'**
+  String castConnecting(String deviceName);
+
+  /// No description provided for @castVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get castVolume;
+
+  /// No description provided for @castAudioTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get castAudioTracks;
+
+  /// No description provided for @castSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get castSubtitles;
+
+  /// No description provided for @castSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get castSources;
+
+  /// No description provided for @castUnsupportedSource.
+  ///
+  /// In en, this message translates to:
+  /// **'This source can\'t be cast. Playing on this device instead.'**
+  String get castUnsupportedSource;
+
+  /// No description provided for @castConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from {deviceName}'**
+  String castConnectionLost(String deviceName);
+
   /// No description provided for @castSeasonEpisode.
   ///
   /// In en, this message translates to:

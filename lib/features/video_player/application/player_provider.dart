@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:developer' as developer;
-import 'package:cast/cast.dart';
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
 import 'package:cinemuse_app/features/streaming/subtitles/external_subtitle.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver_provider.dart';
+import 'package:cinemuse_app/features/video_player/application/helpers/player_cast_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/data/certificate_bundle_source.dart';
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/data/youtube_service.dart';
 import 'package:cinemuse_app/core/utils/mime_resolver.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -59,6 +60,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   LiveTvPlaybackCoordinator? _liveTvCoordinator;
   PlayerInitializationCoordinator? _initializationCoordinator;
   PlayerSourceCoordinator? _sourceCoordinator;
+  late PlayerCastCoordinator _castCoordinator;
 
   bool _isCompletionLogged = false;
 
@@ -87,19 +89,20 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     _fallbackManager = StreamFallbackManager();
     _resolver = ref.read(unifiedStreamResolverProvider);
     _castHandler = CastHandler(ref);
-
-    _castHandler.onStatusSync = (isPlaying, position, duration) {
-      final currentState = state.value;
-      if (currentState != null) {
-        state = AsyncValue.data(
-          currentState.copyWith(
-            remotePlaying: isPlaying,
-            remotePosition: position,
-            remoteDuration: duration,
-          ),
-        );
-      }
-    };
+    _castCoordinator = PlayerCastCoordinator(
+      ref: ref,
+      castHandler: _castHandler,
+      resolver: _resolver,
+      getPlayer: () => _player,
+      getResolvedParams: () => resolvedParams,
+      getProgressTracker: () => _progressTracker,
+      getLiveTvCoordinator: () => _liveTvCoordinator,
+      getSourceCoordinator: () => _sourceCoordinator,
+      isMounted: () => identical(_session, session),
+      getCurrentState: () => state.value,
+      onStateChanged: (newState) => _emit(session, AsyncValue.data(newState)),
+      saveProgress: _saveProgress,
+    )..attach();
 
     ref.onDispose(_close);
     // After build: a state set while building would be overwritten.
@@ -282,11 +285,21 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   Future<void> changeChannel(Channel channel, {bool isFailover = false}) async {
     if (_player == null) return;
+    if (state.value?.isCasting ?? false) {
+      if (isFailover) return;
+      await _castCoordinator.changeChannel(channel, channel.link);
+      return;
+    }
     await _liveTvCoordinator?.changeChannel(channel, isFailover: isFailover);
   }
 
   Future<void> switchLiveSource(StreamLink link) async {
     if (_player == null) return;
+    final channel = state.value?.live.channel;
+    if ((state.value?.isCasting ?? false) && channel != null) {
+      await _castCoordinator.changeChannel(channel, link);
+      return;
+    }
     await _liveTvCoordinator?.switchLiveSource(link);
   }
 
@@ -297,7 +310,13 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> changeSource(
     StreamCandidate candidate, {
     bool isManual = true,
-  }) async => _sourceCoordinator?.changeSource(candidate, isManual: isManual);
+  }) async {
+    if (state.value?.isCasting ?? false) {
+      await _castCoordinator.changeVodSource(candidate, isManual: isManual);
+      return;
+    }
+    await _sourceCoordinator?.changeSource(candidate, isManual: isManual);
+  }
 
   Future<void> changeFile(int fileId) async =>
       _sourceCoordinator?.changeFile(fileId);
@@ -310,7 +329,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   Future<void> pause() async {
     if (state.value?.isCasting ?? false) {
-      _castHandler.pause();
+      unawaited(_castHandler.pause());
     } else {
       // Not awaited, as before: callers do not expect player errors here.
       unawaited(_player?.pause());
@@ -319,7 +338,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   Future<void> play() async {
     if (state.value?.isCasting ?? false) {
-      _castHandler.play();
+      unawaited(_castHandler.play());
     } else {
       // Not awaited, as before: callers do not expect player errors here.
       unawaited(_player?.play());
@@ -328,7 +347,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
 
   Future<void> seek(Duration position) async {
     if (state.value?.isCasting ?? false) {
-      _castHandler.seek(position);
+      await _castHandler.seek(position);
     } else {
       _liveTvCoordinator?.onSeek();
       _fallbackManager.forgetResumePoint();
@@ -336,58 +355,42 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     }
   }
 
-  Future<void> startCasting(CastDevice device) async {
-    final current = state.value;
-    final stream = current?.currentStream;
-    // Nothing to cast while a source is still resolving (REV-155).
-    if (current == null || stream == null) return;
-    try {
-      state = AsyncValue.data(
-        current.copyWith(isCasting: true, selectedCastDevice: device),
-      );
-
-      await _castHandler.startCasting(
-        device,
-        stream,
-        current.title,
-        _player?.state.position ?? Duration.zero,
-        season: resolvedParams.season,
-        episode: resolvedParams.episode,
-        detectedMimeType: current.detectedMimeType,
-      );
-
-      // The cast device plays now; the local pause is best-effort.
-      unawaited(_player?.pause());
-    } catch (e, st) {
-      developer.log(
-        'Error starting cast: $e',
-        name: 'VideoPlayer.PlayerController',
-        error: e,
-        stackTrace: st,
-        level: 900,
-      );
-      // Best-effort cleanup after a failed cast start (already logged).
-      unawaited(stopCasting());
+  Future<void> setCastVolume(double level) async {
+    if (state.value?.isCasting ?? false) {
+      await _castHandler.setVolume(level);
     }
   }
 
-  Future<void> stopCasting() async {
-    await _castHandler.stopCasting();
-    final currentState = state.value;
-    if (currentState != null) {
-      state = AsyncValue.data(
-        currentState.copyWith(
-          isCasting: false,
-          selectedCastDevice: null,
-          remotePosition: Duration.zero,
-          remoteDuration: Duration.zero,
-          remotePlaying: false,
-        ),
-      );
+  Future<void> toggleCastMute() async {
+    final cast = state.value?.cast;
+    if (cast != null) {
+      await _castHandler.setMuted(!cast.isMuted);
     }
-    // Not awaited, as before: callers do not expect player errors here.
-    unawaited(_player?.play());
   }
+
+  Future<void> selectCastAudioTrack(CastTrack track) async {
+    if (state.value?.isCasting ?? false) {
+      await _castHandler.selectAudioTrack(track);
+    }
+  }
+
+  Future<void> selectCastSubtitleTrack(CastTrack? track) async {
+    if (state.value?.isCasting ?? false) {
+      await _castHandler.selectSubtitleTrack(track);
+    }
+  }
+
+  Future<void> applyCastExternalSubtitle(ExternalSubtitle subtitle) async {
+    if (state.value?.isCasting ?? false) {
+      await _castCoordinator.applyExternalSubtitle(subtitle);
+    }
+  }
+
+  Future<void> startCasting(CastDeviceInfo device) =>
+      _castCoordinator.startCasting(device);
+
+  Future<void> stopCasting({bool resumeLocal = true}) =>
+      _castCoordinator.stopCasting(resumeLocal: resumeLocal);
 
   void updateSubtitleDelay(double delaySeconds) {
     if (_player == null || !_isMounted) return;
@@ -419,10 +422,17 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> _writeProgress() async {
     final historyManager = _initializationCoordinator?.historyManager;
     if (_player == null || historyManager == null) return;
+    final cast = state.value?.cast;
+    final position = cast != null
+        ? cast.position.inSeconds
+        : _player!.state.position.inSeconds;
+    final duration = cast != null
+        ? cast.duration.inSeconds
+        : _player!.state.duration.inSeconds;
 
     await historyManager.saveProgress(
-      position: _player!.state.position.inSeconds,
-      duration: _player!.state.duration.inSeconds,
+      position: position,
+      duration: duration,
       actualSecondsWatched: _progressTracker?.actualSecondsWatched ?? 0,
       initialPosition: resolvedParams.startPosition ?? 0,
       isCompletionLogged: _isCompletionLogged,
@@ -453,9 +463,9 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     final mimeType = MimeResolver.fromEngineFormat(format);
     final current = state.value;
     if (mimeType != null && mimeType != current?.detectedMimeType) {
-      developer.log(
+      AppLogger.debug(
+        'PlayerController',
         'Engine detected format: $format -> $mimeType',
-        name: 'VideoPlayer.PlayerController',
       );
       if (_isMounted && current != null) {
         state = AsyncValue.data(current.copyWith(detectedMimeType: mimeType));

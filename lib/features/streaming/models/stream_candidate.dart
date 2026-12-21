@@ -74,6 +74,13 @@ class StreamCandidate {
   /// whose server the reconnect breaks.
   final bool reconnects;
 
+  /// Optional direct HTTPS URL suitable for casting when [url] points to a
+  /// locally rewritten manifest file.
+  final String? castUrl;
+
+  /// Whether this stream can be sent to a Cast receiver directly.
+  final bool isCastable;
+
   StreamCandidate({
     required this.kind,
     required this.title,
@@ -92,6 +99,8 @@ class StreamCandidate {
     this.fileIndex,
     this.fileName,
     this.reconnects = true,
+    this.castUrl,
+    this.isCastable = false,
   });
 
   /// True if the stream is cached on at least one Debrid provider.
@@ -138,6 +147,8 @@ class StreamCandidate {
       fileIndex: fileIndex,
       fileName: fileName,
       reconnects: reconnects,
+      castUrl: castUrl,
+      isCastable: isCastable,
     );
   }
 }

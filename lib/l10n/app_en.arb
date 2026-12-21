@@ -901,6 +901,23 @@
       "deviceName": { "type": "String" }
     }
   },
+  "castConnecting": "Connecting to {deviceName}...",
+  "@castConnecting": {
+    "placeholders": {
+      "deviceName": { "type": "String" }
+    }
+  },
+  "castVolume": "Volume",
+  "castAudioTracks": "Audio",
+  "castSubtitles": "Subtitles",
+  "castSources": "Sources",
+  "castUnsupportedSource": "This source can't be cast. Playing on this device instead.",
+  "castConnectionLost": "Disconnected from {deviceName}",
+  "@castConnectionLost": {
+    "placeholders": {
+      "deviceName": { "type": "String" }
+    }
+  },
   "castSeasonEpisode": "Season {season} • Episode {episode}",
   "@castSeasonEpisode": {
     "placeholders": {

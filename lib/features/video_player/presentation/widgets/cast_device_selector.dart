@@ -1,87 +1,116 @@
-import 'package:flutter/material.dart';
-import 'package:cast/cast.dart';
+import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/features/video_player/application/cast_providers.dart';
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/selectable_option_tile.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/error_card.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CastDeviceSelector extends StatefulWidget {
+/// Dialog that streams live mDNS-discovered Cast devices on the local network.
+class CastDeviceSelector extends ConsumerWidget {
   const CastDeviceSelector({super.key});
 
-  static Future<CastDevice?> show(BuildContext context) {
-    return showDialog<CastDevice>(
+  static Future<CastDeviceInfo?> show(BuildContext context) {
+    return showDialog<CastDeviceInfo>(
       context: context,
-      builder: (context) => const CastDeviceSelector(),
+      builder: (_) => const CastDeviceSelector(),
     );
   }
 
   @override
-  State<CastDeviceSelector> createState() => _CastDeviceSelectorState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final devicesAsync = ref.watch(castDiscoveredDevicesProvider);
 
-class _CastDeviceSelectorState extends State<CastDeviceSelector> {
-  late Future<List<CastDevice>> _discoveryFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _discoveryFuture = CastDiscoveryService().search();
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.surface,
       title: Text(
-        AppLocalizations.of(context)!.castConnectDevice,
+        l10n.castConnectDevice,
         style: const TextStyle(color: AppTheme.textWhite),
       ),
       content: SizedBox(
         width: double.maxFinite,
-        child: FutureBuilder<List<CastDevice>>(
-          future: _discoveryFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+        child: devicesAsync.when(
+          loading: () => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppTheme.accent),
+              const SizedBox(height: 16),
+              Text(
+                l10n.castSearching,
+                style: const TextStyle(color: AppTheme.textMuted),
+              ),
+            ],
+          ),
+          error: (error, _) => ErrorCard(
+            error: ref.read(errorMapperProvider).map(error),
+            onRetry: () => ref.invalidate(castDiscoveredDevicesProvider),
+          ),
+          data: (devices) {
+            if (devices.isEmpty) {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 16),
+                  const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
-                    AppLocalizations.of(context)!.castSearching,
+                    l10n.castSearching,
                     style: const TextStyle(color: AppTheme.textMuted),
                   ),
                 ],
               );
             }
-
-            if (snapshot.hasError) {
-              return Text(
-                AppLocalizations.of(
-                  context,
-                )!.castError(snapshot.error.toString()),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              );
-            }
-
-            final devices = snapshot.data ?? [];
-            if (devices.isEmpty) {
-              return Text(
-                AppLocalizations.of(context)!.castNoDevices,
-                style: const TextStyle(color: AppTheme.textMuted),
-              );
-            }
-
             return ListView.builder(
               shrinkWrap: true,
               itemCount: devices.length,
               itemBuilder: (context, index) {
                 final device = devices[index];
-                return ListTile(
-                  leading: const Icon(Icons.cast, color: AppTheme.textWhite),
-                  title: Text(
-                    device.name,
-                    style: const TextStyle(color: AppTheme.textWhite),
+                return SelectableOptionTile(
+                  isSelected: false,
+                  autofocus: index == 0,
+                  onTap: () => Navigator.of(context).pop(device),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.cast_rounded,
+                        color: AppTheme.textWhite,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              device.name,
+                              style: const TextStyle(
+                                color: AppTheme.textWhite,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (device.modelName != null)
+                              Text(
+                                device.modelName!,
+                                style: const TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  onTap: () => Navigator.pop(context, device),
                 );
               },
             );
@@ -90,20 +119,16 @@ class _CastDeviceSelectorState extends State<CastDeviceSelector> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(
-            AppLocalizations.of(context)!.commonCancel,
+            l10n.commonCancel,
             style: const TextStyle(color: AppTheme.accent),
           ),
         ),
         TextButton(
-          onPressed: () {
-            setState(() {
-              _discoveryFuture = CastDiscoveryService().search();
-            });
-          },
+          onPressed: () => ref.invalidate(castDiscoveredDevicesProvider),
           child: Text(
-            AppLocalizations.of(context)!.castRefresh,
+            l10n.castRefresh,
             style: const TextStyle(color: AppTheme.accent),
           ),
         ),

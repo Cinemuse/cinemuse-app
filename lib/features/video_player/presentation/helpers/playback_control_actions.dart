@@ -26,6 +26,9 @@ class PlaybackControlActions {
 
   /// The channel list button, focused again when the list closes.
   final FocusNode? channelListFocusNode;
+
+  /// Null hides the Cast button (on Android TV or unsupported streams).
+  final VoidCallback? onCastPressed;
   final VoidCallback? onResetHideTimer;
 
   const PlaybackControlActions({
@@ -44,6 +47,7 @@ class PlaybackControlActions {
     this.onNextChannel,
     this.onOpenChannelGuide,
     this.channelListFocusNode,
+    this.onCastPressed,
     this.onResetHideTimer,
   });
 }

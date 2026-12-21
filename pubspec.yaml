@@ -17,7 +17,6 @@ dependencies:
   media_kit_libs_windows_video: ^1.0.11
   media_kit_libs_linux: ^1.0.9
   media_kit_libs_android_video: ^1.3.6
-  cast: ^2.1.0
   flutter_riverpod: ^3.3.1
   dio: ^5.9.1
   shared_preferences: ^2.5.3
@@ -100,9 +99,6 @@ flutter_launcher_icons:
     icon_size: 256
 
 dependency_overrides:
-  # `cast` accepts any bonsoir >= 3.0.0. Pinned to 5.0.1, the version casting
-  # was last tested with. Re-test casting before changing it.
-  bonsoir: 5.0.1
   # Apple-only part of path_provider. 2.6.0 depends on `objective_c`, whose
   # build hook fails to compile on Windows when the Flutter SDK path has a
   # space, so `flutter test` / `run` stop there. 2.5.1 is the newest without

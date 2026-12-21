@@ -4,7 +4,7 @@ import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/domain/stream_link.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:cast/cast.dart';
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/streaming/models/provider_search_status.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
 
@@ -97,17 +97,14 @@ class CinemaPlayerState {
   final ResolvedStream? currentStream;
   final String title;
   final NextEpisodeInfo? nextEpisode;
-  final bool isCasting;
+  final CastPlayback? cast;
+  final String? posterUrl;
   final bool isResolving;
 
   /// The source playing is opened again where it was (a connection that
   /// dropped): the video stays on screen with a spinner over it.
   final bool isReconnecting;
   final String? error;
-  final CastDevice? selectedCastDevice;
-  final Duration remotePosition;
-  final Duration remoteDuration;
-  final bool remotePlaying;
   final List<ProviderSearchStatus> providerStatuses;
   final String? detectedMimeType;
   final bool isAnime;
@@ -118,20 +115,20 @@ class CinemaPlayerState {
   final LivePlayback live;
   final String? notification;
 
+  bool get isCasting => cast != null;
+  bool get canCast => !isCasting && (currentStream?.isCastable ?? false);
+
   CinemaPlayerState({
     required this.controller,
     required this.availableStreams,
     required this.currentStream,
     required this.title,
     this.nextEpisode,
-    this.isCasting = false,
+    this.cast,
+    this.posterUrl,
     this.isResolving = false,
     this.isReconnecting = false,
     this.error,
-    this.selectedCastDevice,
-    this.remotePosition = Duration.zero,
-    this.remoteDuration = Duration.zero,
-    this.remotePlaying = false,
     this.providerStatuses = const [],
     this.detectedMimeType,
     this.isAnime = false,
@@ -149,14 +146,11 @@ class CinemaPlayerState {
     Object? currentStream = _sentinel,
     String? title,
     Object? nextEpisode = _sentinel,
-    bool? isCasting,
+    Object? cast = _sentinel,
+    Object? posterUrl = _sentinel,
     bool? isResolving,
     bool? isReconnecting,
     Object? error = _sentinel,
-    Object? selectedCastDevice = _sentinel,
-    Duration? remotePosition,
-    Duration? remoteDuration,
-    bool? remotePlaying,
     List<ProviderSearchStatus>? providerStatuses,
     Object? detectedMimeType = _sentinel,
     bool? isAnime,
@@ -177,16 +171,13 @@ class CinemaPlayerState {
       nextEpisode: nextEpisode == _sentinel
           ? this.nextEpisode
           : (nextEpisode as NextEpisodeInfo?),
-      isCasting: isCasting ?? this.isCasting,
+      cast: cast == _sentinel ? this.cast : (cast as CastPlayback?),
+      posterUrl: posterUrl == _sentinel
+          ? this.posterUrl
+          : (posterUrl as String?),
       isResolving: isResolving ?? this.isResolving,
       isReconnecting: isReconnecting ?? this.isReconnecting,
       error: error == _sentinel ? this.error : (error as String?),
-      selectedCastDevice: selectedCastDevice == _sentinel
-          ? this.selectedCastDevice
-          : (selectedCastDevice as CastDevice?),
-      remotePosition: remotePosition ?? this.remotePosition,
-      remoteDuration: remoteDuration ?? this.remoteDuration,
-      remotePlaying: remotePlaying ?? this.remotePlaying,
       providerStatuses: providerStatuses ?? this.providerStatuses,
       detectedMimeType: detectedMimeType == _sentinel
           ? this.detectedMimeType

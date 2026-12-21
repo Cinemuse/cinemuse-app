@@ -1,422 +1,478 @@
 import 'dart:async';
-import 'dart:developer' as developer;
-import 'package:cast/cast.dart';
+import 'dart:io';
+
+import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/network/network_providers.dart';
+import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/core/utils/mime_resolver.dart';
+import 'package:cinemuse_app/features/settings/domain/subtitle_style.dart';
+import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
+import 'package:cinemuse_app/features/streaming/subtitles/external_subtitle.dart';
+import 'package:cinemuse_app/features/streaming/subtitles/subtitle_service.dart';
+import 'package:cinemuse_app/features/video_player/data/cast/cast_local_server.dart';
+import 'package:cinemuse_app/features/video_player/data/cast/cast_v2_client.dart';
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
-import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
-import 'package:cinemuse_app/core/network/network_providers.dart';
-import 'package:cinemuse_app/core/utils/mime_resolver.dart';
+import 'package:media_kit/media_kit.dart';
 
-/// Internal protocol constants for CastHandler.
-class CastConstants {
-  static const String defaultAppId = 'CC1AD845';
-  static const int metadataGeneric = 0;
-  static const int metadataMovie = 1;
-  static const int metadataTvShow = 2;
-  static const String streamTypeBuffered = 'BUFFERED';
-  static const String nsReceiver = 'urn:x-cast:com.google.cast.receiver';
-  static const String nsMedia = 'urn:x-cast:com.google.cast.media';
-  static const String nsConnection = 'urn:x-cast:com.google.cast.tp.connection';
-  static const String nsHeartbeat = 'urn:x-cast:com.google.cast.tp.heartbeat';
-}
-
+/// Coordinates casting a resolved stream to a Chromecast / Android TV receiver,
+/// including local HTTP serving for converted subtitles or fallback manifests,
+/// mid-playback track/volume control, and seamless source/channel switching.
 class CastHandler {
-  CastSession? _castSession;
+  static const String _logTag = 'CastHandler';
+  static const int externalSubtitleTrackId = 99;
+
   final Ref _ref;
-  int _requestId = 1;
-  int? _mediaSessionId;
-  String? _appSessionId;
-  Completer<void>? _appLaunchCompleter;
-  Timer? _statusTimer;
-  Timer? _heartbeatTimer;
-  StreamSubscription<dynamic>? _messageSubscription;
-  bool _isPlaying = false;
-  Duration _currentPosition = Duration.zero;
-  Duration _duration = Duration.zero;
-  void Function(bool isPlaying, Duration position, Duration duration)?
-  onStatusSync;
+  final CastV2Client Function(CastDeviceInfo device) _clientFactory;
+  final CastLocalServer Function() _serverFactory;
 
-  CastHandler(this._ref);
+  CastV2Client? _client;
+  CastLocalServer? _localServer;
+  CastDeviceInfo? _device;
+  CastLoadRequest? _lastRequest;
+  CastPlayback? _playback;
+  String? _pendingSubtitleLanguage;
+  String? _externalSubtitleLabel;
 
-  bool get isCasting => _castSession != null;
+  StreamSubscription<CastMediaStatus>? _statusSub;
+  StreamSubscription<void>? _externalStopSub;
+  StreamSubscription<String>? _errorSub;
 
-  /// Casts [resolvedStream], the stream already playing: resolving it again
-  /// added another RD torrent (STR-03) and lost a file picked with "choose
-  /// file" (REV-151).
+  void Function(CastPlayback playback)? onStateChanged;
+  void Function()? onExternalStop;
+  void Function(String error)? onError;
+
+  CastHandler(
+    this._ref, {
+    CastV2Client Function(CastDeviceInfo device)? clientFactory,
+    CastLocalServer Function()? serverFactory,
+  }) : _clientFactory = clientFactory ?? CastV2Client.new,
+       _serverFactory = serverFactory ?? CastLocalServer.new;
+
+  bool get isCasting => _device != null && _client != null;
+  CastPlayback? get playback => _playback;
+  CastDeviceInfo? get device => _device;
+  Duration get currentPosition => _playback?.position ?? Duration.zero;
+  Duration get duration => _playback?.duration ?? Duration.zero;
+
+  /// Connects to [device], launches the custom receiver app, and starts
+  /// casting [stream].
   Future<void> startCasting(
-    CastDevice device,
-    ResolvedStream resolvedStream,
+    CastDeviceInfo device,
+    ResolvedStream stream,
     String title,
-    Duration currentPosition, {
+    Duration startPosition, {
+    required bool isLive,
+    String? posterUrl,
+    String? channelLogoUrl,
+    String? subtitle,
     int? season,
     int? episode,
+    String? seriesTitle,
     String? detectedMimeType,
+    String? preferredAudioLanguage,
+    SubtitleTrack? activeSubtitleTrack,
+    SubtitleStyle? subtitleStyle,
   }) async {
+    await stopCasting(stopReceiverApp: false);
+
+    _device = device;
+    _playback = CastPlayback(device: device, isConnecting: true);
+    onStateChanged?.call(_playback!);
+
+    final client = _clientFactory(device);
+    _client = client;
+
+    _statusSub = client.statusStream.listen(_handleStatusUpdate);
+    _externalStopSub = client.onExternalStop.listen((_) {
+      AppLogger.info(_logTag, 'Cast session ended externally');
+      onExternalStop?.call();
+    });
+    _errorSub = client.onPlayerError.listen((err) {
+      AppLogger.warn(_logTag, 'Cast receiver error: $err');
+      onError?.call(err);
+    });
+
     try {
-      _castSession = await CastSessionManager().startSession(device);
-      _mediaSessionId = null; // Reset for new session
-
-      // The old listener only has to stop; nothing depends on when.
-      unawaited(_messageSubscription?.cancel());
-      _messageSubscription = _castSession!.messageStream.listen((message) {
-        // Unnecessary type check removed (message is always Map)
-
-        if (message['type'] == 'MEDIA_STATUS') {
-          developer.log(
-            'Received MEDIA_STATUS: $message',
-            name: 'VideoPlayer.CastHandler',
-          );
-          final statusList = message['status'] as List?;
-          if (statusList != null && statusList.isNotEmpty) {
-            final Map<String, dynamic> status = statusList[0];
-
-            // 1. Update Media Session ID
-            final mediaSessionId = status['mediaSessionId'];
-            if (mediaSessionId != null && _mediaSessionId != mediaSessionId) {
-              _mediaSessionId = mediaSessionId;
-              developer.log(
-                'Media Session ID established/updated: $_mediaSessionId',
-                name: 'VideoPlayer.CastHandler',
-              );
-            }
-
-            // 2. Update Playback State
-            final playerState = status['playerState'];
-            if (playerState != null) {
-              _isPlaying =
-                  playerState == 'PLAYING' || playerState == 'BUFFERING';
-            }
-
-            // 3. Update Position
-            final currentTime = status['currentTime'];
-            if (currentTime != null) {
-              _currentPosition = Duration(
-                seconds: (currentTime as num).toInt(),
-              );
-            }
-
-            // 4. Update Duration
-            final media = status['media'];
-            if (media != null && media['duration'] != null) {
-              _duration = Duration(seconds: (media['duration'] as num).toInt());
-            }
-
-            // 5. Notify Controller
-            onStatusSync?.call(_isPlaying, _currentPosition, _duration);
-          }
-        } else if (message['type'] == 'RECEIVER_STATUS') {
-          developer.log(
-            'Received RECEIVER_STATUS: $message',
-            name: 'VideoPlayer.CastHandler',
-          );
-          final status = message['status'];
-          if (status != null && status['applications'] != null) {
-            final apps = status['applications'] as List;
-            for (final app in apps) {
-              if (app['appId'] == CastConstants.defaultAppId) {
-                _appSessionId = app['sessionId'];
-                developer.log(
-                  'Captured Application Session ID: $_appSessionId',
-                  name: 'VideoPlayer.CastHandler',
-                );
-
-                // Resolve the launch completer if it's waiting
-                if (_appLaunchCompleter != null &&
-                    !_appLaunchCompleter!.isCompleted) {
-                  _appLaunchCompleter!.complete();
-                }
-              }
-            }
-          }
-        }
-      });
-
-      // 1. Launch the default media receiver
-      developer.log(
-        'Launching Default Media Receiver (${CastConstants.defaultAppId})',
-        name: 'VideoPlayer.CastHandler',
+      await client.connect();
+      await client.launchApp();
+      await loadStream(
+        stream,
+        title,
+        startPosition,
+        isLive: isLive,
+        posterUrl: posterUrl,
+        channelLogoUrl: channelLogoUrl,
+        subtitle: subtitle,
+        season: season,
+        episode: episode,
+        seriesTitle: seriesTitle,
+        detectedMimeType: detectedMimeType,
+        preferredAudioLanguage: preferredAudioLanguage,
+        activeSubtitleTrack: activeSubtitleTrack,
+        subtitleStyle: subtitleStyle,
       );
-      _appLaunchCompleter = Completer<void>();
-
-      _castSession!.sendMessage(CastConstants.nsReceiver, {
-        'type': 'LAUNCH',
-        'appId': CastConstants.defaultAppId,
-        'requestId': _requestId++,
-      });
-
-      // 2. Wait for the receiver app to start (max 10 seconds)
-      await _appLaunchCompleter!.future.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => developer.log(
-          'Warning: App launch timeout, proceeding anyway...',
-          name: 'VideoPlayer.CastHandler',
-          level: 800,
-        ),
-      );
-
-      final urlToCasting = resolvedStream.url;
-
-      // Determine contentType: Engine Probed > HTTP Sniffing > URL Resolver
-      developer.log(
-        'Resolving MIME type for $urlToCasting',
-        name: 'VideoPlayer.CastHandler',
-      );
-
-      String contentType;
-
-      if (detectedMimeType != null) {
-        developer.log(
-          'Using Engine-detected MIME: $detectedMimeType',
-          name: 'VideoPlayer.CastHandler',
-        );
-        contentType = detectedMimeType;
-      } else {
-        final String? sniffedType = await _sniffMimeType(urlToCasting);
-        contentType = MimeResolver.resolve(
-          urlToCasting,
-          sniffedType ?? resolvedStream.mimeType,
-        );
-        developer.log(
-          'Final resolved MIME: $contentType (Sniffed: $sniffedType, Resolution: ${resolvedStream.mimeType})',
-          name: 'VideoPlayer.CastHandler',
-        );
-      }
-
-      // 4. Send CONNECT to the application namespace
-      _castSession!.sendMessage(CastConstants.nsConnection, {
-        'type': 'CONNECT',
-      });
-
-      // 5. Start Heartbeat
-      _startHeartbeat();
-
-      // Metadata types: Movie, TV Show, or Generic
-      int metadataType = CastConstants.metadataGeneric;
-      if (season != null || episode != null) {
-        metadataType = CastConstants.metadataTvShow;
-      } else if (resolvedStream.candidate.kind != StreamSourceKind.youtube) {
-        metadataType = CastConstants.metadataMovie;
-      }
-
-      final Map<String, dynamic> mediaMetadata = {
-        'metadataType': metadataType,
-        'title': title,
-      };
-
-      if (metadataType == CastConstants.metadataTvShow) {
-        if (season != null) mediaMetadata['season'] = season;
-        if (episode != null) mediaMetadata['episode'] = episode;
-      }
-
-      developer.log(
-        'Sending LOAD command for $urlToCasting ($contentType)',
-        name: 'VideoPlayer.CastHandler',
-      );
-
-      _castSession!.sendMessage(CastConstants.nsMedia, {
-        'type': 'LOAD',
-        'autoPlay': true,
-        'currentTime': currentPosition.inSeconds,
-        'requestId': _requestId++,
-        'media': {
-          'contentId': urlToCasting,
-          'contentType': contentType,
-          'streamType': CastConstants.streamTypeBuffered,
-          'metadata': mediaMetadata,
-        },
-      });
-
-      developer.log(
-        'Casting started to ${device.name}',
-        name: 'VideoPlayer.CastHandler',
-      );
-
-      // 4. Proactively request status to confirm session ID if not received yet
-      _requestStatus();
-
-      // 5. Start Polling for status updates (every 5 seconds)
-      _statusTimer?.cancel();
-      _statusTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => _requestStatus(),
-      );
-    } catch (e, st) {
-      developer.log(
-        'Error starting cast',
-        name: 'VideoPlayer.CastHandler',
-        error: e,
-        stackTrace: st,
-        level: 900,
-      );
-      // Best-effort cleanup: the original error is rethrown below.
-      unawaited(stopCasting());
+    } catch (e) {
+      AppLogger.warn(_logTag, 'Failed to start casting', error: e);
+      await stopCasting(stopReceiverApp: false);
       rethrow;
     }
   }
 
-  void pause() {
-    if (_castSession == null || _mediaSessionId == null) return;
-    developer.log('Pausing playback', name: 'VideoPlayer.CastHandler');
-    _castSession!.sendMessage(CastConstants.nsMedia, {
-      'type': 'PAUSE',
-      'mediaSessionId': _mediaSessionId,
-      'requestId': _requestId++,
-    });
-  }
+  /// Loads a new stream (or reloads with a new external subtitle) on the
+  /// already-active Cast session without relaunching the receiver app.
+  Future<void> loadStream(
+    ResolvedStream stream,
+    String title,
+    Duration startPosition, {
+    required bool isLive,
+    String? posterUrl,
+    String? channelLogoUrl,
+    String? subtitle,
+    int? season,
+    int? episode,
+    String? seriesTitle,
+    String? detectedMimeType,
+    String? preferredAudioLanguage,
+    SubtitleTrack? activeSubtitleTrack,
+    SubtitleStyle? subtitleStyle,
+  }) async {
+    final client = _client;
+    final device = _device;
+    if (client == null || device == null) {
+      throw const StreamingFailure('No active Cast session');
+    }
 
-  void play() {
-    if (_castSession == null || _mediaSessionId == null) return;
-    developer.log('Resuming playback', name: 'VideoPlayer.CastHandler');
-    _castSession!.sendMessage(CastConstants.nsMedia, {
-      'type': 'PLAY',
-      'mediaSessionId': _mediaSessionId,
-      'requestId': _requestId++,
-    });
-  }
+    _localServer?.clearEntries();
+    _pendingSubtitleLanguage = null;
+    _externalSubtitleLabel = null;
 
-  void seek(Duration position) {
-    if (_castSession == null || _mediaSessionId == null) return;
-    developer.log(
-      'Seeking to ${position.inSeconds}s',
-      name: 'VideoPlayer.CastHandler',
+    final rawContent = (stream.castUrl != null && stream.castUrl!.isNotEmpty)
+        ? stream.castUrl!
+        : stream.url;
+    final contentId = await _resolveContentUrl(rawContent, device.host);
+    final contentType = _resolveContentType(
+      rawContent,
+      stream.mimeType,
+      detectedMimeType,
     );
-    _castSession!.sendMessage(CastConstants.nsMedia, {
-      'type': 'SEEK',
-      'mediaSessionId': _mediaSessionId,
-      'currentTime': position.inSeconds,
-      'requestId': _requestId++,
-    });
-  }
 
-  void _startHeartbeat() {
-    _heartbeatTimer?.cancel();
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (_castSession == null) {
-        timer.cancel();
+    final tracks = <CastTrack>[];
+    final activeTrackIds = <int>[];
+    Map<String, dynamic>? textTrackStyle;
+
+    if (activeSubtitleTrack != null &&
+        activeSubtitleTrack.id != 'no' &&
+        activeSubtitleTrack.id != 'auto') {
+      if (activeSubtitleTrack.uri &&
+          activeSubtitleTrack.id.startsWith('http')) {
+        try {
+          final subTrack = await _prepareExternalSubtitleUrl(
+            url: activeSubtitleTrack.id,
+            targetHost: device.host,
+            title: activeSubtitleTrack.title ?? 'Subtitles',
+            language: activeSubtitleTrack.language ?? 'und',
+          );
+          if (subTrack != null) {
+            tracks.add(subTrack);
+            activeTrackIds.add(subTrack.trackId);
+            _externalSubtitleLabel = subTrack.name;
+            if (subtitleStyle != null) {
+              textTrackStyle = buildTextTrackStyle(subtitleStyle);
+            }
+          }
+        } catch (e) {
+          AppLogger.warn(_logTag, 'Could not attach active subtitle', error: e);
+        }
       } else {
-        _castSession!.sendMessage(CastConstants.nsHeartbeat, {'type': 'PING'});
-      }
-    });
-  }
-
-  Future<void> stopCasting() async {
-    _statusTimer?.cancel();
-    _statusTimer = null;
-
-    if (_castSession != null) {
-      developer.log(
-        'Stopping media and application session',
-        name: 'VideoPlayer.CastHandler',
-      );
-      try {
-        // 1. Try to stop media playback context
-        if (_mediaSessionId != null) {
-          _castSession!.sendMessage(CastConstants.nsMedia, {
-            'type': 'STOP',
-            'mediaSessionId': _mediaSessionId,
-            'requestId': _requestId++,
-          });
+        final lang = activeSubtitleTrack.language?.trim();
+        if (lang != null && lang.isNotEmpty) {
+          _pendingSubtitleLanguage = lang.toLowerCase();
         }
-
-        // 2. Tell the receiver to stop the application entirely
-        if (_appSessionId != null) {
-          _castSession!.sendMessage(CastConstants.nsReceiver, {
-            'type': 'STOP',
-            'sessionId': _appSessionId,
-            'requestId': _requestId++,
-          });
-        }
-
-        // Short delay to let messages flush before nulling the session
-        await Future.delayed(const Duration(milliseconds: 1000));
-        // Closes the socket; it used to stay open after every cast.
-        await _castSession?.close();
-      } catch (e, st) {
-        developer.log(
-          'Error sending stop commands',
-          name: 'VideoPlayer.CastHandler',
-          error: e,
-          stackTrace: st,
-          level: 800,
-        );
       }
     }
 
-    developer.log(
-      'Disconnecting session and notifying exit',
-      name: 'VideoPlayer.CastHandler',
+    final imageUrl = isLive ? channelLogoUrl : posterUrl;
+    final request = CastLoadRequest(
+      contentId: contentId,
+      contentType: contentType,
+      streamType: isLive ? 'LIVE' : 'BUFFERED',
+      currentTime: isLive ? null : startPosition,
+      title: title,
+      subtitle: subtitle,
+      seriesTitle: seriesTitle,
+      season: season,
+      episode: episode,
+      imageUrl: (imageUrl != null && imageUrl.isNotEmpty) ? imageUrl : null,
+      tracks: tracks,
+      activeTrackIds: activeTrackIds,
+      textTrackStyle: textTrackStyle,
+      preferredAudioLanguage: preferredAudioLanguage,
     );
-    _statusTimer?.cancel();
-    _statusTimer = null;
-    _heartbeatTimer?.cancel();
-    _heartbeatTimer = null;
-    // The listener only has to stop; nothing depends on when.
-    unawaited(_messageSubscription?.cancel());
-    _messageSubscription = null;
+    _lastRequest = request;
 
-    _castSession = null;
-    _mediaSessionId = null;
-    _appSessionId = null;
-    _requestId = 1;
-    _isPlaying = false;
-    _currentPosition = Duration.zero;
-    _duration = Duration.zero;
+    _playback = (_playback ?? CastPlayback(device: device)).copyWith(
+      isConnecting: false,
+      isBuffering: true,
+      position: isLive ? Duration.zero : startPosition,
+      duration: isLive ? Duration.zero : _playback?.duration ?? Duration.zero,
+      tracks: tracks,
+      activeTrackIds: activeTrackIds,
+      externalSubtitleLabel: _externalSubtitleLabel,
+    );
+    onStateChanged?.call(_playback!);
 
-    // Final notify of state change
-    onStatusSync?.call(false, Duration.zero, Duration.zero);
+    await client.load(request);
   }
 
-  void _requestStatus() {
-    if (_castSession == null) return;
+  Future<void> play() async => _client?.play();
+  Future<void> pause() async => _client?.pause();
+  Future<void> seek(Duration position) async => _client?.seek(position);
+  Future<void> setVolume(double level) async => _client?.setVolume(level);
+  Future<void> setMuted(bool muted) async => _client?.setMuted(muted);
 
-    // Request overall media status
-    _castSession!.sendMessage(CastConstants.nsMedia, {
-      'type': 'GET_STATUS',
-      'requestId': _requestId++,
-    });
+  /// Switches the active audio track via the custom receiver namespace while
+  /// preserving any active subtitle track.
+  Future<void> selectAudioTrack(CastTrack track) async {
+    final client = _client;
+    if (client == null) return;
+    await client.selectAudioTrack(
+      trackId: track.trackId,
+      language: track.language,
+    );
   }
 
-  bool get isPlaying => _isPlaying;
-  Duration get currentPosition => _currentPosition;
-  Duration get duration => _duration;
+  /// Activates [track] or disables subtitles when [track] is `null`, while
+  /// keeping the currently active audio track selected.
+  Future<void> selectSubtitleTrack(CastTrack? track) async {
+    final client = _client;
+    final current = _playback;
+    if (client == null || current == null) return;
+    final activeAudioId = current.activeAudioTrackId;
+    final nextIds = <int>[?activeAudioId, if (track != null) track.trackId];
+    await client.setActiveTrackIds(nextIds);
+  }
 
-  Future<String?> _sniffMimeType(String url) async {
-    try {
-      final dio = _ref.read(dioProvider);
-      final response = await dio.head(
-        url,
-        options: Options(
-          followRedirects: true,
-          validateStatus: (status) => status != null && status < 400,
-        ),
-      );
+  /// Downloads an external subtitle (e.g. OpenSubtitles), converts SRT to VTT
+  /// via [CastLocalServer], and reloads the current stream at its current
+  /// position with the subtitle attached.
+  Future<void> applyExternalSubtitle(
+    ExternalSubtitle subtitle,
+    SubtitleStyle style,
+  ) async {
+    final client = _client;
+    final device = _device;
+    final last = _lastRequest;
+    if (client == null || device == null || last == null) return;
 
-      final contentType = response.headers.value('content-type');
-      if (contentType != null) {
-        developer.log(
-          'Sniffed Content-Type: $contentType',
-          name: 'VideoPlayer.CastHandler',
-        );
-        // Clean up charset etc (video/mp4; charset=UTF-8 -> video/mp4)
-        return contentType.split(';').first.trim();
-      }
-    } catch (e, st) {
-      developer.log(
-        'Warning: MIME sniffing failed',
-        name: 'VideoPlayer.CastHandler',
-        error: e,
-        stackTrace: st,
-        level: 700,
-      );
+    final downloadUrl = await _ref
+        .read(subtitleServiceProvider)
+        .getDownloadUrl(subtitle);
+    if (downloadUrl == null || downloadUrl.isEmpty) {
+      throw const NotFoundFailure('Subtitle has no download link');
     }
-    return null;
+
+    final subTrack = await _prepareExternalSubtitleUrl(
+      url: downloadUrl,
+      targetHost: device.host,
+      title: subtitle.title,
+      language: subtitle.language,
+    );
+    if (subTrack == null) {
+      throw const StreamingFailure('Subtitle download returned empty content');
+    }
+
+    _externalSubtitleLabel = subTrack.name;
+    final updated = last.copyWith(
+      currentTime: last.isLive
+          ? null
+          : (_playback?.position ?? last.currentTime),
+      tracks: [subTrack],
+      activeTrackIds: [subTrack.trackId],
+      textTrackStyle: buildTextTrackStyle(style),
+    );
+    _lastRequest = updated;
+    await client.load(updated);
   }
 
-  /// Leaving the player stops the TV too: it kept playing with no way to
-  /// control it. The player is gone, so it isn't told about the stop.
+  /// Stops casting (optionally stopping the receiver app on the TV), closes
+  /// the socket and local HTTP server, and returns the last known remote
+  /// playback position.
+  Future<Duration> stopCasting({bool stopReceiverApp = true}) async {
+    final lastPosition = _playback?.position ?? Duration.zero;
+
+    await _statusSub?.cancel();
+    _statusSub = null;
+    await _externalStopSub?.cancel();
+    _externalStopSub = null;
+    await _errorSub?.cancel();
+    _errorSub = null;
+
+    final client = _client;
+    _client = null;
+    if (client != null) {
+      await client.disconnect(stopApp: stopReceiverApp);
+      await client.dispose();
+    }
+
+    final server = _localServer;
+    _localServer = null;
+    if (server != null) {
+      await server.stop();
+    }
+
+    _device = null;
+    _lastRequest = null;
+    _playback = null;
+    _pendingSubtitleLanguage = null;
+    _externalSubtitleLabel = null;
+    return lastPosition;
+  }
+
+  /// Leaving the player stops the TV too and cleans up resources.
   void dispose() {
-    onStatusSync = null;
-    unawaited(stopCasting());
+    onStateChanged = null;
+    onExternalStop = null;
+    onError = null;
+    unawaited(stopCasting(stopReceiverApp: true));
+  }
+
+  void _handleStatusUpdate(CastMediaStatus status) {
+    final device = _device;
+    if (device == null) return;
+
+    final mergedTracks = status.tracks.isNotEmpty
+        ? status.tracks
+        : (_playback?.tracks ?? const <CastTrack>[]);
+    final mergedActiveIds =
+        status.activeTrackIds.isNotEmpty ||
+            status.playerState == 'PLAYING' ||
+            status.playerState == 'PAUSED'
+        ? status.activeTrackIds
+        : (_playback?.activeTrackIds ?? const <int>[]);
+
+    _playback = CastPlayback(
+      device: device,
+      isConnecting: false,
+      isPlaying: status.isPlaying,
+      isBuffering: status.isBuffering,
+      position: status.currentTime,
+      duration: status.duration,
+      volumeLevel: status.volumeLevel,
+      isMuted: status.isMuted,
+      tracks: mergedTracks,
+      activeTrackIds: mergedActiveIds,
+      externalSubtitleLabel: _externalSubtitleLabel,
+    );
+    onStateChanged?.call(_playback!);
+
+    // Auto-select matching embedded HLS subtitle track once the receiver
+    // reports its tracks for the first time.
+    final pendingLang = _pendingSubtitleLanguage;
+    if (pendingLang != null && mergedTracks.isNotEmpty) {
+      _pendingSubtitleLanguage = null;
+      final match = mergedTracks.where((t) {
+        if (t.type != 'TEXT') return false;
+        final lang = (t.language ?? '').toLowerCase();
+        return lang == pendingLang ||
+            lang.startsWith('$pendingLang-') ||
+            pendingLang.startsWith('$lang-');
+      }).firstOrNull;
+      if (match != null) {
+        unawaited(selectSubtitleTrack(match));
+      }
+    }
+  }
+
+  Future<CastLocalServer> _ensureLocalServer(String targetHost) async {
+    var server = _localServer;
+    if (server == null) {
+      server = _serverFactory();
+      _localServer = server;
+    }
+    if (!server.isRunning) {
+      await server.start(targetHost: targetHost);
+    }
+    return server;
+  }
+
+  Future<String> _resolveContentUrl(String rawUrl, String targetHost) async {
+    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+      return rawUrl;
+    }
+    final filePath = rawUrl.startsWith('file://')
+        ? Uri.parse(rawUrl).toFilePath()
+        : rawUrl;
+    final file = File(filePath);
+    if (!file.existsSync()) {
+      return rawUrl;
+    }
+    final server = await _ensureLocalServer(targetHost);
+    return server.registerLocalManifest(file);
+  }
+
+  Future<CastTrack?> _prepareExternalSubtitleUrl({
+    required String url,
+    required String targetHost,
+    required String title,
+    required String language,
+  }) async {
+    final dio = _ref.read(dioProvider);
+    final response = await dio.get<String>(
+      url,
+      options: Options(responseType: ResponseType.plain),
+    );
+    final body = response.data;
+    if (body == null || body.trim().isEmpty) return null;
+
+    final server = await _ensureLocalServer(targetHost);
+    final isVtt =
+        url.toLowerCase().contains('.vtt') ||
+        body.trimLeft().startsWith('WEBVTT');
+    final hostedUrl = server.registerSubtitle(body, isVtt: isVtt);
+    return CastTrack(
+      trackId: externalSubtitleTrackId,
+      type: 'TEXT',
+      subtype: 'SUBTITLES',
+      trackContentId: hostedUrl,
+      trackContentType: 'text/vtt',
+      name: title,
+      language: language,
+      isExternal: true,
+    );
+  }
+
+  static String _resolveContentType(
+    String url,
+    String? streamMimeType,
+    String? detectedMimeType,
+  ) {
+    final lower = url.toLowerCase().split('?').first;
+    if (lower.endsWith('.m3u8')) return 'application/x-mpegURL';
+    if (lower.endsWith('.mp4')) return 'video/mp4';
+    return detectedMimeType ?? MimeResolver.resolve(url, streamMimeType);
+  }
+
+  /// Maps the user's [SubtitleStyle] to Google Cast's `TextTrackStyle` JSON.
+  static Map<String, dynamic> buildTextTrackStyle(SubtitleStyle style) {
+    String argbHex(int value) {
+      final a = ((value >> 24) & 0xFF).toRadixString(16).padLeft(2, '0');
+      final r = ((value >> 16) & 0xFF).toRadixString(16).padLeft(2, '0');
+      final g = ((value >> 8) & 0xFF).toRadixString(16).padLeft(2, '0');
+      final b = (value & 0xFF).toRadixString(16).padLeft(2, '0');
+      return '#$r$g$b$a'.toUpperCase();
+    }
+
+    final fg = argbHex(style.color.toARGB32());
+    final bg = argbHex(style.backgroundColor.toARGB32());
+    final fontScale = (style.fontSize / 24.0).clamp(0.5, 2.5);
+    return {
+      'foregroundColor': fg,
+      'backgroundColor': bg,
+      'fontScale': fontScale,
+      'edgeType': style.backgroundColor.a == 0 ? 'DROP_SHADOW' : 'NONE',
+      'edgeColor': '#000000FF',
+    };
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as developer;
+import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/streaming/models/provider_search_status.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
@@ -109,6 +110,7 @@ class PlayerInitializationCoordinator {
         onStateChanged(
           currentState.copyWith(
             title: resolveTitle(resolvedParams, appLanguage),
+            posterUrl: _posterUrlFor(_mediaItem),
           ),
         );
       }
@@ -119,6 +121,12 @@ class PlayerInitializationCoordinator {
     return _mediaItem?.getLocalizedTitle(languageCode) ??
         resolvedParams.episodeTitle ??
         resolvedParams.queryId;
+  }
+
+  String? _posterUrlFor(MediaItem? item) {
+    final path = item?.posterPath;
+    if (path == null || path.isEmpty) return null;
+    return TmdbImageHelper.sizedUrl(path, 'w500');
   }
 
   Future<void> handleYouTubeInitialization(PlayerParams resolvedParams) async {
@@ -192,6 +200,7 @@ class PlayerInitializationCoordinator {
             resolvedParams,
             ref.read(settingsProvider).appLanguage,
           ),
+          posterUrl: _posterUrlFor(_mediaItem),
           nextEpisode: null,
           providerStatuses: getCurrentState()?.providerStatuses ?? const [],
           isAnime: vodResult.isAnime,

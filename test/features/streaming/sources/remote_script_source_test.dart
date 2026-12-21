@@ -21,6 +21,7 @@ async function run(ctx) {
   return [{
     title: ctx.title + ' [' + ctx.displayName + ']',
     url: ctx.baseUrl + '/stream/' + ctx.tmdbId + '.m3u8',
+    castUrl: 'https://cdn.example/stream/' + ctx.tmdbId + '/master.m3u8',
     headers: { Referer: ctx.baseUrl + '/movie/' + ctx.tmdbId },
     reconnects: false,
     resolution: 720,
@@ -51,6 +52,8 @@ async function run(ctx) {
         final c = candidates.first;
         expect(c.title, 'Inception [Movie Site]');
         expect(c.url, 'https://movies.example/stream/27205.m3u8');
+        expect(c.castUrl, 'https://cdn.example/stream/27205/master.m3u8');
+        expect(c.isCastable, isTrue);
         expect(c.headers, {'Referer': 'https://movies.example/movie/27205'});
         expect(c.reconnects, isFalse);
         expect(c.metadata?.video.resolution, VideoResolution.r720p);

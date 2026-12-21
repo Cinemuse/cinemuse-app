@@ -420,6 +420,8 @@ class UnifiedStreamResolver {
         provider: candidate.provider,
         candidate: candidate,
         headers: candidate.headers,
+        castUrl: candidate.castUrl,
+        isCastable: candidate.isCastable,
       );
     }
 

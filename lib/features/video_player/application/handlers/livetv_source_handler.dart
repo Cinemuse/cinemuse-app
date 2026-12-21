@@ -174,6 +174,7 @@ class LiveTvSourceHandler {
       provider: providerLabel,
       metadata: StreamMetadata.empty(),
       headers: headers,
+      isCastable: !isRawTs,
     );
 
     final resolvedStream = ResolvedStream(
@@ -181,6 +182,7 @@ class LiveTvSourceHandler {
       provider: providerLabel,
       candidate: candidate,
       headers: headers,
+      isCastable: !isRawTs,
     );
 
     return LiveTvInitializationResult(resolvedStream: resolvedStream);

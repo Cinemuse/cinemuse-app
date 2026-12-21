@@ -112,6 +112,13 @@ class RemoteScriptSource implements BaseSource {
         ? (raw['absoluteEpisode'] as num).toInt()
         : context.mapping?.absoluteEpisode;
 
+    final rawCastUrl = raw['castUrl']?.toString();
+    final castUrl = (rawCastUrl != null && rawCastUrl.isNotEmpty)
+        ? rawCastUrl
+        : null;
+    final isCastable =
+        infoHash.isEmpty && magnet.isEmpty && url != null && url.isNotEmpty;
+
     return StreamCandidate(
       kind: StreamSourceKind.vod,
       title: (title != null && title.isNotEmpty)
@@ -126,6 +133,8 @@ class RemoteScriptSource implements BaseSource {
       sizeInBytes: sizeInBytes,
       headers: headers,
       reconnects: reconnects,
+      castUrl: castUrl,
+      isCastable: isCastable,
       metadata: StreamMetadata(
         video: VideoMetadata(resolution: resolution),
         audio: const AudioMetadata(),
