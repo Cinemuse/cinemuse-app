@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
@@ -171,8 +172,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (_switchingEpisode) return;
     _switchingEpisode = true;
     final player = state.controller.player;
-    final position = player.state.position.inSeconds;
-    final duration = player.state.duration.inSeconds;
+    final position =
+        state.cast?.position.inSeconds ?? player.state.position.inSeconds;
+    final duration =
+        state.cast?.duration.inSeconds ?? player.state.duration.inSeconds;
     final controller = ref.read(playerControllerProvider(params).notifier);
     // Stops this player for good: no overlapping audio, and no last save
     // that would bring this episode back to Continue Watching.
@@ -284,6 +287,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               playerState: state,
               params: params,
               onBackPressed: () => Navigator.of(context).pop(),
+              onNextEpisode: state.nextEpisode != null
+                  ? () => _playNextEpisode(
+                      state,
+                      params,
+                      fromFullscreen: ref.read(appFullScreenProvider),
+                    )
+                  : null,
             );
           }
 

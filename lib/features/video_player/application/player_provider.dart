@@ -93,6 +93,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       ref: ref,
       castHandler: _castHandler,
       resolver: _resolver,
+      fallbackManager: _fallbackManager,
       getPlayer: () => _player,
       getResolvedParams: () => resolvedParams,
       getProgressTracker: () => _progressTracker,
@@ -355,12 +356,6 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     }
   }
 
-  Future<void> setCastVolume(double level) async {
-    if (state.value?.isCasting ?? false) {
-      await _castHandler.setVolume(level);
-    }
-  }
-
   Future<void> toggleCastMute() async {
     final cast = state.value?.cast;
     if (cast != null) {
@@ -377,12 +372,6 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> selectCastSubtitleTrack(CastTrack? track) async {
     if (state.value?.isCasting ?? false) {
       await _castHandler.selectSubtitleTrack(track);
-    }
-  }
-
-  Future<void> applyCastExternalSubtitle(ExternalSubtitle subtitle) async {
-    if (state.value?.isCasting ?? false) {
-      await _castCoordinator.applyExternalSubtitle(subtitle);
     }
   }
 
@@ -411,6 +400,10 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   /// Downloads the external [subtitle] the user picked and turns it on.
   /// Throws [StreamingFailure] if that fails.
   Future<void> applyExternalSubtitle(ExternalSubtitle subtitle) async {
+    if (state.value?.isCasting ?? false) {
+      await _castCoordinator.applyExternalSubtitle(subtitle);
+      return;
+    }
     await _trackManager?.applyExternalSubtitle(subtitle);
   }
 
@@ -422,7 +415,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> _writeProgress() async {
     final historyManager = _initializationCoordinator?.historyManager;
     if (_player == null || historyManager == null) return;
-    final cast = state.value?.cast;
+    final cast = _castHandler.playback;
     final position = cast != null
         ? cast.position.inSeconds
         : _player!.state.position.inSeconds;

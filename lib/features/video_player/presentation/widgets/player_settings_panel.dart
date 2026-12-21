@@ -6,11 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
+import 'package:cinemuse_app/features/video_player/application/cast_providers.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
+import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 
+import 'settings/cast_devices_view.dart';
 import 'settings/live_tv_quality_view.dart';
 import 'settings/quality_settings_view.dart';
 import 'settings/settings_headers.dart';
@@ -19,9 +22,9 @@ import 'settings/subtitle_appearance_view.dart';
 import 'settings/track_settings_view.dart';
 export 'settings/settings_tab_bar.dart' show PlayerSettingsTab;
 
-/// The player's two settings buttons: the sources and files (live TV: its
-/// quality list), or the tracks and the subtitle look.
-enum PlayerSettingsKind { source, tracks }
+/// The player's settings sheets: the sources and files (live TV: its quality
+/// list), the tracks and subtitle look, or the Cast device list.
+enum PlayerSettingsKind { source, tracks, cast }
 
 /// The player's settings: a sheet rising in the bottom-right corner, so the
 /// video and its subtitles stay in sight; centred under the video on a
@@ -89,6 +92,16 @@ class PlayerSettingsPanel extends ConsumerStatefulWidget {
       _PlayerSettingsPanelState();
 }
 
+List<PlayerSettingsTab> _availableTabs(CinemaPlayerState state) {
+  if (!state.isCasting) return PlayerSettingsTab.values;
+  final cast = state.cast!;
+  return [
+    if (cast.audioTracks.isNotEmpty) PlayerSettingsTab.audio,
+    if (!state.isLive || cast.textTracks.isNotEmpty)
+      PlayerSettingsTab.subtitles,
+  ];
+}
+
 class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
   late PlayerSettingsTab _tab = widget.initialTab;
   bool get _hasTabs => widget.kind == PlayerSettingsKind.tracks;
@@ -97,6 +110,9 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
       FocusNode(debugLabel: 'PlayerSettingsTab.${tab.name}'),
   ];
   final _contentNode = FocusNode(debugLabel: 'PlayerSettingsContent');
+
+  CinemaPlayerState get _currentState =>
+      ref.read(playerControllerProvider(widget.params)).value ?? widget.state;
 
   @override
   void initState() {
@@ -121,10 +137,15 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
   void _focusSomething() {
     if (!mounted || _contentNode.hasFocus) return;
     if (_tabNodes.any((node) => node.hasFocus)) return;
-    if (!_hasTabs) {
+    final tabs = _availableTabs(_currentState);
+    final effectiveTab = tabs.contains(_tab)
+        ? _tab
+        : (tabs.isNotEmpty ? tabs.first : _tab);
+    final hasTabBar = _hasTabs && tabs.length > 1;
+    if (!hasTabBar) {
       _contentNode.traversalDescendants.firstOrNull?.requestFocus();
     } else {
-      _tabNodes[_tab.index].requestFocus();
+      _tabNodes[effectiveTab.index].requestFocus();
     }
   }
 
@@ -149,16 +170,21 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
   KeyEventResult _onContentKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    final tabs = _availableTabs(_currentState);
+    final effectiveTab = tabs.contains(_tab)
+        ? _tab
+        : (tabs.isNotEmpty ? tabs.first : _tab);
+    final hasTabBar = _hasTabs && tabs.length > 1;
     // Up from the first row goes to the selected tab, not the one above.
-    if (key == LogicalKeyboardKey.arrowUp && _hasTabs && _isOnFirstRow()) {
-      _tabNodes[_tab.index].requestFocus();
+    if (key == LogicalKeyboardKey.arrowUp && hasTabBar && _isOnFirstRow()) {
+      _tabNodes[effectiveTab.index].requestFocus();
       return KeyEventResult.handled;
     }
     // Only the look controls have something at their side.
     final isSideways =
         key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowRight;
-    if (isSideways && !(_hasTabs && _tab == PlayerSettingsTab.look)) {
+    if (isSideways && !(_hasTabs && effectiveTab == PlayerSettingsTab.look)) {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -177,6 +203,79 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
     final state =
         ref.watch(playerControllerProvider(widget.params)).value ??
         widget.state;
+    final l10n = AppLocalizations.of(context)!;
+    final tabs = _availableTabs(state);
+    final effectiveTab = tabs.contains(_tab)
+        ? _tab
+        : (tabs.isNotEmpty ? tabs.first : _tab);
+    final hasTabBar = _hasTabs && tabs.length > 1;
+
+    final Widget header;
+    if (widget.kind == PlayerSettingsKind.cast) {
+      header = Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: SettingsPanelTitle(l10n.castConnectDevice),
+            ),
+          ),
+          DpadFocusable(
+            onTap: () => ref.invalidate(castDiscoveredDevicesProvider),
+            scale: 1.08,
+            borderRadius: AppTheme.radiusFull,
+            builder: (context, isFocused, isHovered, _) {
+              final active = isFocused || isHovered;
+              return Tooltip(
+                message: l10n.castRefresh,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active
+                        ? AppTheme.accent.withValues(alpha: 0.22)
+                        : null,
+                    border: active
+                        ? Border.all(color: AppTheme.borderSubtle, width: 1.5)
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.refresh_rounded,
+                    size: 20,
+                    color: active ? AppTheme.textWhite : AppTheme.textSecondary,
+                  ),
+                ),
+              );
+            },
+            child: const SizedBox.shrink(),
+          ),
+        ],
+      );
+    } else if (!_hasTabs) {
+      header = Padding(
+        padding: const EdgeInsets.all(8),
+        child: SettingsPanelTitle(l10n.playerSelectQuality),
+      );
+    } else if (hasTabBar) {
+      header = SettingsTabBar(
+        tabs: tabs,
+        selected: effectiveTab,
+        focusNodes: [for (final t in tabs) _tabNodes[t.index]],
+        onSelect: _select,
+      );
+    } else {
+      header = Padding(
+        padding: const EdgeInsets.all(8),
+        child: SettingsPanelTitle(
+          effectiveTab == PlayerSettingsTab.audio
+              ? l10n.playerAudio
+              : l10n.playerSubtitles,
+        ),
+      );
+    }
 
     return Focus(
       canRequestFocus: false,
@@ -187,18 +286,7 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: !_hasTabs
-                ? Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: SettingsPanelTitle(
-                      AppLocalizations.of(context)!.playerSelectQuality,
-                    ),
-                  )
-                : SettingsTabBar(
-                    selected: _tab,
-                    focusNodes: _tabNodes,
-                    onSelect: _select,
-                  ),
+            child: header,
           ),
           Expanded(
             child: Focus(
@@ -207,9 +295,10 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
               skipTraversal: true,
               onKeyEvent: _onContentKey,
               child: KeyedSubtree(
-                key: ValueKey(_hasTabs ? _tab : null),
+                key: ValueKey(_hasTabs ? effectiveTab : widget.kind),
                 child: _TabContent(
-                  tab: _hasTabs ? _tab : null,
+                  kind: widget.kind,
+                  tab: _hasTabs ? effectiveTab : null,
                   state: state,
                   params: widget.params,
                 ),
@@ -222,14 +311,16 @@ class _PlayerSettingsPanelState extends ConsumerState<PlayerSettingsPanel> {
   }
 }
 
-/// The list of one tab; the source list (live TV: its quality list) when
-/// [tab] is null.
+/// The list of one tab; the source list (live TV: its quality list) or Cast
+/// devices when [tab] is null.
 class _TabContent extends StatelessWidget {
+  final PlayerSettingsKind kind;
   final PlayerSettingsTab? tab;
   final CinemaPlayerState state;
   final PlayerParams params;
 
   const _TabContent({
+    required this.kind,
     required this.tab,
     required this.state,
     required this.params,
@@ -237,6 +328,9 @@ class _TabContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (kind == PlayerSettingsKind.cast) {
+      return CastDevicesView(state: state, params: params);
+    }
     return switch (tab) {
       null when state.isLive => LiveTvQualityView(state: state, params: params),
       null => QualitySettingsView(state: state, params: params),

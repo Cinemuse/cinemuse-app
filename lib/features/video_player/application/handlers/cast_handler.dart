@@ -33,7 +33,6 @@ class CastHandler {
   CastLoadRequest? _lastRequest;
   CastPlayback? _playback;
   String? _pendingSubtitleLanguage;
-  String? _externalSubtitleLabel;
 
   StreamSubscription<CastMediaStatus>? _statusSub;
   StreamSubscription<void>? _externalStopSub;
@@ -75,7 +74,9 @@ class CastHandler {
     SubtitleTrack? activeSubtitleTrack,
     SubtitleStyle? subtitleStyle,
   }) async {
-    await stopCasting(stopReceiverApp: false);
+    await stopCasting(
+      stopReceiverApp: _device != null && _device!.id != device.id,
+    );
 
     _device = device;
     _playback = CastPlayback(device: device, isConnecting: true);
@@ -146,7 +147,6 @@ class CastHandler {
 
     _localServer?.clearEntries();
     _pendingSubtitleLanguage = null;
-    _externalSubtitleLabel = null;
 
     final rawContent = (stream.castUrl != null && stream.castUrl!.isNotEmpty)
         ? stream.castUrl!
@@ -177,7 +177,6 @@ class CastHandler {
           if (subTrack != null) {
             tracks.add(subTrack);
             activeTrackIds.add(subTrack.trackId);
-            _externalSubtitleLabel = subTrack.name;
             if (subtitleStyle != null) {
               textTrackStyle = buildTextTrackStyle(subtitleStyle);
             }
@@ -219,7 +218,6 @@ class CastHandler {
       duration: isLive ? Duration.zero : _playback?.duration ?? Duration.zero,
       tracks: tracks,
       activeTrackIds: activeTrackIds,
-      externalSubtitleLabel: _externalSubtitleLabel,
     );
     onStateChanged?.call(_playback!);
 
@@ -283,7 +281,6 @@ class CastHandler {
       throw const StreamingFailure('Subtitle download returned empty content');
     }
 
-    _externalSubtitleLabel = subTrack.name;
     final updated = last.copyWith(
       currentTime: last.isLive
           ? null
@@ -326,7 +323,6 @@ class CastHandler {
     _lastRequest = null;
     _playback = null;
     _pendingSubtitleLanguage = null;
-    _externalSubtitleLabel = null;
     return lastPosition;
   }
 
@@ -363,7 +359,6 @@ class CastHandler {
       isMuted: status.isMuted,
       tracks: mergedTracks,
       activeTrackIds: mergedActiveIds,
-      externalSubtitleLabel: _externalSubtitleLabel,
     );
     onStateChanged?.call(_playback!);
 

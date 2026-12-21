@@ -875,9 +875,8 @@
   },
   "detailsFinishSeries": "Finish Series",
   "commonNoContent": "No content available",
-  "commonStopCasting": "STOP CASTING",
+  "commonStopCasting": "Stop casting",
   "castConnectDevice": "Connect to device",
-  "castNoDevices": "No devices found",
   "castRefresh": "Refresh",
   "profileNoRecentItems": "No recently watched items",
   "detailsEditList": "Edit List",
@@ -889,12 +888,6 @@
   "offlineBannerTitle": "Offline Mode",
   "offlineBannerMessage": "Showing locally cached content only.",
   "castSearching": "Searching for devices...",
-  "castError": "Error: {error}",
-  "@castError": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
   "castCastingTo": "Casting to {deviceName}",
   "@castCastingTo": {
     "placeholders": {
@@ -907,10 +900,6 @@
       "deviceName": { "type": "String" }
     }
   },
-  "castVolume": "Volume",
-  "castAudioTracks": "Audio",
-  "castSubtitles": "Subtitles",
-  "castSources": "Sources",
   "castUnsupportedSource": "This source can't be cast. Playing on this device instead.",
   "castConnectionLost": "Disconnected from {deviceName}",
   "@castConnectionLost": {
@@ -1129,7 +1118,6 @@
     }
   },
   "playerCached": "CACHED",
-  "castDefaultDevice": "Chromecast",
   "playerErrorPrefix": "Error: {error}",
   "@playerErrorPrefix": {
     "description": "Error prefix message",

@@ -2253,13 +2253,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get commonNoContent => 'Nessun contenuto disponibile';
 
   @override
-  String get commonStopCasting => 'INTERROMPI TRASMISSIONE';
+  String get commonStopCasting => 'Interrompi trasmissione';
 
   @override
   String get castConnectDevice => 'Connetti al dispositivo';
-
-  @override
-  String get castNoDevices => 'Nessun dispositivo trovato';
 
   @override
   String get castRefresh => 'Aggiorna';
@@ -2299,11 +2296,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get castSearching => 'Ricerca dispositivi in corso...';
 
   @override
-  String castError(String error) {
-    return 'Errore: $error';
-  }
-
-  @override
   String castCastingTo(String deviceName) {
     return 'Trasmissione su $deviceName';
   }
@@ -2312,18 +2304,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String castConnecting(String deviceName) {
     return 'Connessione a $deviceName...';
   }
-
-  @override
-  String get castVolume => 'Volume';
-
-  @override
-  String get castAudioTracks => 'Audio';
-
-  @override
-  String get castSubtitles => 'Sottotitoli';
-
-  @override
-  String get castSources => 'Sorgenti';
 
   @override
   String get castUnsupportedSource =>
@@ -2775,9 +2755,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get playerCached => 'IN CACHE';
-
-  @override
-  String get castDefaultDevice => 'Chromecast';
 
   @override
   String playerErrorPrefix(String error) {

@@ -1,21 +1,46 @@
+import 'dart:async';
+
 import 'package:cinemuse_app/core/application/provider_retry.dart';
+import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/domain/stream_link.dart';
+import 'package:cinemuse_app/features/settings/application/settings_service.dart';
+import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
 import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
+import 'package:cinemuse_app/features/streaming/subtitles/subtitle_service.dart';
+import 'package:cinemuse_app/features/video_player/application/cast_providers.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
+import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_remote_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/cast_devices_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/selectable_option_tile.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/video_playback_controls.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 
 class _MockVideoController extends Mock implements VideoController {}
+
+class _FakeSettingsNotifier extends SettingsNotifier {
+  @override
+  UserSettings build() => const UserSettings();
+}
+
+class _FakeAppWindow extends AppWindow {
+  final List<bool> fullScreenCalls = [];
+
+  @override
+  Future<void> setFullScreen(bool on) async => fullScreenCalls.add(on);
+}
 
 class _RecordedCalls {
   final List<String> calls = [];
@@ -24,6 +49,7 @@ class _RecordedCalls {
   CastTrack? selectedAudio;
   CastTrack? selectedSubtitle;
   bool clearedSubtitle = false;
+  CastDeviceInfo? startedDevice;
 }
 
 class _FakePlayerController extends Notifier<AsyncValue<CinemaPlayerState>>
@@ -48,12 +74,14 @@ class _FakePlayerController extends Notifier<AsyncValue<CinemaPlayerState>>
   Future<void> pause() async => recorded.calls.add('pause');
 
   @override
-  Future<void> stopCasting({bool resumeLocal = true}) async =>
-      recorded.calls.add('stopCasting');
+  Future<void> startCasting(CastDeviceInfo device) async {
+    recorded.startedDevice = device;
+    recorded.calls.add('startCasting:${device.id}');
+  }
 
   @override
-  Future<void> setCastVolume(double level) async =>
-      recorded.calls.add('volume:${level.toStringAsFixed(1)}');
+  Future<void> stopCasting({bool resumeLocal = true}) async =>
+      recorded.calls.add('stopCasting');
 
   @override
   Future<void> toggleCastMute() async => recorded.calls.add('toggleMute');
@@ -87,24 +115,47 @@ class _FakePlayerController extends Notifier<AsyncValue<CinemaPlayerState>>
 void main() {
   const device = CastDeviceInfo(
     id: 'dev-1',
-    name: 'Camera da letto sere',
+    name: 'Bedroom TV',
     host: '192.168.1.17',
+    modelName: 'Chromecast',
+  );
+  const otherDevice = CastDeviceInfo(
+    id: 'dev-2',
+    name: 'Living Room TV',
+    host: '192.168.1.22',
+    modelName: 'Google TV',
   );
   const vodParams = PlayerParams('550', 'movie');
   const liveParams = PlayerParams('live', 'livetv');
 
   late _RecordedCalls controller;
   late List<String> calls;
+  late _FakeAppWindow appWindow;
+  late int discoveryBuildCount;
+
+  void setViewport(WidgetTester tester, Size size) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+  }
 
   Future<void> pumpView(
     WidgetTester tester, {
     required CinemaPlayerState state,
     PlayerParams params = vodParams,
+    Size viewport = const Size(1280, 720),
     VoidCallback? onBackPressed,
     List<Channel> channels = const [],
+    List<CastDeviceInfo> discoveredDevices = const [device],
   }) async {
+    setViewport(tester, viewport);
     controller = _RecordedCalls();
     calls = controller.calls;
+    appWindow = _FakeAppWindow();
+    discoveryBuildCount = 0;
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
@@ -112,6 +163,13 @@ void main() {
           playerControllerProvider.overrideWith2(
             (_) => _FakePlayerController(controller),
           ),
+          settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          subtitleServiceProvider.overrideWithValue(SubtitleService(const [])),
+          appWindowProvider.overrideWithValue(appWindow),
+          castDiscoveredDevicesProvider.overrideWith((_) {
+            discoveryBuildCount++;
+            return Stream.value(discoveredDevices);
+          }),
           if (channels.isNotEmpty)
             channelsProvider.overrideWith((_) async => channels),
         ],
@@ -141,7 +199,53 @@ void main() {
     cast: cast,
   );
 
-  testWidgets('a drag sends one seek, on release', (tester) async {
+  Channel rai1() => Channel(
+    lcn: 1,
+    name: 'Rai 1',
+    logo: '',
+    links: [StreamLink(url: 'https://cdn.example/rai1.m3u8')],
+  );
+
+  CinemaPlayerState liveState(Channel channel) => CinemaPlayerState(
+    controller: _MockVideoController(),
+    availableStreams: const [],
+    currentStream: null,
+    title: 'Rai 1',
+    isLive: true,
+    live: LivePlayback(channel: channel),
+    cast: const CastPlayback(device: device, isPlaying: true),
+  );
+
+  final s1 = StreamCandidate(
+    kind: StreamSourceKind.vod,
+    title: 'Source 1',
+    provider: 'SourceA',
+    url: 'https://cdn.example/1.m3u8',
+    isCastable: true,
+  );
+  final s2 = StreamCandidate(
+    kind: StreamSourceKind.vod,
+    title: 'Source 2',
+    provider: 'SourceB',
+    url: 'https://cdn.example/2.m3u8',
+    isCastable: true,
+  );
+  final notCastable = StreamCandidate(
+    kind: StreamSourceKind.vod,
+    title: 'Debrid Only',
+    provider: 'SourceC',
+    url: 'https://cdn.example/3.mkv',
+  );
+
+  const tracks = [
+    CastTrack(trackId: 1, type: 'AUDIO', language: 'it', name: 'Italian'),
+    CastTrack(trackId: 2, type: 'AUDIO', language: 'en', name: 'English'),
+    CastTrack(trackId: 3, type: 'TEXT', language: 'fr', name: 'French'),
+  ];
+
+  testWidgets('a drag on VodSeekbar sends one seek, on release', (
+    tester,
+  ) async {
     await pumpView(
       tester,
       state: vodState(
@@ -174,7 +278,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.replay_10));
+    await tester.tap(find.byIcon(Icons.replay_10_rounded));
     await tester.pump();
     expect(controller.seeks, [Duration.zero]);
 
@@ -190,7 +294,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.forward_10));
+    await tester.tap(find.byIcon(Icons.forward_10_rounded));
     await tester.pump();
     expect(controller.seeks, [const Duration(seconds: 100)]);
   });
@@ -210,9 +314,9 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.pause), findsOneWidget);
-    expect(find.text('5:00'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.pause));
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+    expect(find.text('5:00 / 1:00:00'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.pause_rounded));
     await tester.pump();
     expect(calls, contains('pause'));
 
@@ -222,150 +326,349 @@ void main() {
         cast: const CastPlayback(
           device: device,
           isPlaying: false,
-          isMuted: true,
           position: Duration(minutes: 7),
           duration: Duration(minutes: 60),
         ),
       ),
     );
 
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.byIcon(Icons.volume_off_rounded), findsOneWidget);
-    expect(find.text('7:00'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.play_arrow));
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+    expect(find.text('7:00 / 1:00:00'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
     await tester.pump();
     expect(calls, contains('play'));
   });
 
-  testWidgets('Live TV hides seekbar, shows LIVE badge and channel controls', (
-    tester,
-  ) async {
-    final ch1 = Channel(
-      lcn: 1,
-      name: 'Rai 1',
-      logo: '',
-      links: [StreamLink(url: 'https://cdn.example/rai1.m3u8')],
-    );
+  testWidgets(
+    'desktop Live TV reuses VideoPlaybackControls with filled cast icon and '
+    'no volume slider or unlink button',
+    (tester) async {
+      final ch1 = rai1();
+      await pumpView(
+        tester,
+        params: liveParams,
+        channels: [ch1],
+        state: liveState(ch1),
+      );
 
-    await pumpView(
-      tester,
-      params: liveParams,
-      channels: [ch1],
-      state: CinemaPlayerState(
-        controller: _MockVideoController(),
-        availableStreams: const [],
-        currentStream: null,
-        title: 'Rai 1',
-        isLive: true,
-        live: LivePlayback(channel: ch1),
-        cast: const CastPlayback(device: device, isPlaying: true),
-      ),
-    );
+      expect(find.byType(VideoPlaybackControls), findsOneWidget);
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.byIcon(Icons.replay_10_rounded), findsNothing);
+      expect(find.byIcon(Icons.forward_10_rounded), findsNothing);
+      expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.view_list_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+      expect(find.byType(Slider), findsNothing);
 
-    expect(find.text('LIVE'), findsOneWidget);
-    expect(find.byIcon(Icons.replay_10), findsNothing);
-    expect(find.byIcon(Icons.forward_10), findsNothing);
-    expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.view_list_rounded), findsOneWidget);
-    // Only the volume slider remains (no seekbar).
-    expect(find.byType(Slider), findsOneWidget);
-  });
+      final barCastIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(VideoPlaybackControls),
+          matching: find.byIcon(Icons.cast_connected_rounded),
+        ),
+      );
+      expect(barCastIcon.color, AppTheme.accent);
+    },
+  );
 
-  testWidgets('switches VOD source, audio track, and subtitles from sheets', (
-    tester,
-  ) async {
-    final s1 = StreamCandidate(
-      kind: StreamSourceKind.vod,
-      title: 'Source 1',
-      provider: 'SourceA',
-      url: 'https://cdn.example/1.m3u8',
-      isCastable: true,
-    );
-    final s2 = StreamCandidate(
-      kind: StreamSourceKind.vod,
-      title: 'Source 2',
-      provider: 'SourceB',
-      url: 'https://cdn.example/2.m3u8',
-      isCastable: true,
-    );
-
+  testWidgets('sources open the player settings panel with castable sources '
+      'only', (tester) async {
     await pumpView(
       tester,
       state: vodState(
-        streams: [s1, s2],
+        streams: [s1, s2, notCastable],
         currentStream: ResolvedStream(
           url: s1.url!,
           provider: s1.provider,
           candidate: s1,
           isCastable: true,
         ),
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.high_quality_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerSettingsPanel), findsOneWidget);
+    expect(find.text('SELECT SOURCE'), findsOneWidget);
+    expect(find.text('Debrid Only'), findsNothing);
+
+    await tester.tap(find.text('Source 2').first);
+    await tester.pumpAndSettle();
+    expect(controller.changedSource?.provider, 'SourceB');
+    expect(find.byType(PlayerSettingsPanel), findsNothing);
+  });
+
+  testWidgets('tracks open the player settings panel with Audio and '
+      'Subtitles tabs, no Look tab', (tester) async {
+    await pumpView(
+      tester,
+      state: vodState(
         cast: const CastPlayback(
           device: device,
           isPlaying: true,
-          tracks: [
-            CastTrack(
-              trackId: 1,
-              type: 'AUDIO',
-              language: 'it',
-              name: 'Italian',
-            ),
-            CastTrack(
-              trackId: 2,
-              type: 'AUDIO',
-              language: 'en',
-              name: 'English',
-            ),
-            CastTrack(
-              trackId: 3,
-              type: 'TEXT',
-              language: 'en',
-              name: 'English CC',
-            ),
-          ],
+          tracks: tracks,
           activeTrackIds: [1, 3],
         ),
       ),
     );
 
-    // Switch VOD source
-    await tester.tap(find.byIcon(Icons.high_quality_rounded));
+    await tester.tap(find.byIcon(Icons.subtitles_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('SourceB'));
-    await tester.pumpAndSettle();
-    expect(controller.changedSource?.provider, 'SourceB');
 
-    // Switch audio track
-    await tester.tap(find.byIcon(Icons.audiotrack_rounded));
-    await tester.pumpAndSettle();
+    expect(find.byType(PlayerSettingsPanel), findsOneWidget);
+    expect(find.text('AUDIO'), findsOneWidget);
+    expect(find.text('SUBTITLES'), findsOneWidget);
+    expect(find.text('LOOK'), findsNothing);
+    expect(find.text('AUDIO TRACKS'), findsOneWidget);
+
+    // Same labels as the local player (LanguageMapper); the panel stays open.
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(controller.selectedAudio?.trackId, 2);
+    expect(find.byType(PlayerSettingsPanel), findsOneWidget);
 
-    // Disable subtitle track
-    await tester.tap(find.byIcon(Icons.subtitles_rounded));
+    await tester.tap(find.text('SUBTITLES'));
     await tester.pumpAndSettle();
+    expect(find.text('INTERNAL TRACKS'), findsOneWidget);
     await tester.tap(find.text('Off / Disable'));
     await tester.pumpAndSettle();
     expect(controller.clearedSubtitle, isTrue);
   });
 
-  testWidgets('Stop Casting and Back invoke their callbacks', (tester) async {
-    var wentBack = false;
+  testWidgets('Stop and Back both exit the player; no unlink button exists', (
+    tester,
+  ) async {
+    var backCount = 0;
     await pumpView(
       tester,
-      onBackPressed: () => wentBack = true,
+      onBackPressed: () => backCount++,
       state: vodState(
         cast: const CastPlayback(device: device, isPlaying: true),
       ),
     );
 
-    await tester.tap(find.byIcon(Icons.stop));
+    expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.stop_rounded));
     await tester.pump();
-    expect(calls, contains('stopCasting'));
+    expect(backCount, 1);
 
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pump();
-    expect(wentBack, isTrue);
+    expect(backCount, 2);
   });
+
+  testWidgets('status pill and PC cast icon open the shared Cast devices sheet '
+      'with highlight, refresh, switching, and disconnect', (tester) async {
+    await pumpView(
+      tester,
+      discoveredDevices: const [device, otherDevice],
+      state: vodState(
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    // Open via the top-center casting status pill.
+    await tester.tap(find.text('Casting to Bedroom TV'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlayerSettingsPanel), findsOneWidget);
+    expect(find.byType(CastDevicesView), findsOneWidget);
+    expect(discoveryBuildCount, 1);
+
+    final activeTile = tester.widget<SelectableOptionTile>(
+      find.ancestor(
+        of: find.text('Bedroom TV').last,
+        matching: find.byType(SelectableOptionTile),
+      ),
+    );
+    expect(activeTile.isSelected, isTrue);
+
+    final otherTile = tester.widget<SelectableOptionTile>(
+      find.ancestor(
+        of: find.text('Living Room TV'),
+        matching: find.byType(SelectableOptionTile),
+      ),
+    );
+    expect(otherTile.isSelected, isFalse);
+
+    // Refresh re-runs discovery.
+    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.pumpAndSettle();
+    expect(discoveryBuildCount, 2);
+
+    // Switching devices calls startCasting and closes the sheet.
+    await tester.tap(find.text('Living Room TV'));
+    await tester.pumpAndSettle();
+    expect(controller.startedDevice, otherDevice);
+    expect(find.byType(PlayerSettingsPanel), findsNothing);
+
+    // Re-open via the bottom bar's filled cast icon and disconnect.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(VideoPlaybackControls),
+        matching: find.byIcon(Icons.cast_connected_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CastDevicesView), findsOneWidget);
+
+    await tester.tap(find.text('Stop casting'));
+    await tester.pumpAndSettle();
+    expect(calls, contains('stopCasting'));
+    expect(find.byType(PlayerSettingsPanel), findsNothing);
+  });
+
+  testWidgets('CastDevicesView hides Disconnect when not casting', (
+    tester,
+  ) async {
+    final recorded = _RecordedCalls();
+    final state = CinemaPlayerState(
+      controller: _MockVideoController(),
+      availableStreams: const [],
+      currentStream: null,
+      title: 'Inception',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          playerControllerProvider.overrideWith2(
+            (_) => _FakePlayerController(recorded),
+          ),
+          castDiscoveredDevicesProvider.overrideWith(
+            (_) => Stream.value(const [device]),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: CastDevicesView(state: state, params: vodParams),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stop casting'), findsNothing);
+    final tile = tester.widget<SelectableOptionTile>(
+      find.byType(SelectableOptionTile),
+    );
+    expect(tile.isSelected, isFalse);
+
+    await tester.tap(find.text('Bedroom TV'));
+    await tester.pumpAndSettle();
+    expect(recorded.startedDevice, device);
+  });
+
+  testWidgets('PC shows the fullscreen button and toggles app full screen', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await pumpView(
+        tester,
+        state: vodState(
+          cast: const CastPlayback(device: device, isPlaying: true),
+        ),
+      );
+
+      expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+      await tester.pumpAndSettle();
+
+      expect(appWindow.fullScreenCalls, [true]);
+      expect(find.byIcon(Icons.fullscreen_exit_rounded), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets(
+    'mobile VOD: no volume, no stop or unlink button, status pill between '
+    'metadata and playback bar, settings below transport controls',
+    (tester) async {
+      await pumpView(
+        tester,
+        viewport: const Size(360, 800),
+        state: vodState(
+          streams: [s1],
+          currentStream: ResolvedStream(
+            url: s1.url!,
+            provider: s1.provider,
+            candidate: s1,
+            isCastable: true,
+          ),
+          cast: const CastPlayback(
+            device: device,
+            isPlaying: true,
+            position: Duration(minutes: 2),
+            duration: Duration(minutes: 50),
+            tracks: tracks,
+            activeTrackIds: [1],
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+      expect(find.byIcon(Icons.volume_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.fullscreen_rounded), findsNothing);
+      // Only VodSeekbar slider is present (no volume slider).
+      expect(find.byType(Slider), findsOneWidget);
+
+      final title = tester.getRect(find.text('Inception'));
+      final pill = tester.getRect(find.text('Casting to Bedroom TV'));
+      final playPause = tester.getRect(find.byIcon(Icons.pause_rounded));
+      final sources = tester.getRect(find.byIcon(Icons.high_quality_rounded));
+      final tracksButton = tester.getRect(find.byIcon(Icons.subtitles_rounded));
+
+      expect(pill.top, greaterThan(title.bottom));
+      expect(pill.bottom, lessThan(playPause.top));
+      expect(sources.top, greaterThan(playPause.bottom));
+      expect(tracksButton.top, greaterThan(playPause.bottom));
+
+      // Tapping status pill opens the shared Cast devices sheet.
+      await tester.tap(find.text('Casting to Bedroom TV'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CastDevicesView), findsOneWidget);
+      expect(find.text('Stop casting'), findsOneWidget);
+      await tester.tap(find.text('Stop casting'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('stopCasting'));
+
+      await tester.tap(find.byIcon(Icons.subtitles_rounded));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(PlayerSettingsPanel), findsOneWidget);
+      expect(find.text('AUDIO'), findsOneWidget);
+      expect(find.text('SUBTITLES'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'mobile Live TV: no volume, no stop or unlink button, channel list icon',
+    (tester) async {
+      final ch1 = rai1();
+      await pumpView(
+        tester,
+        viewport: const Size(360, 800),
+        params: liveParams,
+        channels: [ch1],
+        state: liveState(ch1),
+      );
+
+      expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+      expect(find.byIcon(Icons.volume_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byIcon(Icons.view_list_rounded), findsOneWidget);
+    },
+  );
 }

@@ -99,6 +99,7 @@ class CinemaPlayerState {
   final NextEpisodeInfo? nextEpisode;
   final CastPlayback? cast;
   final String? posterUrl;
+  final String? backdropUrl;
   final bool isResolving;
 
   /// The source playing is opened again where it was (a connection that
@@ -116,7 +117,6 @@ class CinemaPlayerState {
   final String? notification;
 
   bool get isCasting => cast != null;
-  bool get canCast => !isCasting && (currentStream?.isCastable ?? false);
 
   CinemaPlayerState({
     required this.controller,
@@ -126,6 +126,7 @@ class CinemaPlayerState {
     this.nextEpisode,
     this.cast,
     this.posterUrl,
+    this.backdropUrl,
     this.isResolving = false,
     this.isReconnecting = false,
     this.error,
@@ -148,6 +149,7 @@ class CinemaPlayerState {
     Object? nextEpisode = _sentinel,
     Object? cast = _sentinel,
     Object? posterUrl = _sentinel,
+    Object? backdropUrl = _sentinel,
     bool? isResolving,
     bool? isReconnecting,
     Object? error = _sentinel,
@@ -175,6 +177,9 @@ class CinemaPlayerState {
       posterUrl: posterUrl == _sentinel
           ? this.posterUrl
           : (posterUrl as String?),
+      backdropUrl: backdropUrl == _sentinel
+          ? this.backdropUrl
+          : (backdropUrl as String?),
       isResolving: isResolving ?? this.isResolving,
       isReconnecting: isReconnecting ?? this.isReconnecting,
       error: error == _sentinel ? this.error : (error as String?),

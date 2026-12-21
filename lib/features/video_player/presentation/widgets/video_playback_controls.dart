@@ -8,7 +8,6 @@ import 'package:cinemuse_app/features/video_player/presentation/helpers/playback
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
-import 'package:media_kit/media_kit.dart';
 
 /// Bottom-row playback controls for the VOD video player.
 class VideoPlaybackControls extends ConsumerStatefulWidget {
@@ -86,8 +85,8 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
 
   @override
   Widget build(BuildContext context) {
-    final player = widget.playerState.controller.player;
     final l10n = ref.watch(localizationsProvider);
+    final isCasting = widget.playerState.isCasting;
 
     final onSettings = widget.actions.onSettingsPressed;
     final hasSettings = onSettings != null;
@@ -135,7 +134,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
               onTap: widget.actions.onPreviousChannel ?? () {},
             ),
             const SizedBox(width: 4),
-            _buildPlayPauseButton(player, l10n),
+            _buildPlayPauseButton(l10n),
             const SizedBox(width: 4),
             _buildControlButton(
               icon: Icons.stop_rounded,
@@ -188,7 +187,10 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
             ],
             if (hasCast) ...[
               _buildControlButton(
-                icon: Icons.cast_rounded,
+                icon: isCasting
+                    ? Icons.cast_connected_rounded
+                    : Icons.cast_rounded,
+                iconColor: isCasting ? AppTheme.accent : null,
                 tooltip: l10n.castConnectDevice,
                 focusNode: _castFocusNode,
                 onKeyEvent: (node, event) =>
@@ -237,7 +239,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
             onTap: () => widget.actions.onSkip(false),
           ),
           const SizedBox(width: 4),
-          _buildPlayPauseButton(player, l10n),
+          _buildPlayPauseButton(l10n),
           const SizedBox(width: 4),
           _buildControlButton(
             icon: Icons.stop_rounded,
@@ -299,7 +301,10 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
           ],
           if (hasCast) ...[
             _buildControlButton(
-              icon: Icons.cast_rounded,
+              icon: isCasting
+                  ? Icons.cast_connected_rounded
+                  : Icons.cast_rounded,
+              iconColor: isCasting ? AppTheme.accent : null,
               tooltip: l10n.castConnectDevice,
               focusNode: _castFocusNode,
               onKeyEvent: (node, event) =>
@@ -352,11 +357,64 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     return KeyEventResult.ignored;
   }
 
-  Widget _buildPlayPauseButton(Player player, AppLocalizations l10n) {
+  Widget _buildPlayPauseButton(AppLocalizations l10n) {
     final prevNode = widget.actions.isLive
         ? _prevChannelFocusNode
         : _rewindFocusNode;
     final nextNode = _stopFocusNode;
+    final cast = widget.playerState.cast;
+    if (cast != null) {
+      if (cast.isConnecting) {
+        return DpadFocusable(
+          focusNode: _effectivePlayPauseFocusNode,
+          autofocus: true,
+          onKeyEvent: (node, event) =>
+              _handleKey(event, prev: prevNode, next: nextNode),
+          onTap: null,
+          scale: 1.1,
+          borderRadius: BorderRadius.circular(21),
+          builder: (context, isFocused, isHovered, _) => Tooltip(
+            message: l10n.playerPause,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isFocused || isHovered
+                    ? AppTheme.accent.withValues(alpha: 0.22)
+                    : null,
+                border: isFocused || isHovered
+                    ? Border.all(color: AppTheme.borderSubtle, width: 1.5)
+                    : null,
+              ),
+              alignment: Alignment.center,
+              child: const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: AppTheme.textWhite,
+                ),
+              ),
+            ),
+          ),
+          child: const SizedBox.shrink(),
+        );
+      }
+      return _buildControlButton(
+        icon: cast.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        tooltip: cast.isPlaying ? l10n.playerPause : l10n.playerPlay,
+        focusNode: _effectivePlayPauseFocusNode,
+        autofocus: true,
+        iconSize: 28,
+        buttonSize: 42,
+        onKeyEvent: (node, event) =>
+            _handleKey(event, prev: prevNode, next: nextNode),
+        onTap: widget.actions.onTogglePlayPause,
+      );
+    }
+    final player = widget.playerState.controller.player;
     return StreamBuilder<bool>(
       stream: player.stream.playing,
       initialData: player.state.playing,
@@ -408,6 +466,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     bool autofocus = false,
     double iconSize = 24,
     double buttonSize = 40,
+    Color? iconColor,
   }) {
     return DpadFocusable(
       focusNode: focusNode,
@@ -417,6 +476,11 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
       scale: 1.1,
       borderRadius: BorderRadius.circular(buttonSize / 2),
       builder: (context, isFocused, isHovered, child) {
+        final color =
+            iconColor ??
+            (isFocused || isHovered
+                ? AppTheme.textWhite
+                : AppTheme.textWhite.withValues(alpha: 0.9));
         return Tooltip(
           message: tooltip,
           child: AnimatedContainer(
@@ -433,13 +497,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
                   : null,
             ),
             alignment: Alignment.center,
-            child: Icon(
-              icon,
-              color: isFocused || isHovered
-                  ? AppTheme.textWhite
-                  : AppTheme.textWhite.withValues(alpha: 0.9),
-              size: iconSize,
-            ),
+            child: Icon(icon, color: color, size: iconSize),
           ),
         );
       },

@@ -4091,7 +4091,7 @@ abstract class AppLocalizations {
   /// No description provided for @commonStopCasting.
   ///
   /// In en, this message translates to:
-  /// **'STOP CASTING'**
+  /// **'Stop casting'**
   String get commonStopCasting;
 
   /// No description provided for @castConnectDevice.
@@ -4099,12 +4099,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect to device'**
   String get castConnectDevice;
-
-  /// No description provided for @castNoDevices.
-  ///
-  /// In en, this message translates to:
-  /// **'No devices found'**
-  String get castNoDevices;
 
   /// No description provided for @castRefresh.
   ///
@@ -4172,12 +4166,6 @@ abstract class AppLocalizations {
   /// **'Searching for devices...'**
   String get castSearching;
 
-  /// No description provided for @castError.
-  ///
-  /// In en, this message translates to:
-  /// **'Error: {error}'**
-  String castError(String error);
-
   /// No description provided for @castCastingTo.
   ///
   /// In en, this message translates to:
@@ -4189,30 +4177,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connecting to {deviceName}...'**
   String castConnecting(String deviceName);
-
-  /// No description provided for @castVolume.
-  ///
-  /// In en, this message translates to:
-  /// **'Volume'**
-  String get castVolume;
-
-  /// No description provided for @castAudioTracks.
-  ///
-  /// In en, this message translates to:
-  /// **'Audio'**
-  String get castAudioTracks;
-
-  /// No description provided for @castSubtitles.
-  ///
-  /// In en, this message translates to:
-  /// **'Subtitles'**
-  String get castSubtitles;
-
-  /// No description provided for @castSources.
-  ///
-  /// In en, this message translates to:
-  /// **'Sources'**
-  String get castSources;
 
   /// No description provided for @castUnsupportedSource.
   ///
@@ -4823,12 +4787,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CACHED'**
   String get playerCached;
-
-  /// No description provided for @castDefaultDevice.
-  ///
-  /// In en, this message translates to:
-  /// **'Chromecast'**
-  String get castDefaultDevice;
 
   /// Error prefix message
   ///

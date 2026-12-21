@@ -18,8 +18,10 @@ import 'package:cinemuse_app/features/streaming/unified_stream_resolver.dart';
 import 'package:cinemuse_app/features/video_player/application/cast_providers.dart';
 import 'package:cinemuse_app/features/video_player/application/handlers/cast_handler.dart';
 import 'package:cinemuse_app/features/video_player/application/handlers/livetv_playback_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/application/helpers/player_engine_configurator.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/player_progress_tracker.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/player_source_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/application/helpers/stream_fallback_manager.dart';
 import 'package:cinemuse_app/features/video_player/application/track_choices.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
@@ -34,6 +36,7 @@ class PlayerCastCoordinator {
   final Ref ref;
   final CastHandler castHandler;
   final UnifiedStreamResolver resolver;
+  final StreamFallbackManager fallbackManager;
   final Player? Function() getPlayer;
   final PlayerParams Function() getResolvedParams;
   final PlayerProgressTracker? Function() getProgressTracker;
@@ -48,6 +51,7 @@ class PlayerCastCoordinator {
     required this.ref,
     required this.castHandler,
     required this.resolver,
+    required this.fallbackManager,
     required this.getPlayer,
     required this.getResolvedParams,
     required this.getProgressTracker,
@@ -89,8 +93,16 @@ class PlayerCastCoordinator {
     final resolvedParams = getResolvedParams();
 
     try {
-      // Pause local engine before launching so audio doesn't overlap.
+      // Cancel any in-flight local open and pause so audio doesn't overlap.
+      getSourceCoordinator()?.cancelOpening();
       unawaited(player?.pause());
+
+      final startPosition = current.isLive
+          ? Duration.zero
+          : (current.cast?.position ??
+                fallbackManager.restartPosition(
+                  player?.state.position ?? Duration.zero,
+                ));
 
       final channel = current.live.channel;
       final programme = channel != null
@@ -103,7 +115,7 @@ class PlayerCastCoordinator {
         device,
         stream,
         current.isLive ? (channel?.name ?? current.title) : current.title,
-        player?.state.position ?? Duration.zero,
+        startPosition,
         isLive: current.isLive,
         posterUrl: current.posterUrl,
         channelLogoUrl: channel?.logo,
@@ -143,10 +155,31 @@ class PlayerCastCoordinator {
       onStateChanged(current.copyWith(cast: null));
     }
     if (wasVod && lastPosition > Duration.zero) {
+      fallbackManager.resumeAt(lastPosition);
+    }
+    final player = getPlayer();
+    final needsReopen =
+        resumeLocal &&
+        wasVod &&
+        player != null &&
+        current?.currentStream != null &&
+        player.state.duration <= Duration.zero;
+    if (needsReopen) {
+      unawaited(
+        PlayerEngineConfigurator.openStream(
+          player,
+          current!.currentStream!,
+          play: true,
+          start: lastPosition > Duration.zero ? lastPosition : null,
+        ),
+      );
+      return;
+    }
+    if (wasVod && lastPosition > Duration.zero) {
       await _seekLocalSafely(lastPosition);
     }
     if (resumeLocal) {
-      unawaited(getPlayer()?.play());
+      unawaited(player?.play());
     }
   }
 

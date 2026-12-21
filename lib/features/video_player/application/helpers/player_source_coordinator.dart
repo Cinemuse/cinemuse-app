@@ -199,6 +199,9 @@ class PlayerSourceCoordinator {
     }
   }
 
+  /// Cancels any in-flight local stream open (e.g. when casting takes over).
+  void cancelOpening() => _begin();
+
   /// A new source starts opening: the one opening before, and any
   /// reconnect on its way, stop.
   _Opening _begin() {

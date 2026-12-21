@@ -2233,13 +2233,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonNoContent => 'No content available';
 
   @override
-  String get commonStopCasting => 'STOP CASTING';
+  String get commonStopCasting => 'Stop casting';
 
   @override
   String get castConnectDevice => 'Connect to device';
-
-  @override
-  String get castNoDevices => 'No devices found';
 
   @override
   String get castRefresh => 'Refresh';
@@ -2277,11 +2274,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get castSearching => 'Searching for devices...';
 
   @override
-  String castError(String error) {
-    return 'Error: $error';
-  }
-
-  @override
   String castCastingTo(String deviceName) {
     return 'Casting to $deviceName';
   }
@@ -2290,18 +2282,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String castConnecting(String deviceName) {
     return 'Connecting to $deviceName...';
   }
-
-  @override
-  String get castVolume => 'Volume';
-
-  @override
-  String get castAudioTracks => 'Audio';
-
-  @override
-  String get castSubtitles => 'Subtitles';
-
-  @override
-  String get castSources => 'Sources';
 
   @override
   String get castUnsupportedSource =>
@@ -2753,9 +2733,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerCached => 'CACHED';
-
-  @override
-  String get castDefaultDevice => 'Chromecast';
 
   @override
   String playerErrorPrefix(String error) {

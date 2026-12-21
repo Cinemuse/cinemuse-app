@@ -22,7 +22,6 @@ import 'package:cinemuse_app/features/video_player/presentation/helpers/controls
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_seek_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/buffering_indicator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_device_selector.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -360,19 +359,13 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     );
   }
 
-  Future<void> _onCastPressed() async {
+  Future<void> _openSettings(PlayerSettingsKind kind) async {
+    // The panel covers the bar: the controls step aside until it
+    // closes, then the keys come back to the player.
     _hideTimer?.cancel();
-    final device = await CastDeviceSelector.show(context);
-    if (!mounted) return;
-    if (device != null) {
-      unawaited(
-        ref
-            .read(playerControllerProvider(widget.params).notifier)
-            .startCasting(device),
-      );
-    } else {
-      _startHideTimer();
-    }
+    setState(() => _visible = false);
+    await widget.onSettingsPressed(kind);
+    if (mounted) _syncFocusForVisibility();
   }
 
   Widget _buildBottomBar(bool isLive) {
@@ -390,14 +383,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           ? _toggleFullscreen
           : null,
       onNextEpisode: _onNextEpisode,
-      onSettingsPressed: (kind) async {
-        // The panel covers the bar: the controls step aside until it
-        // closes, then the keys come back to the player.
-        _hideTimer?.cancel();
-        setState(() => _visible = false);
-        await widget.onSettingsPressed(kind);
-        if (mounted) _syncFocusForVisibility();
-      },
+      onSettingsPressed: (kind) => unawaited(_openSettings(kind)),
       playPauseFocusNode: _playPauseFocusNode,
       seekbarFocusNode: _seekbarFocusNode,
       isLive: isLive,
@@ -408,7 +394,9 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           ? _openChannelOverlay
           : null,
       channelListFocusNode: _channelListFocusNode,
-      onCastPressed: canShowCast ? _onCastPressed : null,
+      onCastPressed: canShowCast
+          ? () => unawaited(_openSettings(PlayerSettingsKind.cast))
+          : null,
       onResetHideTimer: _startHideTimer,
     );
 

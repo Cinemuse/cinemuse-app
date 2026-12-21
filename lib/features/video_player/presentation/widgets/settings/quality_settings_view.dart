@@ -63,7 +63,9 @@ class _QualitySettingsViewState extends ConsumerState<QualitySettingsView> {
     final error = currentState.error;
     final vertical = isLandscape ? 4.0 : 8.0;
 
-    final sources = currentState.availableStreams;
+    final sources = currentState.isCasting
+        ? currentState.availableStreams.where((s) => s.isCastable).toList()
+        : currentState.availableStreams;
     final currentId = currentStream?.candidate.uniqueId;
     final hasSelectedInList = sources.any((s) => s.uniqueId == currentId);
     final start = math.min(
@@ -95,7 +97,8 @@ class _QualitySettingsViewState extends ConsumerState<QualitySettingsView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (currentStream != null &&
+                    if (!currentState.isCasting &&
+                        currentStream != null &&
                         currentStream.files.isNotEmpty) ...[
                       _FileList(
                         stream: currentStream,

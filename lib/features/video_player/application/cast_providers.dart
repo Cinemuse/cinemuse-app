@@ -24,6 +24,6 @@ final castDiscoveredDevicesProvider =
     });
 
 /// Resolves broadcaster lookup URLs into playable live stream URLs.
-final liveLinkResolverProvider = Provider<LiveLinkResolver>(
+final liveLinkResolverProvider = Provider.autoDispose<LiveLinkResolver>(
   (_) => LiveLinkResolver(),
 );

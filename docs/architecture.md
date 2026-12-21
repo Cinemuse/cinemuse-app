@@ -42,6 +42,8 @@ Live TV is simpler: the channel's links come from the playlist, tried in its ord
 
 A live stream often holds several picture sizes. mpv opens the biggest and never adapts by itself, and the app doesn't either: a new size reopens the stream (switching it in place froze the picture), which jumps back to live and drops what was loaded. So `LivePictureSizeSwitcher` only changes size when the user picks one; when the stream keeps buffering it suggests a lower size, once per channel. The loading after a seek doesn't count as buffering.
 
+Native streams and non-raw-TS live channels can also cast directly to Chromecast and Android TV receivers through a built-in pure-Dart CastV2 client, with external subtitles served locally over HTTP.
+
 ## Errors
 
 Services and repositories throw an `AppFailure` (`core/error/app_failure.dart`). The UI turns it into translated text through `errorMapperProvider`.

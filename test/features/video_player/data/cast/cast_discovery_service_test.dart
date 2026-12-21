@@ -29,7 +29,7 @@ void _writeRr(BytesBuilder out, List<String> name, int type, Uint8List rdata) {
 Uint8List _buildCastResponse({
   bool includeA = true,
   bool includeCastService = true,
-  String friendlyName = 'Camera da letto sere',
+  String friendlyName = 'Bedroom TV',
   String id = 'e945ed50effef4908dbb5254c68d4880',
   String model = 'Chromecast',
   int port = 8009,
@@ -111,7 +111,7 @@ void main() {
       expect(info, isNotNull);
       expect(info!.host, '192.168.1.17');
       expect(info.port, 8009);
-      expect(info.name, 'Camera da letto sere');
+      expect(info.name, 'Bedroom TV');
       expect(info.id, 'e945ed50effef4908dbb5254c68d4880');
       expect(info.modelName, 'Chromecast');
     });

@@ -12,7 +12,10 @@ enum PlayerSettingsTab { audio, subtitles, look }
 class SettingsTabBar extends StatelessWidget {
   final PlayerSettingsTab selected;
 
-  /// One per tab, in [PlayerSettingsTab] order: the panel sends the focus
+  /// The tabs shown, in order. Defaults to all player settings tabs.
+  final List<PlayerSettingsTab> tabs;
+
+  /// One per tab, in [tabs] order: the panel sends the focus
   /// back to the selected tab.
   final List<FocusNode> focusNodes;
   final ValueChanged<PlayerSettingsTab> onSelect;
@@ -20,6 +23,7 @@ class SettingsTabBar extends StatelessWidget {
   const SettingsTabBar({
     super.key,
     required this.selected,
+    this.tabs = PlayerSettingsTab.values,
     required this.focusNodes,
     required this.onSelect,
   });
@@ -32,9 +36,11 @@ class SettingsTabBar extends StatelessWidget {
       _ => 0,
     };
     if (step == 0) return KeyEventResult.ignored;
-    final next = selected.index + step;
-    if (next >= 0 && next < PlayerSettingsTab.values.length) {
-      onSelect(PlayerSettingsTab.values[next]);
+    final currentIndex = tabs.indexOf(selected);
+    if (currentIndex == -1) return KeyEventResult.ignored;
+    final next = currentIndex + step;
+    if (next >= 0 && next < tabs.length) {
+      onSelect(tabs[next]);
       focusNodes[next].requestFocus();
     }
     return KeyEventResult.handled;
@@ -49,7 +55,7 @@ class SettingsTabBar extends StatelessWidget {
       onKeyEvent: (_, event) => _onKey(event),
       child: Row(
         children: [
-          for (final tab in PlayerSettingsTab.values)
+          for (final (index, tab) in tabs.indexed)
             Expanded(
               child: _Tab(
                 label: switch (tab) {
@@ -58,7 +64,7 @@ class SettingsTabBar extends StatelessWidget {
                   PlayerSettingsTab.look => l10n.playerLookTab,
                 },
                 isSelected: tab == selected,
-                focusNode: focusNodes[tab.index],
+                focusNode: focusNodes[index],
                 onTap: () => onSelect(tab),
               ),
             ),

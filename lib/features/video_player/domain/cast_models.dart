@@ -83,14 +83,10 @@ class CastTrack {
     if (language != null) 'language': language,
   };
 
-  /// Display label for pickers.
-  String get displayLabel {
-    final trimmedName = name?.trim() ?? '';
-    final trimmedLang = language?.trim() ?? '';
-    if (trimmedName.isNotEmpty) return trimmedName;
-    if (trimmedLang.isNotEmpty) return trimmedLang.toUpperCase();
-    return 'Track $trackId';
-  }
+  /// Compatibility getters for shared track UI widgets (`TrackTile`,
+  /// `LanguageMapper`).
+  String get id => trackId.toString();
+  String? get title => name;
 
   @override
   bool operator ==(Object other) =>
@@ -193,7 +189,6 @@ class CastPlayback {
   final bool isMuted;
   final List<CastTrack> tracks;
   final List<int> activeTrackIds;
-  final String? externalSubtitleLabel;
 
   const CastPlayback({
     required this.device,
@@ -206,7 +201,6 @@ class CastPlayback {
     this.isMuted = false,
     this.tracks = const [],
     this.activeTrackIds = const [],
-    this.externalSubtitleLabel,
   });
 
   List<CastTrack> get audioTracks =>
@@ -240,7 +234,6 @@ class CastPlayback {
     bool? isMuted,
     List<CastTrack>? tracks,
     List<int>? activeTrackIds,
-    Object? externalSubtitleLabel = _sentinel,
   }) {
     return CastPlayback(
       device: device ?? this.device,
@@ -253,9 +246,6 @@ class CastPlayback {
       isMuted: isMuted ?? this.isMuted,
       tracks: tracks ?? this.tracks,
       activeTrackIds: activeTrackIds ?? this.activeTrackIds,
-      externalSubtitleLabel: externalSubtitleLabel == _sentinel
-          ? this.externalSubtitleLabel
-          : (externalSubtitleLabel as String?),
     );
   }
 }

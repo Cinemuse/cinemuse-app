@@ -746,9 +746,8 @@
   },
   "detailsFinishSeries": "Finisci serie",
   "commonNoContent": "Nessun contenuto disponibile",
-  "commonStopCasting": "INTERROMPI TRASMISSIONE",
+  "commonStopCasting": "Interrompi trasmissione",
   "castConnectDevice": "Connetti al dispositivo",
-  "castNoDevices": "Nessun dispositivo trovato",
   "castRefresh": "Aggiorna",
   "profileNoRecentItems": "Nessun elemento guardato di recente",
   "detailsEditList": "Modifica lista",
@@ -760,12 +759,6 @@
   "offlineBannerTitle": "Modalità offline",
   "offlineBannerMessage": "Mostrati solo i contenuti salvati in cache.",
   "castSearching": "Ricerca dispositivi in corso...",
-  "castError": "Errore: {error}",
-  "@castError": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
   "castCastingTo": "Trasmissione su {deviceName}",
   "@castCastingTo": {
     "placeholders": {
@@ -778,10 +771,6 @@
       "deviceName": { "type": "String" }
     }
   },
-  "castVolume": "Volume",
-  "castAudioTracks": "Audio",
-  "castSubtitles": "Sottotitoli",
-  "castSources": "Sorgenti",
   "castUnsupportedSource": "Questa sorgente non può essere trasmessa. Riproduzione sul dispositivo.",
   "castConnectionLost": "Disconnesso da {deviceName}",
   "@castConnectionLost": {
@@ -995,7 +984,6 @@
     }
   },
   "playerCached": "IN CACHE",
-  "castDefaultDevice": "Chromecast",
   "playerErrorPrefix": "Errore: {error}",
   "@playerErrorPrefix": {
     "description": "Messaggio prefisso di errore",

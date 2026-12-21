@@ -161,7 +161,7 @@ void main() {
 
   const device = CastDeviceInfo(
     id: 'dev-1',
-    name: 'Camera da letto sere',
+    name: 'Bedroom TV',
     host: '192.168.1.17',
   );
 

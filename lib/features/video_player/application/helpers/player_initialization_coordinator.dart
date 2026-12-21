@@ -111,6 +111,7 @@ class PlayerInitializationCoordinator {
           currentState.copyWith(
             title: resolveTitle(resolvedParams, appLanguage),
             posterUrl: _posterUrlFor(_mediaItem),
+            backdropUrl: _backdropUrlFor(_mediaItem),
           ),
         );
       }
@@ -127,6 +128,12 @@ class PlayerInitializationCoordinator {
     final path = item?.posterPath;
     if (path == null || path.isEmpty) return null;
     return TmdbImageHelper.sizedUrl(path, 'w500');
+  }
+
+  String? _backdropUrlFor(MediaItem? item) {
+    final path = item?.backdropPath;
+    if (path == null || path.isEmpty) return null;
+    return TmdbImageHelper.sizedUrl(path, 'w1280');
   }
 
   Future<void> handleYouTubeInitialization(PlayerParams resolvedParams) async {
@@ -201,6 +208,7 @@ class PlayerInitializationCoordinator {
             ref.read(settingsProvider).appLanguage,
           ),
           posterUrl: _posterUrlFor(_mediaItem),
+          backdropUrl: _backdropUrlFor(_mediaItem),
           nextEpisode: null,
           providerStatuses: getCurrentState()?.providerStatuses ?? const [],
           isAnime: vodResult.isAnime,
