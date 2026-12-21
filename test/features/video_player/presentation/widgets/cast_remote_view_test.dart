@@ -5,8 +5,11 @@ import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
+import 'package:cinemuse_app/features/live_tv/domain/epg_program.dart';
 import 'package:cinemuse_app/features/live_tv/domain/stream_link.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
+import 'package:cinemuse_app/features/media/application/details_provider.dart';
+import 'package:cinemuse_app/features/media/domain/episode_item.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
@@ -152,6 +155,8 @@ void main() {
     VoidCallback? onBackPressed,
     List<Channel> channels = const [],
     List<CastDeviceInfo> discoveredDevices = const [device],
+    EpgProgram? currentProgram,
+    List<EpisodeItem>? seasonEpisodes,
   }) async {
     setViewport(tester, viewport);
     controller = _RecordedCalls();
@@ -174,6 +179,10 @@ void main() {
           }),
           if (channels.isNotEmpty)
             channelsProvider.overrideWith((_) async => channels),
+          if (currentProgram != null)
+            currentProgramProvider.overrideWith((_, _) => currentProgram),
+          if (seasonEpisodes != null)
+            seasonEpisodesProvider.overrideWith((_, _) async => seasonEpisodes),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -193,11 +202,13 @@ void main() {
     required CastPlayback cast,
     List<StreamCandidate> streams = const [],
     ResolvedStream? currentStream,
+    String? overview,
   }) => CinemaPlayerState(
     controller: _MockVideoController(),
     availableStreams: streams,
     currentStream: currentStream,
     title: 'Inception',
+    overview: overview,
     cast: cast,
   );
 
@@ -778,5 +789,144 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
     await tester.pump();
     expect(find.byType(NumberInputOsd), findsNothing);
+  });
+
+  testWidgets('movie Cast screen shows synopsis when overview is provided', (
+    tester,
+  ) async {
+    const synopsis = 'A thief who steals corporate secrets through dreams.';
+    await pumpView(
+      tester,
+      state: vodState(
+        overview: synopsis,
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    expect(find.text(synopsis), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('movie Cast screen omits synopsis when overview is empty', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        overview: '   ',
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    expect(find.text('   '), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TV episode Cast screen shows episode name and overview from '
+      'seasonEpisodesProvider', (tester) async {
+    const tvParams = PlayerParams('1396', 'tv', season: 1, episode: 2);
+    const episodeOverview = 'Walt and Jesse deal with the aftermath.';
+    await pumpView(
+      tester,
+      params: tvParams,
+      seasonEpisodes: const [
+        EpisodeItem(
+          seasonNumber: 1,
+          episodeNumber: 2,
+          name: "Cat's in the Bag...",
+          overview: episodeOverview,
+        ),
+      ],
+      state: CinemaPlayerState(
+        controller: _MockVideoController(),
+        availableStreams: const [],
+        currentStream: null,
+        title: 'Breaking Bad',
+        overview: 'Series fallback overview.',
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    expect(find.text("Cat's in the Bag..."), findsOneWidget);
+    expect(find.text(episodeOverview), findsOneWidget);
+    expect(find.text('Series fallback overview.'), findsNothing);
+  });
+
+  testWidgets('TV episode Cast screen falls back to series overview when '
+      'episode overview is empty', (tester) async {
+    const tvParams = PlayerParams('1396', 'tv', season: 1, episode: 2);
+    const seriesOverview = 'A chemistry teacher turns to cooking.';
+    await pumpView(
+      tester,
+      params: tvParams,
+      seasonEpisodes: const [
+        EpisodeItem(
+          seasonNumber: 1,
+          episodeNumber: 2,
+          name: "Cat's in the Bag...",
+          overview: '   ',
+        ),
+      ],
+      state: CinemaPlayerState(
+        controller: _MockVideoController(),
+        availableStreams: const [],
+        currentStream: null,
+        title: 'Breaking Bad',
+        overview: seriesOverview,
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    expect(find.text("Cat's in the Bag..."), findsOneWidget);
+    expect(find.text(seriesOverview), findsOneWidget);
+  });
+
+  testWidgets('Live TV Cast screen shows program name, time range, and '
+      'description on desktop', (tester) async {
+    final ch1 = rai1();
+    final program = EpgProgram(
+      name: 'Evening News',
+      startTime: DateTime(2026, 12, 21, 20, 0),
+      endTime: DateTime(2026, 12, 21, 20, 35),
+      description: 'Top national and international stories.',
+    );
+    await pumpView(
+      tester,
+      params: liveParams,
+      channels: [ch1],
+      currentProgram: program,
+      state: liveState(ch1),
+    );
+
+    expect(find.text('Evening News'), findsOneWidget);
+    expect(find.text(program.timeRange), findsOneWidget);
+    expect(find.text(program.description!), findsOneWidget);
+    expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Live TV Cast screen shows program name, time range, and '
+      'description on mobile without overflow', (tester) async {
+    final ch1 = rai1();
+    final program = EpgProgram(
+      name: 'Evening News',
+      startTime: DateTime(2026, 12, 21, 20, 0),
+      endTime: DateTime(2026, 12, 21, 20, 35),
+      description:
+          'Top national and international stories from around the world.',
+    );
+    await pumpView(
+      tester,
+      viewport: const Size(360, 800),
+      params: liveParams,
+      channels: [ch1],
+      currentProgram: program,
+      state: liveState(ch1),
+    );
+
+    expect(find.text('Evening News'), findsOneWidget);
+    expect(find.text(program.timeRange), findsOneWidget);
+    expect(find.text(program.description!), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -112,6 +112,7 @@ class PlayerInitializationCoordinator {
             title: resolveTitle(resolvedParams, appLanguage),
             posterUrl: _posterUrlFor(_mediaItem),
             backdropUrl: _backdropUrlFor(_mediaItem),
+            overview: _overviewFor(_mediaItem),
           ),
         );
       }
@@ -134,6 +135,11 @@ class PlayerInitializationCoordinator {
     final path = item?.backdropPath;
     if (path == null || path.isEmpty) return null;
     return TmdbImageHelper.sizedUrl(path, 'w1280');
+  }
+
+  String? _overviewFor(MediaItem? item) {
+    final text = item?.overview?.trim();
+    return (text == null || text.isEmpty) ? null : text;
   }
 
   Future<void> handleYouTubeInitialization(PlayerParams resolvedParams) async {
@@ -209,6 +215,7 @@ class PlayerInitializationCoordinator {
           ),
           posterUrl: _posterUrlFor(_mediaItem),
           backdropUrl: _backdropUrlFor(_mediaItem),
+          overview: _overviewFor(_mediaItem),
           nextEpisode: null,
           providerStatuses: getCurrentState()?.providerStatuses ?? const [],
           isAnime: vodResult.isAnime,

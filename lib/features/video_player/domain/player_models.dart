@@ -100,6 +100,7 @@ class CinemaPlayerState {
   final CastPlayback? cast;
   final String? posterUrl;
   final String? backdropUrl;
+  final String? overview;
   final bool isResolving;
 
   /// The source playing is opened again where it was (a connection that
@@ -127,6 +128,7 @@ class CinemaPlayerState {
     this.cast,
     this.posterUrl,
     this.backdropUrl,
+    this.overview,
     this.isResolving = false,
     this.isReconnecting = false,
     this.error,
@@ -150,6 +152,7 @@ class CinemaPlayerState {
     Object? cast = _sentinel,
     Object? posterUrl = _sentinel,
     Object? backdropUrl = _sentinel,
+    Object? overview = _sentinel,
     bool? isResolving,
     bool? isReconnecting,
     Object? error = _sentinel,
@@ -180,6 +183,7 @@ class CinemaPlayerState {
       backdropUrl: backdropUrl == _sentinel
           ? this.backdropUrl
           : (backdropUrl as String?),
+      overview: overview == _sentinel ? this.overview : (overview as String?),
       isResolving: isResolving ?? this.isResolving,
       isReconnecting: isReconnecting ?? this.isReconnecting,
       error: error == _sentinel ? this.error : (error as String?),

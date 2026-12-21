@@ -8,6 +8,7 @@ import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
+import 'package:cinemuse_app/features/video_player/application/episode_name_provider.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
@@ -219,6 +220,38 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
     final currentProgram = isLive && channel != null
         ? ref.watch(currentProgramProvider(channel))
         : null;
+    final tmdbId =
+        !isLive &&
+            widget.params.type == 'tv' &&
+            widget.params.season != null &&
+            widget.params.episode != null
+        ? int.tryParse(widget.params.queryId)
+        : null;
+    final episodeItem = tmdbId != null
+        ? ref
+              .watch(
+                episodeItemProvider((
+                  tmdbId: tmdbId,
+                  season: widget.params.season!,
+                  episode: widget.params.episode!,
+                )),
+              )
+              .value
+        : null;
+    final paramEpisodeTitle = widget.params.episodeTitle?.trim();
+    final episodeName =
+        (paramEpisodeTitle != null && paramEpisodeTitle.isNotEmpty)
+        ? paramEpisodeTitle
+        : episodeItem?.name?.trim();
+    final rawSynopsis = isLive
+        ? currentProgram?.description?.trim()
+        : ((episodeItem?.overview?.trim().isNotEmpty ?? false)
+              ? episodeItem!.overview!.trim()
+              : widget.playerState.overview?.trim());
+    final synopsis = (rawSynopsis == null || rawSynopsis.isEmpty)
+        ? null
+        : rawSynopsis;
+    final programTimeRange = isLive ? currentProgram?.timeRange : null;
     final statusText = cast.isConnecting
         ? l10n.castConnecting(cast.device.name)
         : l10n.castCastingTo(cast.device.name);
@@ -314,6 +347,9 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
                                       isLive: isLive,
                                       isCompact: true,
                                       programName: currentProgram?.name,
+                                      programTimeRange: programTimeRange,
+                                      episodeName: episodeName,
+                                      synopsis: synopsis,
                                       providerBadge: providerBadge,
                                       params: widget.params,
                                     ),
@@ -322,7 +358,7 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
                                   ],
                                 ),
                               )
-                            : Padding(
+                            : SingleChildScrollView(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 40,
                                   vertical: 16,
@@ -348,6 +384,9 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
                                           isLive: isLive,
                                           isCompact: false,
                                           programName: currentProgram?.name,
+                                          programTimeRange: programTimeRange,
+                                          episodeName: episodeName,
+                                          synopsis: synopsis,
                                           providerBadge: providerBadge,
                                           params: widget.params,
                                         ),
@@ -663,6 +702,9 @@ class _CastHeroMetadata extends StatelessWidget {
   final bool isLive;
   final bool isCompact;
   final String? programName;
+  final String? programTimeRange;
+  final String? episodeName;
+  final String? synopsis;
   final String? providerBadge;
   final PlayerParams params;
 
@@ -671,6 +713,9 @@ class _CastHeroMetadata extends StatelessWidget {
     required this.isLive,
     required this.isCompact,
     this.programName,
+    this.programTimeRange,
+    this.episodeName,
+    this.synopsis,
     this.providerBadge,
     required this.params,
   });
@@ -689,10 +734,10 @@ class _CastHeroMetadata extends StatelessWidget {
         params.episode != null;
     final episodeSubtitle =
         hasSeasonEpisode &&
-            params.episodeTitle != null &&
-            params.episodeTitle!.isNotEmpty &&
-            params.episodeTitle != title
-        ? params.episodeTitle
+            episodeName != null &&
+            episodeName!.isNotEmpty &&
+            episodeName != title
+        ? episodeName
         : null;
 
     return Column(
@@ -771,6 +816,28 @@ class _CastHeroMetadata extends StatelessWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
+          if (programTimeRange != null && programTimeRange!.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.schedule_rounded,
+                  size: 13,
+                  color: AppTheme.textMuted,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  programTimeRange!,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ] else if (episodeSubtitle != null) ...[
           const SizedBox(height: 8),
           Text(
@@ -782,6 +849,23 @@ class _CastHeroMetadata extends StatelessWidget {
               color: AppTheme.textSecondary,
               fontSize: 16,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+        if (synopsis != null && synopsis!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: isCompact ? 340 : 520),
+            child: Text(
+              synopsis!,
+              textAlign: textAlign,
+              maxLines: isCompact ? 3 : 4,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppTheme.textMuted,
+                fontSize: isCompact ? 13 : 14,
+                height: 1.45,
+              ),
             ),
           ),
         ],
