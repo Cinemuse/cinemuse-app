@@ -6,6 +6,7 @@ import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/domain/stream_link.dart';
+import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
@@ -23,6 +24,7 @@ import 'package:cinemuse_app/features/video_player/presentation/widgets/video_pl
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -671,4 +673,110 @@ void main() {
       expect(find.byIcon(Icons.view_list_rounded), findsOneWidget);
     },
   );
+
+  testWidgets('Live TV typing digits shows NumberInputOsd and Enter selects '
+      'matching channel without toggling play/pause', (tester) async {
+    final ch1 = rai1();
+    final ch5 = Channel(
+      lcn: 5,
+      name: 'Canale 5',
+      logo: '',
+      links: [StreamLink(url: 'https://cdn.example/canale5.m3u8')],
+    );
+    await pumpView(
+      tester,
+      params: liveParams,
+      channels: [ch1, ch5],
+      state: liveState(ch1),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CastRemoteView)),
+    );
+    // Warm channelsProvider so ChannelNumberEntryNotifier.confirm() sees it.
+    await container.read(channelsProvider.future);
+    container.read(selectedChannelProvider.notifier).select(ch1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.pump();
+    expect(find.byType(NumberInputOsd), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.byType(NumberInputOsd), findsNothing);
+    expect(container.read(selectedChannelProvider)?.lcn, 5);
+    expect(calls, isNot(contains('pause')));
+    expect(calls, isNot(contains('play')));
+  });
+
+  testWidgets('Live TV multi-digit channel number auto-confirms after delay', (
+    tester,
+  ) async {
+    final ch1 = rai1();
+    final ch50 = Channel(
+      lcn: 50,
+      name: 'Sky TG24',
+      logo: '',
+      links: [StreamLink(url: 'https://cdn.example/skytg24.m3u8')],
+    );
+    await pumpView(
+      tester,
+      params: liveParams,
+      channels: [ch1, ch50],
+      state: liveState(ch1),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CastRemoteView)),
+    );
+    await container.read(channelsProvider.future);
+    container.read(selectedChannelProvider.notifier).select(ch1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpad0);
+    await tester.pump();
+    expect(find.text('50'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(find.byType(NumberInputOsd), findsNothing);
+    expect(container.read(selectedChannelProvider)?.lcn, 50);
+  });
+
+  testWidgets('Escape while typing clears NumberInputOsd without leaving', (
+    tester,
+  ) async {
+    var backCount = 0;
+    final ch1 = rai1();
+    await pumpView(
+      tester,
+      params: liveParams,
+      channels: [ch1],
+      onBackPressed: () => backCount++,
+      state: liveState(ch1),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.pump();
+    expect(find.byType(NumberInputOsd), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byType(NumberInputOsd), findsNothing);
+    expect(backCount, 0);
+  });
+
+  testWidgets('VOD ignores digit keys and does not show NumberInputOsd', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        cast: const CastPlayback(device: device, isPlaying: true),
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.pump();
+    expect(find.byType(NumberInputOsd), findsNothing);
+  });
 }

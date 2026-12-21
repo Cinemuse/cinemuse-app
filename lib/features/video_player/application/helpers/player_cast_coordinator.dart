@@ -47,6 +47,8 @@ class PlayerCastCoordinator {
   final void Function(CinemaPlayerState) onStateChanged;
   final Future<void> Function() saveProgress;
 
+  bool _vodSourceChangedWhileCasting = false;
+
   PlayerCastCoordinator({
     required this.ref,
     required this.castHandler,
@@ -93,8 +95,14 @@ class PlayerCastCoordinator {
     final resolvedParams = getResolvedParams();
 
     try {
+      if (current.cast == null) {
+        _vodSourceChangedWhileCasting = false;
+      }
       // Cancel any in-flight local open and pause so audio doesn't overlap.
       getSourceCoordinator()?.cancelOpening();
+      if (current.isLive) {
+        getLiveTvCoordinator()?.suspendForCast();
+      }
       unawaited(player?.pause());
 
       final startPosition = current.isLive
@@ -141,12 +149,24 @@ class PlayerCastCoordinator {
           ),
         );
       }
-      unawaited(player?.play());
+      final liveCoordinator = getLiveTvCoordinator();
+      if (latest != null && latest.isLive && liveCoordinator != null) {
+        unawaited(
+          liveCoordinator.resumeCurrentChannel(
+            fallbackChannel: latest.live.channel,
+            fallbackLink: latest.live.link,
+          ),
+        );
+      } else {
+        unawaited(player?.play());
+      }
     }
   }
 
   Future<void> stopCasting({bool resumeLocal = true}) async {
     final wasVod = !(getCurrentState()?.isLive ?? false);
+    final vodSourceChanged = _vodSourceChangedWhileCasting;
+    _vodSourceChangedWhileCasting = false;
     if (wasVod) await saveProgress();
 
     final lastPosition = await castHandler.stopCasting();
@@ -154,16 +174,31 @@ class PlayerCastCoordinator {
     if (isMounted() && current != null) {
       onStateChanged(current.copyWith(cast: null));
     }
-    if (wasVod && lastPosition > Duration.zero) {
+    final player = getPlayer();
+    if (!wasVod) {
+      if (resumeLocal) {
+        final liveCoordinator = getLiveTvCoordinator();
+        if (liveCoordinator != null) {
+          unawaited(
+            liveCoordinator.resumeCurrentChannel(
+              fallbackChannel: current?.live.channel,
+              fallbackLink: current?.live.link,
+            ),
+          );
+          return;
+        }
+        unawaited(player?.play());
+      }
+      return;
+    }
+    if (lastPosition > Duration.zero) {
       fallbackManager.resumeAt(lastPosition);
     }
-    final player = getPlayer();
     final needsReopen =
         resumeLocal &&
-        wasVod &&
         player != null &&
         current?.currentStream != null &&
-        player.state.duration <= Duration.zero;
+        (vodSourceChanged || player.state.duration <= Duration.zero);
     if (needsReopen) {
       unawaited(
         PlayerEngineConfigurator.openStream(
@@ -175,7 +210,7 @@ class PlayerCastCoordinator {
       );
       return;
     }
-    if (wasVod && lastPosition > Duration.zero) {
+    if (lastPosition > Duration.zero) {
       await _seekLocalSafely(lastPosition);
     }
     if (resumeLocal) {
@@ -186,6 +221,8 @@ class PlayerCastCoordinator {
   Future<void> handleExternalStop() async {
     final deviceName = getCurrentState()?.cast?.device.name;
     final wasVod = !(getCurrentState()?.isLive ?? false);
+    final vodSourceChanged = _vodSourceChangedWhileCasting;
+    _vodSourceChangedWhileCasting = false;
     if (wasVod) await saveProgress();
 
     final lastPosition = await castHandler.stopCasting(stopReceiverApp: false);
@@ -195,6 +232,21 @@ class PlayerCastCoordinator {
         ? ref.read(localizationsProvider).castConnectionLost(deviceName)
         : null;
     onStateChanged(current.copyWith(cast: null, notification: notice));
+    final player = getPlayer();
+    if (wasVod &&
+        vodSourceChanged &&
+        player != null &&
+        current.currentStream != null) {
+      unawaited(
+        PlayerEngineConfigurator.openStream(
+          player,
+          current.currentStream!,
+          play: false,
+          start: lastPosition > Duration.zero ? lastPosition : null,
+        ),
+      );
+      return;
+    }
     if (wasVod && lastPosition > Duration.zero) {
       await _seekLocalSafely(lastPosition);
     }
@@ -242,6 +294,7 @@ class PlayerCastCoordinator {
       }
 
       final position = current.cast!.position;
+      _vodSourceChangedWhileCasting = true;
       onStateChanged(
         current.copyWith(
           currentStream: resolved,

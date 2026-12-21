@@ -194,6 +194,31 @@ class LiveTvPlaybackCoordinator {
     _pictureSize.reset();
   }
 
+  /// Cancels any in-flight local channel open, stall watchdog, or retry timer
+  /// while playback is handed off to a Cast device.
+  void suspendForCast() {
+    _activeRequestId++;
+    _isChangingChannel = false;
+    _sourceHandler?.dispose();
+    _sourceHandler = null;
+    _nextRoundTimer?.cancel();
+  }
+
+  /// Re-opens the tracked channel/link locally (for example after stopping
+  /// Cast, so local playback resumes live on whichever channel is now active
+  /// instead of unpausing a stale stream).
+  Future<void> resumeCurrentChannel({
+    Channel? fallbackChannel,
+    StreamLink? fallbackLink,
+  }) async {
+    if (_currentChannel == null && fallbackChannel != null) {
+      _currentChannel = fallbackChannel;
+      _currentLink = fallbackLink;
+    }
+    if (_currentChannel == null) return;
+    await _reopen(showSpinner: true);
+  }
+
   /// Plays the channel at [height] until the channel changes.
   void pickPictureSize(int height) => _pictureSize.pick(height);
 

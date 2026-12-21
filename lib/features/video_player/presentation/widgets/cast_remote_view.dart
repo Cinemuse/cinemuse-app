@@ -7,6 +7,7 @@ import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
+import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
@@ -19,6 +20,7 @@ import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Full-screen remote control shown while casting VOD or Live TV to a Cast
@@ -43,10 +45,148 @@ class CastRemoteView extends ConsumerStatefulWidget {
 }
 
 class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
+  final FocusNode _rootFocusNode = FocusNode(debugLabel: 'CastRemoteViewRoot');
   final _channelCoordinator = PlayerChannelInputCoordinator();
   PlayerSettingsTab _tracksTab = PlayerSettingsTab.audio;
 
   CastPlayback get _cast => widget.playerState.cast!;
+
+  @override
+  void dispose() {
+    _rootFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _closeChannelDrawer() {
+    ref.read(liveTvChannelOverlayProvider.notifier).set(false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _rootFocusNode.requestFocus();
+    });
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (ref.read(liveTvChannelOverlayProvider)) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    final isLive = widget.playerState.isLive;
+    final channel = widget.playerState.live.channel;
+    final notifier = ref.read(playerControllerProvider(widget.params).notifier);
+
+    if (isLive) {
+      final digit = channelDigitFor(key);
+      if (digit != null) {
+        if (event is KeyDownEvent) {
+          _rootFocusNode.requestFocus();
+          ref
+              .read(channelNumberEntryProvider.notifier)
+              .type(
+                digit,
+                onFound: ref.read(selectedChannelProvider.notifier).select,
+              );
+        }
+        return KeyEventResult.handled;
+      }
+      if ((key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter) &&
+          ref.read(channelNumberEntryProvider).isNotEmpty) {
+        if (event is KeyDownEvent) {
+          ref.read(channelNumberEntryProvider.notifier).confirm();
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.escape &&
+          ref.read(channelNumberEntryProvider).isNotEmpty) {
+        if (event is KeyDownEvent) {
+          ref.read(channelNumberEntryProvider.notifier).clear();
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.channelUp ||
+          key == LogicalKeyboardKey.pageUp) {
+        if (event is KeyDownEvent) {
+          _channelCoordinator.zapPreviousChannel(
+            ref: ref,
+            currentChannel: channel,
+          );
+        }
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.channelDown ||
+          key == LogicalKeyboardKey.pageDown) {
+        if (event is KeyDownEvent) {
+          _channelCoordinator.zapNextChannel(ref: ref, currentChannel: channel);
+        }
+        return KeyEventResult.handled;
+      }
+    }
+
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        key == LogicalKeyboardKey.mediaPlay ||
+        key == LogicalKeyboardKey.mediaPause ||
+        key == LogicalKeyboardKey.space) {
+      if (event is KeyDownEvent && !_cast.isConnecting) {
+        _cast.isPlaying ? notifier.pause() : notifier.play();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (!isLive && key == LogicalKeyboardKey.mediaFastForward) {
+      notifier.seek(
+        _clampToRemote(_cast.position + const Duration(seconds: 10)),
+      );
+      return KeyEventResult.handled;
+    }
+    if (!isLive && key == LogicalKeyboardKey.mediaRewind) {
+      notifier.seek(
+        _clampToRemote(_cast.position - const Duration(seconds: 10)),
+      );
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyM) {
+      if (event is KeyDownEvent) {
+        notifier.toggleCastMute();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (PlatformInfo.isDesktop &&
+        (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11)) {
+      if (event is KeyDownEvent) {
+        ref.read(appFullScreenProvider.notifier).toggle();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.keyQ) {
+      if (event is KeyDownEvent) {
+        widget.onBackPressed();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.escape ||
+        key == LogicalKeyboardKey.gameButtonB ||
+        key == LogicalKeyboardKey.goBack) {
+      if (event is KeyDownEvent) {
+        if (PlatformInfo.isDesktop && ref.read(appFullScreenProvider)) {
+          ref.read(appFullScreenProvider.notifier).toggle();
+        } else {
+          widget.onBackPressed();
+        }
+      }
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
 
   Duration _clampToRemote(Duration target) {
     if (target < Duration.zero) return Duration.zero;
@@ -128,118 +268,147 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView> {
       onCastPressed: () => _openSettings(PlayerSettingsKind.cast),
     );
 
-    return Scaffold(
-      backgroundColor: AppTheme.primary,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: _CastBackdrop(imageUrl: backdropUrl, isLive: isLive),
-          ),
-          SafeArea(
-            child: Column(
-              children: [
-                _CastTopBar(
-                  isCompact: isCompact,
-                  onBackPressed: widget.onBackPressed,
-                  center: isCompact ? null : statusPill,
-                ),
-                Expanded(
-                  child: Center(
-                    child: isCompact
-                        ? SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 16,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _CastHeroArtwork(
-                                  isLive: isLive,
-                                  isCompact: true,
-                                  imageUrl: artworkUrl,
+    final isOverlayOpen = ref.watch(liveTvChannelOverlayProvider);
+
+    return Focus(
+      focusNode: _rootFocusNode,
+      autofocus: true,
+      canRequestFocus: !isOverlayOpen,
+      onKeyEvent: (node, event) => _handleKeyEvent(event),
+      child: Scaffold(
+        backgroundColor: AppTheme.primary,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: _CastBackdrop(imageUrl: backdropUrl, isLive: isLive),
+            ),
+            ExcludeFocus(
+              excluding: isOverlayOpen,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    _CastTopBar(
+                      isCompact: isCompact,
+                      onBackPressed: widget.onBackPressed,
+                      center: isCompact ? null : statusPill,
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: isCompact
+                            ? SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 16,
                                 ),
-                                const SizedBox(height: 20),
-                                _CastHeroMetadata(
-                                  title: widget.playerState.title,
-                                  isLive: isLive,
-                                  isCompact: true,
-                                  programName: currentProgram?.name,
-                                  providerBadge: providerBadge,
-                                  params: widget.params,
-                                ),
-                                const SizedBox(height: 20),
-                                statusPill,
-                              ],
-                            ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 40,
-                              vertical: 16,
-                            ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 880),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  _CastHeroArtwork(
-                                    isLive: isLive,
-                                    isCompact: false,
-                                    imageUrl: artworkUrl,
-                                  ),
-                                  const SizedBox(width: 40),
-                                  Flexible(
-                                    child: _CastHeroMetadata(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _CastHeroArtwork(
+                                      isLive: isLive,
+                                      isCompact: true,
+                                      imageUrl: artworkUrl,
+                                    ),
+                                    const SizedBox(height: 20),
+                                    _CastHeroMetadata(
                                       title: widget.playerState.title,
                                       isLive: isLive,
-                                      isCompact: false,
+                                      isCompact: true,
                                       programName: currentProgram?.name,
                                       providerBadge: providerBadge,
                                       params: widget.params,
                                     ),
+                                    const SizedBox(height: 20),
+                                    statusPill,
+                                  ],
+                                ),
+                              )
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 40,
+                                  vertical: 16,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 880,
                                   ),
-                                ],
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      _CastHeroArtwork(
+                                        isLive: isLive,
+                                        isCompact: false,
+                                        imageUrl: artworkUrl,
+                                      ),
+                                      const SizedBox(width: 40),
+                                      Flexible(
+                                        child: _CastHeroMetadata(
+                                          title: widget.playerState.title,
+                                          isLive: isLive,
+                                          isCompact: false,
+                                          programName: currentProgram?.name,
+                                          providerBadge: providerBadge,
+                                          params: widget.params,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ),
+                      ),
+                    ),
+                    CastBottomBar(
+                      playerState: widget.playerState,
+                      cast: cast,
+                      isLive: isLive,
+                      desktopActions: desktopActions,
+                      onSeek: notifier.seek,
+                      onTogglePlayPause: () =>
+                          cast.isPlaying ? notifier.pause() : notifier.play(),
+                      onSkipBackward: () => notifier.seek(
+                        _clampToRemote(
+                          cast.position - const Duration(seconds: 10),
+                        ),
+                      ),
+                      onSkipForward: () => notifier.seek(
+                        _clampToRemote(
+                          cast.position + const Duration(seconds: 10),
+                        ),
+                      ),
+                      onPreviousChannel: () =>
+                          _channelCoordinator.zapPreviousChannel(
+                            ref: ref,
+                            currentChannel: channel,
                           ),
-                  ),
+                      onNextChannel: () => _channelCoordinator.zapNextChannel(
+                        ref: ref,
+                        currentChannel: channel,
+                      ),
+                      onOpenChannelList: () => ref
+                          .read(liveTvChannelOverlayProvider.notifier)
+                          .set(true),
+                      onOpenSources: () =>
+                          _openSettings(PlayerSettingsKind.source),
+                      onOpenTracks: () =>
+                          _openSettings(PlayerSettingsKind.tracks),
+                    ),
+                  ],
                 ),
-                CastBottomBar(
-                  playerState: widget.playerState,
-                  cast: cast,
-                  isLive: isLive,
-                  desktopActions: desktopActions,
-                  onSeek: notifier.seek,
-                  onTogglePlayPause: () =>
-                      cast.isPlaying ? notifier.pause() : notifier.play(),
-                  onSkipBackward: () => notifier.seek(
-                    _clampToRemote(cast.position - const Duration(seconds: 10)),
-                  ),
-                  onSkipForward: () => notifier.seek(
-                    _clampToRemote(cast.position + const Duration(seconds: 10)),
-                  ),
-                  onPreviousChannel: () => _channelCoordinator
-                      .zapPreviousChannel(ref: ref, currentChannel: channel),
-                  onNextChannel: () => _channelCoordinator.zapNextChannel(
-                    ref: ref,
-                    currentChannel: channel,
-                  ),
-                  onOpenChannelList: () =>
-                      ref.read(liveTvChannelOverlayProvider.notifier).set(true),
-                  onOpenSources: () => _openSettings(PlayerSettingsKind.source),
-                  onOpenTracks: () => _openSettings(PlayerSettingsKind.tracks),
-                ),
-              ],
+              ),
             ),
-          ),
-          if (isLive)
-            LiveTvChannelDrawer(
-              onClose: () =>
-                  ref.read(liveTvChannelOverlayProvider.notifier).set(false),
-            ),
-        ],
+            if (isLive)
+              Consumer(
+                builder: (context, ref, _) {
+                  final buffer = ref.watch(channelNumberEntryProvider);
+                  return buffer.isEmpty
+                      ? const SizedBox.shrink()
+                      : NumberInputOsd(buffer: buffer);
+                },
+              ),
+            if (isLive) LiveTvChannelDrawer(onClose: _closeChannelDrawer),
+          ],
+        ),
       ),
     );
   }
