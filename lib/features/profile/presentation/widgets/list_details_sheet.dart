@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 
 import 'package:cinemuse_app/core/constants/app_constants.dart';
@@ -679,6 +680,12 @@ class _ListMediaCard extends ConsumerWidget {
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute(
+            settings: RouteSettings(
+              name: AppWebRoute.mediaDetailsPath(
+                item.tmdbId.toString(),
+                item.mediaType.name,
+              ),
+            ),
             builder: (_) => MediaDetailsScreen(
               mediaId: item.tmdbId.toString(),
               mediaType: item.mediaType.name,

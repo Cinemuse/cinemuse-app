@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
@@ -76,6 +77,12 @@ class WatchHistoryCard extends ConsumerWidget {
       stackCount: stackCount,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
+          settings: RouteSettings(
+            name: AppWebRoute.mediaDetailsPath(
+              item.tmdbId.toString(),
+              item.mediaType.name,
+            ),
+          ),
           builder: (_) => MediaDetailsScreen(
             mediaId: item.tmdbId.toString(),
             mediaType: item.mediaType.name,

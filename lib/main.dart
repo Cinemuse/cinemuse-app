@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,10 @@ import 'package:cinemuse_app/core/application/locale_service.dart';
 
 import 'package:stack_trace/stack_trace.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
+import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
+import 'package:cinemuse_app/core/application/settable_notifier.dart';
 import 'package:cinemuse_app/core/presentation/intents.dart';
 import 'package:cinemuse_app/core/presentation/app_scroll_behavior.dart';
 import 'package:cinemuse_app/core/services/system/desktop_window_bootstrap.dart';
@@ -37,6 +42,10 @@ void main() {
   Chain.capture(
     () async {
       setupSqlite();
+      configureWebUrlStrategy();
+      final initialWebRoute = kIsWeb
+          ? AppWebRoute.parse(currentWebPath())
+          : null;
       WidgetsFlutterBinding.ensureInitialized();
       if (PlatformInfo.supportsNativePlayer) {
         MediaKit.ensureInitialized();
@@ -84,6 +93,10 @@ void main() {
         ProviderScope(
           retry: noProviderRetry,
           overrides: [
+            if (initialWebRoute != null)
+              pendingWebRouteProvider.overrideWith(
+                () => SettableNotifier<AppWebRoute?>(initialWebRoute),
+              ),
             if (startsFullScreen)
               appFullScreenProvider.overrideWith(
                 () => AppFullScreenNotifier(startsOn: true),

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/application/settable_notifier.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 
 /// Tab indexes of the shell, in navbar order (REV-12).
 abstract final class NavTab {
@@ -15,6 +16,13 @@ abstract final class NavTab {
 final navIndexProvider = NotifierProvider<SettableNotifier<int>, int>(
   () => SettableNotifier(NavTab.home),
 );
+
+/// Initial deep link captured on Web startup so it survives AuthScreen and
+/// is opened once AppShell mounts. Null on native platforms or once consumed.
+final pendingWebRouteProvider =
+    NotifierProvider<SettableNotifier<AppWebRoute?>, AppWebRoute?>(
+      () => SettableNotifier(null),
+    );
 
 /// The navigator inside the shell (pages opened from a tab). Lives for the
 /// whole session: the shell and the Back handling share the same key.

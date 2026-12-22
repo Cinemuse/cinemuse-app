@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -331,6 +332,12 @@ class _HeroSectionState extends ConsumerState<HeroSection>
   void _navigateToDetails(BuildContext context, MediaItem item) {
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: RouteSettings(
+          name: AppWebRoute.mediaDetailsPath(
+            item.tmdbId.toString(),
+            item.mediaType.name,
+          ),
+        ),
         builder: (_) => MediaDetailsScreen(
           mediaId: item.tmdbId.toString(),
           mediaType: item.mediaType.name,

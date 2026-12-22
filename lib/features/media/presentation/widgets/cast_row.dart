@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/person_card.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
@@ -151,6 +152,7 @@ class CastRow extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute(
+          settings: RouteSettings(name: AppWebRoute.personPath(id)),
           builder: (context) => PersonDetailsScreen(personId: id),
         ),
       );

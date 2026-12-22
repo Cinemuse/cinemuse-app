@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
@@ -28,6 +29,7 @@ class ExploreResultCard extends ConsumerWidget {
           posterPath: person.profilePath,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
+              settings: RouteSettings(name: AppWebRoute.personPath(person.id)),
               builder: (_) => PersonDetailsScreen(personId: person.id),
             ),
           ),
@@ -51,6 +53,12 @@ class ExploreResultCard extends ConsumerWidget {
           listActions: TitleListActions(context, ref, title),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
+              settings: RouteSettings(
+                name: AppWebRoute.mediaDetailsPath(
+                  title.tmdbId.toString(),
+                  title.mediaType.name,
+                ),
+              ),
               builder: (_) => MediaDetailsScreen(
                 mediaId: title.tmdbId.toString(),
                 mediaType: title.mediaType.name,

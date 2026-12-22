@@ -194,9 +194,66 @@ jobs:
           path: dist/*
           retention-days: 1
 
+  build-web:
+    name: Build Web (.tar.gz)
+    needs: [checks, release-notes]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.41.0'
+          cache: true
+
+      - name: Create .env from secret
+        run: echo "${{ secrets.ENV_FILE }}" > .env
+
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Parse version from tag
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          if [[ "$TAG" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$ ]]; then
+            BUILD_NAME="${BASH_REMATCH[1]}"
+            BUILD_NUMBER="${BASH_REMATCH[2]}"
+          elif [[ "$TAG" =~ ^([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            BUILD_NAME="$TAG"
+            BUILD_NUMBER=1
+          else
+            # A 1.0.0 fallback would publish a release no device updates to (CI-04)
+            echo "::error::Tag '${GITHUB_REF_NAME}' is not vX.Y.Z or vX.Y.Z+N"
+            exit 1
+          fi
+          echo "BUILD_NAME=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+          sed -i "s/^version: .*/version: ${BUILD_NAME}+${BUILD_NUMBER}/" pubspec.yaml
+
+      - name: Build Web release bundle
+        run: flutter build web --release --base-href / --build-name="${{ steps.version.outputs.BUILD_NAME }}" --build-number="${{ steps.version.outputs.BUILD_NUMBER }}"
+
+      - name: Package Web .tar.gz
+        run: |
+          mkdir -p dist
+          tar -czf "dist/cinemuse-web.tar.gz" -C build/web .
+
+      - name: Upload Web Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-artifacts
+          path: dist/*
+          retention-days: 1
+
   release:
     name: Create GitHub Release
-    needs: [build-windows-android, build-linux]
+    needs: [build-windows-android, build-linux, build-web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -233,4 +290,26 @@ jobs:
           bodyFile: notes/release-notes.md
           tag: ${{ github.ref_name }}
           commit: ${{ github.sha }}
+
+  deploy-web:
+    name: Deploy Web to GitHub Pages
+    needs: [release]
+    runs-on: ubuntu-latest
+    if: ${{ github.ref_type == 'tag' }}
+
+    steps:
+      - name: Trigger cinemuse.github.io deployment
+        env:
+          PAGES_DEPLOY_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$PAGES_DEPLOY_TOKEN" ]; then
+            echo "::error::Missing PAGES_DEPLOY_TOKEN secret. Add a fine-grained PAT with Actions read/write on Cinemuse/cinemuse.github.io."
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${PAGES_DEPLOY_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/Cinemuse/cinemuse.github.io/actions/workflows/deploy.yml/dispatches \
+            -d '{"ref":"main","inputs":{"web_source":"release"}}'
 

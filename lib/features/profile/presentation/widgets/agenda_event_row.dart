@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
@@ -44,6 +45,12 @@ class AgendaEventRow extends StatelessWidget {
       ),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
+          settings: RouteSettings(
+            name: AppWebRoute.mediaDetailsPath(
+              event.tmdbId.toString(),
+              event.type.name,
+            ),
+          ),
           builder: (_) => MediaDetailsScreen(
             mediaId: event.tmdbId.toString(),
             mediaType: event.type.name,

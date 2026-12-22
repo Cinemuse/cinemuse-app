@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
@@ -456,6 +457,12 @@ class _PersonDetailsContent extends StatelessWidget {
   void _navigateToMedia(BuildContext context, PersonCredit item) {
     Navigator.of(context).push(
       MaterialPageRoute(
+        settings: RouteSettings(
+          name: AppWebRoute.mediaDetailsPath(
+            item.id.toString(),
+            item.mediaType.name,
+          ),
+        ),
         builder: (_) => MediaDetailsScreen(
           mediaId: item.id.toString(),
           mediaType: item.mediaType.name,

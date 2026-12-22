@@ -1,7 +1,8 @@
 {
     "name": "Cinemuse",
     "short_name": "Cinemuse",
-    "start_url": ".",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#0f0518",
     "theme_color": "#0f0518",

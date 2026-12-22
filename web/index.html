@@ -15,6 +15,19 @@
     the `--base-href` argument provided to `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
+  <script>
+    (function () {
+      try {
+        var redirect = sessionStorage.getItem('cinemuse:spa-redirect');
+        if (redirect) {
+          sessionStorage.removeItem('cinemuse:spa-redirect');
+          if (redirect.charAt(0) === '/') {
+            window.history.replaceState(null, '', redirect);
+          }
+        }
+      } catch (_) {}
+    })();
+  </script>
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">

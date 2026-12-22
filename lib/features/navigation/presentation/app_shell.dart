@@ -1,17 +1,23 @@
 import 'dart:async';
 
 import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/features/home/presentation/home_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
+import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
+import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/presentation/navbar.dart';
 import 'package:cinemuse_app/features/profile/presentation/profile_hub.dart';
+import 'package:cinemuse_app/features/profile/presentation/watch_history_screen.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/search/presentation/search_overlay.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/live_tv_screen.dart';
@@ -36,6 +42,26 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  VoidCallback? _cancelPopState;
+  bool _syncingFromBrowser = false;
+  late final NavigatorObserver _shellUrlObserver = _ShellUrlObserver(
+    onRoutePushed: (route) {
+      if (!kIsWeb || _syncingFromBrowser) return;
+      final name = route.settings.name;
+      if (name != null && name != '/') {
+        pushWebPath(name);
+      }
+    },
+    onRoutePopped: (previousRoute) {
+      if (!kIsWeb || _syncingFromBrowser) return;
+      final name = previousRoute?.settings.name;
+      final targetPath = (name != null && name != '/')
+          ? name
+          : AppWebRoute.forTab(ref.read(navIndexProvider)).path;
+      replaceWebPath(targetPath);
+    },
+  );
+
   // In NavTab order. Live TV stays a placeholder on Web so NavTab.profile keeps index 3.
   late final List<Widget> _screens =
       widget.tabsForTesting ??
@@ -51,12 +77,102 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) {
+      _cancelPopState = listenWebPopState(_onBrowserPopState);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       if (PlatformInfo.supportsNativePlayer) {
         // Background sync for anime mappings
         ref.read(animeMappingSyncServiceProvider).checkAndSync();
       }
+      if (kIsWeb) {
+        final pending = ref.read(pendingWebRouteProvider);
+        if (pending != null) {
+          ref.read(pendingWebRouteProvider.notifier).set(null);
+          _applyWebRoute(pending, updateHistory: true, replace: true);
+        }
+      }
     });
+  }
+
+  @override
+  void dispose() {
+    _cancelPopState?.call();
+    super.dispose();
+  }
+
+  void _onBrowserPopState(String path) {
+    if (!mounted) return;
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+    if (rootNavigator.canPop()) {
+      rootNavigator.pop();
+    }
+    _applyWebRoute(AppWebRoute.parse(path), updateHistory: false);
+  }
+
+  void _applyWebRoute(
+    AppWebRoute route, {
+    required bool updateHistory,
+    bool replace = false,
+  }) {
+    _syncingFromBrowser = true;
+    try {
+      final navigator = ref.read(shellNavigatorKeyProvider).currentState;
+      switch (route) {
+        case HomeWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          ref.read(navIndexProvider.notifier).set(NavTab.home);
+        case ExploreWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          ref.read(navIndexProvider.notifier).set(NavTab.explore);
+        case LibraryWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          ref.read(navIndexProvider.notifier).set(NavTab.profile);
+        case SettingsWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          navigator?.push(
+            MaterialPageRoute(
+              settings: route.routeSettings,
+              builder: (_) => const SettingsScreen(),
+            ),
+          );
+        case WatchHistoryWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          navigator?.push(
+            MaterialPageRoute(
+              settings: route.routeSettings,
+              builder: (_) => const WatchHistoryScreen(),
+            ),
+          );
+        case MediaDetailsWebRoute(:final mediaId, :final mediaType):
+          navigator?.popUntil((r) => r.isFirst);
+          navigator?.push(
+            MaterialPageRoute(
+              settings: route.routeSettings,
+              builder: (_) =>
+                  MediaDetailsScreen(mediaId: mediaId, mediaType: mediaType),
+            ),
+          );
+        case PersonDetailsWebRoute(:final personId):
+          navigator?.popUntil((r) => r.isFirst);
+          navigator?.push(
+            MaterialPageRoute(
+              settings: route.routeSettings,
+              builder: (_) => PersonDetailsScreen(personId: personId),
+            ),
+          );
+      }
+    } finally {
+      _syncingFromBrowser = false;
+    }
+    if (kIsWeb && updateHistory) {
+      if (replace) {
+        replaceWebPath(route.path);
+      } else {
+        pushWebPath(route.path);
+      }
+    }
   }
 
   void _handleBack({required bool canExitApp}) {
@@ -86,6 +202,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final navigator = shellNavigatorKey.currentState;
     if (navigator != null && navigator.canPop()) {
       navigator.popUntil((route) => route.isFirst);
+    }
+    if (kIsWeb && !_syncingFromBrowser) {
+      pushWebPath(AppWebRoute.forTab(index).path);
     }
   }
 
@@ -175,7 +294,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _openSettings(GlobalKey<NavigatorState> shellNavigatorKey) {
     shellNavigatorKey.currentState?.push(
-      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+      MaterialPageRoute(
+        settings: const RouteSettings(name: AppWebRoute.settingsPath),
+        builder: (_) => const SettingsScreen(),
+      ),
     );
   }
 
@@ -185,6 +307,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     // One rule for the whole shell (REV-51): the navbar gets the same answer.
     final isCompact = Breakpoints.isCompact(context);
     final shellNavigatorKey = ref.watch(shellNavigatorKeyProvider);
+
+    ref.listen(navIndexProvider, (previous, next) {
+      if (kIsWeb &&
+          !_syncingFromBrowser &&
+          shellNavigatorKey.currentState?.canPop() != true) {
+        pushWebPath(AppWebRoute.forTab(next).path);
+      }
+    });
 
     // Global Error Listener
     ref.listen(errorServiceProvider, (previous, next) {
@@ -303,6 +433,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _buildNavigator(GlobalKey<NavigatorState> shellNavigatorKey) {
     return Navigator(
       key: shellNavigatorKey,
+      observers: [if (kIsWeb) _shellUrlObserver],
       onGenerateRoute: (settings) {
         return MaterialPageRoute(
           settings: settings,
@@ -315,5 +446,22 @@ class _AppShellState extends ConsumerState<AppShell> {
         );
       },
     );
+  }
+}
+
+class _ShellUrlObserver extends NavigatorObserver {
+  final ValueChanged<Route<dynamic>> onRoutePushed;
+  final ValueChanged<Route<dynamic>?> onRoutePopped;
+
+  _ShellUrlObserver({required this.onRoutePushed, required this.onRoutePopped});
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    onRoutePushed(route);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    onRoutePopped(previousRoute);
   }
 }

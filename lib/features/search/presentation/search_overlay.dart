@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
@@ -178,6 +179,7 @@ class _SearchOverlayState extends ConsumerState<SearchOverlay>
       case PersonResult(:final person):
         nav.push(
           MaterialPageRoute(
+            settings: RouteSettings(name: AppWebRoute.personPath(person.id)),
             builder: (context) => PersonDetailsScreen(personId: person.id),
           ),
         );
@@ -189,6 +191,12 @@ class _SearchOverlayState extends ConsumerState<SearchOverlay>
         }
         nav.push(
           MaterialPageRoute(
+            settings: RouteSettings(
+              name: AppWebRoute.mediaDetailsPath(
+                title.tmdbId.toString(),
+                title.mediaType.name,
+              ),
+            ),
             builder: (context) => MediaDetailsScreen(
               mediaId: title.tmdbId.toString(),
               mediaType: title.mediaType.name,

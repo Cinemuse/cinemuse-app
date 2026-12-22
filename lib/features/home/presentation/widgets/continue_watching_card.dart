@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/title_list_actions.dart';
 import 'package:cinemuse_app/features/media/domain/watch_history.dart';
@@ -164,6 +165,12 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
       onDetails: () {
         Navigator.of(context).push(
           MaterialPageRoute(
+            settings: RouteSettings(
+              name: AppWebRoute.mediaDetailsPath(
+                widget.historyItem.tmdbId.toString(),
+                type,
+              ),
+            ),
             builder: (_) => MediaDetailsScreen(
               mediaId: widget.historyItem.tmdbId.toString(),
               mediaType: type,
