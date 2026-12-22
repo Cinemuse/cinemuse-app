@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/core/network/retry_interceptor.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,7 +16,7 @@ final dioProvider = Provider<Dio>((ref) {
       connectTimeout: const Duration(seconds: 10),
       sendTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
-      headers: {'User-Agent': browserUserAgent},
+      headers: {if (!PlatformInfo.isWeb) 'User-Agent': browserUserAgent},
     ),
   );
 
