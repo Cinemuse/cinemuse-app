@@ -155,34 +155,31 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     _activeSubtitleIndex = -1;
 
     final manifest = widget.manifestUrl.toString();
-    if (_video.canPlayType('application/vnd.apple.mpegurl').isNotEmpty) {
-      _usingNativeHls = true;
-      _video.src = manifest;
-      _bindNativeTrackListeners();
-      _emitSnapshot();
-      _tryPlay();
+    final hlsCtor = globalContext.getProperty<JSAny?>('Hls'.toJS);
+    final hlsSupported =
+        hlsCtor != null &&
+        hlsCtor.typeofEquals('function') &&
+        ((hlsCtor as JSFunction) as JSObject)
+            .callMethod<JSBoolean>('isSupported'.toJS)
+            .toDart;
+
+    if (!hlsSupported) {
+      if (_video.canPlayType('application/vnd.apple.mpegurl').isNotEmpty) {
+        _usingNativeHls = true;
+        _video.src = manifest;
+        _bindNativeTrackListeners();
+        _emitSnapshot();
+        _tryPlay();
+        return;
+      }
+      _reportError(
+        const StreamingFailure('HLS playback is not supported in this browser'),
+      );
       return;
     }
 
     _usingNativeHls = false;
-    final hlsCtor = globalContext.getProperty<JSAny?>('Hls'.toJS);
-    if (hlsCtor == null || !hlsCtor.typeofEquals('function')) {
-      _reportError(
-        const StreamingFailure('HLS playback is not supported in this browser'),
-      );
-      return;
-    }
-
-    final ctorObj = hlsCtor as JSFunction;
-    final isSupported = (ctorObj as JSObject)
-        .callMethod<JSBoolean>('isSupported'.toJS)
-        .toDart;
-    if (!isSupported) {
-      _reportError(
-        const StreamingFailure('HLS playback is not supported in this browser'),
-      );
-      return;
-    }
+    final ctorObj = hlsCtor;
 
     final config = JSObject()
       ..setProperty(
@@ -320,9 +317,12 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     if (!fatal) return;
 
     final type = _readString(data, 'type');
+    final details = _readString(data, 'details');
     final networkError = _readString(errorTypes, 'NETWORK_ERROR');
     final mediaError = _readString(errorTypes, 'MEDIA_ERROR');
     final hls = _hls;
+
+    AppLogger.warn(_logTag, 'Fatal HLS error: type=$type details=$details');
 
     if (hls != null && type == networkError && !_recoveredNetworkError) {
       _recoveredNetworkError = true;
@@ -337,7 +337,7 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
       return;
     }
 
-    _reportError(const StreamingFailure('HLS playback error'));
+    _reportError(StreamingFailure('HLS playback error ($type: $details)'));
   }
 
   void _syncHlsTracks() {
