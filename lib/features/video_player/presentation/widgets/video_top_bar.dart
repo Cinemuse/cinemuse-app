@@ -16,7 +16,8 @@ import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart
 /// Stop and Settings live in the bottom bar. The cast button was removed while
 /// casting is unreliable (its code is kept).
 class VideoTopBar extends ConsumerWidget {
-  final CinemaPlayerState playerState;
+  final CinemaPlayerState? playerState;
+  final String? title;
   final PlayerParams params;
   final Channel? channel;
   final bool isLive;
@@ -26,14 +27,15 @@ class VideoTopBar extends ConsumerWidget {
 
   const VideoTopBar({
     super.key,
-    required this.playerState,
+    this.playerState,
+    this.title,
     required this.params,
     this.channel,
     this.isLive = false,
     this.onBackPressed,
     this.isDraggable = false,
     this.compact = false,
-  });
+  }) : assert(playerState != null || title != null);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,7 +43,7 @@ class VideoTopBar extends ConsumerWidget {
     final currentProgram = (isLive && channel != null)
         ? ref.watch(currentProgramProvider(channel!))
         : null;
-    final playingHeight = playerState.live.pictureSizes.playing;
+    final playingHeight = playerState?.live.pictureSizes.playing;
     final decoration = BoxDecoration(
       gradient: LinearGradient(
         begin: Alignment.topCenter,
@@ -102,7 +104,7 @@ class VideoTopBar extends ConsumerWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              channel?.name ?? playerState.title,
+                              channel?.name ?? title ?? playerState!.title,
                               style: TextStyle(
                                 color: AppTheme.textWhite,
                                 fontSize: compact ? 14 : 18,
@@ -216,7 +218,7 @@ class VideoTopBar extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        playerState.title,
+                        title ?? playerState!.title,
                         style: const TextStyle(
                           color: AppTheme.textWhite,
                           fontSize: 18,

@@ -15,7 +15,8 @@ class PlayPauseOverlay extends StatelessWidget {
           defaultTargetPlatform == TargetPlatform.iOS) &&
       !PlatformInfo.isTV;
 
-  final Player player;
+  final Player? player;
+  final bool? isPlaying;
   final bool visible;
   final VoidCallback onTogglePlayPause;
   final Function(bool) onSkip;
@@ -26,7 +27,8 @@ class PlayPauseOverlay extends StatelessWidget {
 
   const PlayPauseOverlay({
     super.key,
-    required this.player,
+    this.player,
+    this.isPlaying,
     required this.visible,
     required this.onTogglePlayPause,
     required this.onSkip,
@@ -34,89 +36,90 @@ class PlayPauseOverlay extends StatelessWidget {
     this.showSeekIndicator = false,
     this.isLive = false,
     this.compact = false,
-  });
+  }) : assert(player != null || isPlaying != null);
 
   @override
   Widget build(BuildContext context) {
+    final player = this.player;
+    if (player == null) {
+      return Center(child: _buildContent(context, isPlaying!));
+    }
     return Center(
       child: StreamBuilder<bool>(
         stream: player.stream.playing,
         initialData: player.state.playing,
-        builder: (context, snapshot) {
-          final isPlaying = snapshot.data ?? player.state.playing;
-
-          if (isTouchLayout || compact) {
-            final showSeekButtons = isTouchLayout && !isLive && !compact;
-            return IgnorePointer(
-              ignoring: !visible,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (showSeekButtons) ...[
-                    _SeekButton(
-                      isForward: false,
-                      isActive: showSeekIndicator && seekAmount < 0,
-                      seekAmount: seekAmount,
-                      onSkip: () => onSkip(false),
-                    ),
-                    const SizedBox(width: 24),
-                  ],
-                  Container(
-                    padding: EdgeInsets.all(compact ? 8 : 12),
-                    decoration: const BoxDecoration(
-                      color: Colors.black45,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      tooltip: isPlaying
-                          ? AppLocalizations.of(context)!.playerPause
-                          : AppLocalizations.of(context)!.playerPlay,
-                      constraints: compact
-                          ? const BoxConstraints(minWidth: 44, minHeight: 44)
-                          : null,
-                      padding: compact ? EdgeInsets.zero : null,
-                      icon: Icon(
-                        isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                      ),
-                      iconSize: compact ? 30 : 48,
-                      onPressed: onTogglePlayPause,
-                    ),
-                  ),
-                  if (showSeekButtons) ...[
-                    const SizedBox(width: 24),
-                    _SeekButton(
-                      isForward: true,
-                      isActive: showSeekIndicator && seekAmount > 0,
-                      seekAmount: seekAmount,
-                      onSkip: () => onSkip(true),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }
-
-          // Desktop behavior
-          if (!isPlaying && visible) {
-            return IgnorePointer(
-              ignoring: true,
-              child: Icon(
-                Icons.play_arrow_rounded,
-                color: Colors.white.withValues(alpha: 0.95),
-                size: 64,
-                shadows: const [
-                  BoxShadow(color: Colors.black54, blurRadius: 18),
-                ],
-              ),
-            );
-          }
-          return const SizedBox.shrink();
-        },
+        builder: (context, snapshot) =>
+            _buildContent(context, snapshot.data ?? player.state.playing),
       ),
     );
+  }
+
+  Widget _buildContent(BuildContext context, bool isPlaying) {
+    if (isTouchLayout || compact) {
+      final showSeekButtons = isTouchLayout && !isLive && !compact;
+      return IgnorePointer(
+        ignoring: !visible,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (showSeekButtons) ...[
+              _SeekButton(
+                isForward: false,
+                isActive: showSeekIndicator && seekAmount < 0,
+                seekAmount: seekAmount,
+                onSkip: () => onSkip(false),
+              ),
+              const SizedBox(width: 24),
+            ],
+            Container(
+              padding: EdgeInsets.all(compact ? 8 : 12),
+              decoration: const BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                tooltip: isPlaying
+                    ? AppLocalizations.of(context)!.playerPause
+                    : AppLocalizations.of(context)!.playerPlay,
+                constraints: compact
+                    ? const BoxConstraints(minWidth: 44, minHeight: 44)
+                    : null,
+                padding: compact ? EdgeInsets.zero : null,
+                icon: Icon(
+                  isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.white,
+                ),
+                iconSize: compact ? 30 : 48,
+                onPressed: onTogglePlayPause,
+              ),
+            ),
+            if (showSeekButtons) ...[
+              const SizedBox(width: 24),
+              _SeekButton(
+                isForward: true,
+                isActive: showSeekIndicator && seekAmount > 0,
+                seekAmount: seekAmount,
+                onSkip: () => onSkip(true),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // Desktop behavior
+    if (!isPlaying && visible) {
+      return IgnorePointer(
+        ignoring: true,
+        child: Icon(
+          Icons.play_arrow_rounded,
+          color: Colors.white.withValues(alpha: 0.95),
+          size: 64,
+          shadows: const [BoxShadow(color: Colors.black54, blurRadius: 18)],
+        ),
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
 

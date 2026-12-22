@@ -7,6 +7,7 @@
 /// used when the server's list doesn't have them.
 enum ServerAddress {
   movieSite('kzt5q9nii880'),
+  webManifestProxy('q8m4v2x9p7r3'),
   animeSite('6bmwcfdwmcna'),
   sportSchedule('5d0pto4ic5df'),
   animeTorrents('l39zzf5nvm89'),

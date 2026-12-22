@@ -7,11 +7,13 @@ import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
 import 'package:cinemuse_app/features/video_player/application/web_player_controller.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
-import 'package:cinemuse_app/features/video_player/domain/web_embed_models.dart';
+import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/youtube_watch_url.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_error_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/web_hls_video_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_iframe_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/web_player_controls.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
@@ -21,17 +23,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Builds the embed view for [WebVideoPlayerView] (injectable in widget tests).
-typedef WebIframeBuilder =
+/// Builds the HLS `<video>` view for [WebVideoPlayerView] (injectable in tests).
+typedef WebHlsViewBuilder =
     Widget Function(
       BuildContext context,
-      Uri url,
-      ValueChanged<WebEmbedEvent> onEmbedEvent,
+      WebPlayerState state,
+      ValueChanged<WebHlsController> onControllerReady,
+      ValueChanged<WebPlaybackSnapshot> onSnapshotChanged,
+      ValueChanged<WebPlaybackEvent> onPlaybackEvent,
       VoidCallback onPageHide,
+      ValueChanged<AppFailure> onError,
     );
 
-/// Web player view hosting a cross-origin iframe embed with `pointer_interceptor`
-/// chrome, `postMessage` watch tracking, Next Episode, and YouTube trailer links.
+/// Builds the YouTube trailer iframe view for [WebVideoPlayerView] (injectable
+/// in tests).
+typedef WebIframeBuilder = Widget Function(BuildContext context, Uri url);
+
+/// Web player view hosting Cinemuse's ad-free HTML5 `<video>` HLS player for
+/// movies and series (with shared Cinemuse controls and watch tracking), and
+/// the privacy-enhanced iframe embed for YouTube trailers.
 class WebVideoPlayerView extends ConsumerStatefulWidget {
   final String queryId;
   final String type;
@@ -40,6 +50,8 @@ class WebVideoPlayerView extends ConsumerStatefulWidget {
   final String? episodeTitle;
   final int? startPosition;
   final String? loadingMessage;
+  @visibleForTesting
+  final WebHlsViewBuilder? hlsViewBuilder;
   @visibleForTesting
   final WebIframeBuilder? iframeBuilder;
 
@@ -52,6 +64,7 @@ class WebVideoPlayerView extends ConsumerStatefulWidget {
     this.episodeTitle,
     this.startPosition,
     this.loadingMessage,
+    this.hlsViewBuilder,
     this.iframeBuilder,
   });
 
@@ -60,6 +73,11 @@ class WebVideoPlayerView extends ConsumerStatefulWidget {
 }
 
 class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
+  final _snapshotNotifier = ValueNotifier<WebPlaybackSnapshot>(
+    WebPlaybackSnapshot.empty,
+  );
+  WebHlsController? _hlsController;
+  Uri? _activeManifestUrl;
   bool _switchingEpisode = false;
 
   PlayerParams get _params => PlayerParams(
@@ -70,6 +88,30 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
     episodeTitle: widget.episodeTitle,
     startPosition: widget.startPosition,
   );
+
+  @override
+  void dispose() {
+    _snapshotNotifier.dispose();
+    super.dispose();
+  }
+
+  void _syncManifestUrl(Uri? manifestUrl) {
+    if (_activeManifestUrl == manifestUrl) return;
+    _activeManifestUrl = manifestUrl;
+    _hlsController = null;
+    _snapshotNotifier.value = WebPlaybackSnapshot.empty;
+  }
+
+  void _onControllerReady(WebHlsController controller) {
+    if (_hlsController == controller) return;
+    _hlsController = controller;
+    // Defer rebuild because child views report their controller during initState.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _hlsController == controller) {
+        setState(() {});
+      }
+    });
+  }
 
   Future<void> _playNextEpisode(
     PlayerParams params,
@@ -136,76 +178,78 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
 
     void leave() => Navigator.of(context).maybePop();
 
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): leave},
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          body: playerState.when(
-            data: (state) => SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  PointerInterceptor(
-                    child: _WebPlayerTopBar(
-                      title: state.title,
-                      subtitle: state.subtitle,
-                      onBack: leave,
-                      action: state.isYouTube
-                          ? _TopBarActionButton(
-                              icon: Icons.open_in_new,
-                              label: l10n.playerOpenOnYoutube,
-                              onPressed: () => unawaited(_openOnYouTube()),
-                            )
-                          : (state.nextEpisode != null
-                                ? _TopBarActionButton(
-                                    icon: Icons.skip_next,
-                                    label: l10n.playerNextEpisode,
-                                    onPressed: () => unawaited(
-                                      _playNextEpisode(
-                                        params,
-                                        state.nextEpisode!,
-                                      ),
-                                    ),
-                                  )
-                                : null),
-                    ),
-                  ),
-                  Expanded(
-                    child:
-                        widget.iframeBuilder?.call(
-                          context,
-                          state.embedUrl,
-                          (event) => ref
-                              .read(
-                                webPlayerControllerProvider(params).notifier,
-                              )
-                              .handleEmbedEvent(event),
-                          () => ref
-                              .read(
-                                webPlayerControllerProvider(params).notifier,
-                              )
-                              .flushProgress(),
-                        ) ??
-                        WebIframeView(
-                          url: state.embedUrl,
-                          onEmbedEvent: (event) => ref
-                              .read(
-                                webPlayerControllerProvider(params).notifier,
-                              )
-                              .handleEmbedEvent(event),
-                          onPageHide: () => ref
-                              .read(
-                                webPlayerControllerProvider(params).notifier,
-                              )
-                              .flushProgress(),
-                        ),
-                  ),
-                ],
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: playerState.when(
+        data: (state) {
+          if (state.isYouTube) {
+            return _buildYouTubeView(state, l10n, leave);
+          }
+
+          final manifestUrl = state.manifestUrl;
+          if (manifestUrl == null) {
+            return _buildErrorView(
+              params,
+              const StreamingFailure('Web stream manifest unavailable'),
+              leave,
+            );
+          }
+
+          _syncManifestUrl(manifestUrl);
+          final notifier = ref.read(
+            webPlayerControllerProvider(params).notifier,
+          );
+          final hlsView =
+              widget.hlsViewBuilder?.call(
+                context,
+                state,
+                _onControllerReady,
+                (snapshot) => _snapshotNotifier.value = snapshot,
+                notifier.handlePlaybackEvent,
+                notifier.flushProgress,
+                notifier.reportPlaybackError,
+              ) ??
+              WebHlsVideoView(
+                key: ValueKey(manifestUrl),
+                manifestUrl: manifestUrl,
+                startPositionSeconds: state.startPositionSeconds,
+                preferredAudioLang: state.preferredAudioLang,
+                showSubtitles: state.showSubtitles,
+                preferredSubtitleLang: state.preferredSubtitleLang,
+                onControllerReady: _onControllerReady,
+                onSnapshotChanged: (snapshot) =>
+                    _snapshotNotifier.value = snapshot,
+                onPlaybackEvent: notifier.handlePlaybackEvent,
+                onPageHide: notifier.flushProgress,
+                onError: notifier.reportPlaybackError,
+              );
+
+          return Stack(
+            children: [
+              Positioned.fill(child: hlsView),
+              Positioned.fill(
+                child: WebPlayerControls(
+                  params: state.resolvedParams ?? params,
+                  title: state.title,
+                  snapshotListenable: _snapshotNotifier,
+                  controller: _hlsController,
+                  nextEpisode: state.nextEpisode,
+                  onBack: leave,
+                  onNextEpisode: state.nextEpisode != null
+                      ? () => unawaited(
+                          _playNextEpisode(params, state.nextEpisode!),
+                        )
+                      : null,
+                ),
               ),
-            ),
-            loading: () => SafeArea(
+            ],
+          );
+        },
+        loading: () => CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): leave},
+          child: Focus(
+            autofocus: true,
+            child: SafeArea(
               child: Stack(
                 children: [
                   Center(
@@ -224,43 +268,74 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
                   Positioned(
                     top: 16,
                     left: 16,
-                    child: PointerInterceptor(
-                      child: AppBackButton(onTap: leave),
-                    ),
+                    child: AppBackButton(onTap: leave),
                   ),
                 ],
               ),
             ),
-            error: (err, _) => PointerInterceptor(
-              child: PlayerErrorView(
-                message: err is StreamingFailure
-                    ? null
-                    : ref.read(errorMapperProvider).map(err).message,
-                youtubeVideoId: widget.type == 'youtube'
-                    ? widget.queryId
-                    : null,
-                onRetry: () =>
-                    ref.invalidate(webPlayerControllerProvider(params)),
+          ),
+        ),
+        error: (err, _) => _buildErrorView(params, err, leave),
+      ),
+    );
+  }
+
+  Widget _buildYouTubeView(
+    WebPlayerState state,
+    AppLocalizations l10n,
+    VoidCallback leave,
+  ) {
+    final embedUrl = state.youtubeEmbedUrl!;
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): leave},
+      child: Focus(
+        autofocus: true,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              PointerInterceptor(
+                child: _YouTubeTopBar(
+                  title: state.title,
+                  onBack: leave,
+                  actionLabel: l10n.playerOpenOnYoutube,
+                  onAction: () => unawaited(_openOnYouTube()),
+                ),
               ),
-            ),
+              Expanded(
+                child:
+                    widget.iframeBuilder?.call(context, embedUrl) ??
+                    WebIframeView(url: embedUrl),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _buildErrorView(PlayerParams params, Object err, VoidCallback leave) {
+    return PlayerErrorView(
+      message: err is StreamingFailure
+          ? null
+          : ref.read(errorMapperProvider).map(err).message,
+      youtubeVideoId: widget.type == 'youtube' ? widget.queryId : null,
+      onRetry: () => ref.invalidate(webPlayerControllerProvider(params)),
+    );
+  }
 }
 
-class _WebPlayerTopBar extends StatelessWidget {
+class _YouTubeTopBar extends StatelessWidget {
   final String title;
-  final String? subtitle;
   final VoidCallback onBack;
-  final Widget? action;
+  final String actionLabel;
+  final VoidCallback onAction;
 
-  const _WebPlayerTopBar({
+  const _YouTubeTopBar({
     required this.title,
-    this.subtitle,
     required this.onBack,
-    this.action,
+    required this.actionLabel,
+    required this.onAction,
   });
 
   @override
@@ -269,64 +344,32 @@ class _WebPlayerTopBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: const BoxDecoration(
         color: AppTheme.primary,
-        border: Border(bottom: BorderSide(color: Colors.white10)),
+        border: Border(bottom: BorderSide(color: AppTheme.borderSubtle)),
       ),
       child: Row(
         children: [
           AppBackButton(onTap: onBack),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.textWhite,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.textMuted,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppTheme.textWhite,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          if (action != null) ...[const SizedBox(width: 12), action!],
+          const SizedBox(width: 12),
+          OutlinedButton.icon(
+            onPressed: onAction,
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(actionLabel),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _TopBarActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  const _TopBarActionButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
     );
   }
 }

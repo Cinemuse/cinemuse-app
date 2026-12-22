@@ -13,8 +13,9 @@ import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/video_player/application/web_player_controller.dart';
+import 'package:cinemuse_app/features/video_player/data/web_manifest_resolver.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
-import 'package:cinemuse_app/features/video_player/domain/web_embed_models.dart';
+import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,9 +31,15 @@ class _MockWatchProgressRepository extends Mock
 
 class _MockMediaRepository extends Mock implements MediaRepository {}
 
+class _MockWebManifestResolver extends Mock implements WebManifestResolver {}
+
 class _FakeSettingsNotifier extends SettingsNotifier {
   @override
-  UserSettings build() => const UserSettings(playerLanguage: 'it');
+  UserSettings build() => const UserSettings(
+    playerLanguage: 'it',
+    showSubtitles: false,
+    subtitleLanguage: 'en',
+  );
 }
 
 class _SignedInAuthService extends AuthService {
@@ -76,17 +83,33 @@ void main() {
   late _MockWatchHistoryRepository historyRepo;
   late _MockWatchProgressRepository progressRepo;
   late _MockMediaRepository mediaRepo;
+  late _MockWebManifestResolver manifestResolver;
 
   setUp(() {
     tmdb = _MockTmdbService();
     historyRepo = _MockWatchHistoryRepository();
     progressRepo = _MockWatchProgressRepository();
     mediaRepo = _MockMediaRepository();
+    manifestResolver = _MockWebManifestResolver();
 
     when(() => mediaRepo.saveMediaItem(any())).thenAnswer((_) async {});
     when(
       () => historyRepo.getHistoryItem(any(), any(), any()),
     ).thenAnswer((_) async => null);
+    when(
+      () => manifestResolver.resolve(
+        baseUrl: any(named: 'baseUrl'),
+        type: any(named: 'type'),
+        tmdbId: any(named: 'tmdbId'),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+        lang: any(named: 'lang'),
+      ),
+    ).thenAnswer(
+      (_) async => ResolvedWebManifest(
+        manifestUrl: Uri.parse('https://proxy.example/s/session1/master.m3u8'),
+      ),
+    );
     when(
       () => progressRepo.updateProgress(
         userId: any(named: 'userId'),
@@ -122,14 +145,14 @@ void main() {
         watchHistoryRepositoryProvider.overrideWithValue(historyRepo),
         watchProgressRepositoryProvider.overrideWithValue(progressRepo),
         mediaRepositoryProvider.overrideWithValue(mediaRepo),
+        webManifestResolverProvider.overrideWithValue(manifestResolver),
         serverAddressesProvider.overrideWith(
           (ref) async =>
               addresses ??
               ServerAddresses.fromRows([
                 {
-                  'key': ServerAddress.movieSite.key,
-                  'address': 'https://embed.example',
-                  'display_name': 'Embed',
+                  'key': ServerAddress.webManifestProxy.key,
+                  'address': 'https://proxy.example',
                 },
               ]),
         ),
@@ -147,8 +170,6 @@ void main() {
       webPlayerControllerProvider(params),
       (_, _) {},
     );
-    // Close the autoDispose listener and flush its final save microtask before
-    // container.dispose() tears down the container.
     addTearDown(() async {
       sub.close();
       await Future<void>.delayed(Duration.zero);
@@ -165,7 +186,7 @@ void main() {
   }
 
   test(
-    'loads movie embed URL with saved resume position and language',
+    'resolves movie manifest via webManifestProxy key with resume position',
     () async {
       when(
         () => tmdb.getMediaDetails('550', 'movie'),
@@ -188,16 +209,30 @@ void main() {
       final state = await waitForData(container, params);
 
       expect(state.title, 'Fight Club');
-      expect(state.embedUrl.host, 'embed.example');
-      expect(state.embedUrl.path, '/movie/550');
-      expect(state.embedUrl.queryParameters['startAt'], '320');
-      expect(state.embedUrl.queryParameters['lang'], 'it');
+      expect(
+        state.manifestUrl,
+        Uri.parse('https://proxy.example/s/session1/master.m3u8'),
+      );
+      expect(state.startPositionSeconds, 320);
+      expect(state.preferredAudioLang, 'it');
+      expect(state.showSubtitles, isFalse);
+      expect(state.preferredSubtitleLang, 'en');
       expect(state.durationSeconds, 139 * 60);
+      verify(
+        () => manifestResolver.resolve(
+          baseUrl: 'https://proxy.example',
+          type: 'movie',
+          tmdbId: '550',
+          season: null,
+          episode: null,
+          lang: 'it',
+        ),
+      ).called(1);
     },
   );
 
   test(
-    'fails with StreamingFailure when movieSite address is missing',
+    'fails with StreamingFailure when webManifestProxy address is missing',
     () async {
       when(
         () => tmdb.getMediaDetails('550', 'movie'),
@@ -226,110 +261,154 @@ void main() {
     },
   );
 
-  test('syncs progress on timeupdate > 15s, pause, and ended', () async {
-    when(
-      () => tmdb.getMediaDetails('550', 'movie'),
-    ).thenAnswer((_) async => sampleMovie);
+  test(
+    'syncs progress on timeupdate > 15s, pause, seeked, ended, and flush',
+    () async {
+      when(
+        () => tmdb.getMediaDetails('550', 'movie'),
+      ).thenAnswer((_) async => sampleMovie);
 
-    final container = makeContainer();
-    const params = PlayerParams('550', 'movie');
-    await waitForData(container, params);
-    final notifier = container.read(
-      webPlayerControllerProvider(params).notifier,
-    );
+      final container = makeContainer();
+      const params = PlayerParams('550', 'movie');
+      await waitForData(container, params);
+      final notifier = container.read(
+        webPlayerControllerProvider(params).notifier,
+      );
 
-    // Small update: should not trigger a save yet.
-    notifier.handleEmbedEvent(
-      const WebEmbedEvent(
-        type: WebEmbedEventType.timeupdate,
-        currentTime: 10,
-        duration: 1200,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    verifyNever(
-      () => progressRepo.updateProgress(
-        userId: any(named: 'userId'),
-        media: any(named: 'media'),
-        progressSeconds: any(named: 'progressSeconds'),
-        totalDuration: any(named: 'totalDuration'),
-        season: any(named: 'season'),
-        episode: any(named: 'episode'),
-        series: any(named: 'series'),
-        actualSecondsWatched: any(named: 'actualSecondsWatched'),
-        initialPosition: any(named: 'initialPosition'),
-      ),
-    );
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.timeupdate,
+          positionSeconds: 10,
+          durationSeconds: 1200,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verifyNever(
+        () => progressRepo.updateProgress(
+          userId: any(named: 'userId'),
+          media: any(named: 'media'),
+          progressSeconds: any(named: 'progressSeconds'),
+          totalDuration: any(named: 'totalDuration'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          series: any(named: 'series'),
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      );
 
-    // > 15s delta triggers a save.
-    notifier.handleEmbedEvent(
-      const WebEmbedEvent(
-        type: WebEmbedEventType.timeupdate,
-        currentTime: 20,
-        duration: 1200,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    verify(
-      () => progressRepo.updateProgress(
-        userId: 'user-1',
-        media: any(named: 'media'),
-        progressSeconds: 20,
-        totalDuration: 1200,
-        season: null,
-        episode: null,
-        series: null,
-        actualSecondsWatched: any(named: 'actualSecondsWatched'),
-        initialPosition: 0,
-      ),
-    ).called(1);
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.timeupdate,
+          positionSeconds: 20,
+          durationSeconds: 1200,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verify(
+        () => progressRepo.updateProgress(
+          userId: 'user-1',
+          media: any(named: 'media'),
+          progressSeconds: 20,
+          totalDuration: 1200,
+          season: null,
+          episode: null,
+          series: null,
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: 0,
+        ),
+      ).called(1);
 
-    // Pause saves immediately when position changed.
-    notifier.handleEmbedEvent(
-      const WebEmbedEvent(
-        type: WebEmbedEventType.pause,
-        currentTime: 25,
-        duration: 1200,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    verify(
-      () => progressRepo.updateProgress(
-        userId: 'user-1',
-        media: any(named: 'media'),
-        progressSeconds: 25,
-        totalDuration: 1200,
-        season: null,
-        episode: null,
-        series: null,
-        actualSecondsWatched: any(named: 'actualSecondsWatched'),
-        initialPosition: 0,
-      ),
-    ).called(1);
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.pause,
+          positionSeconds: 25,
+          durationSeconds: 1200,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verify(
+        () => progressRepo.updateProgress(
+          userId: 'user-1',
+          media: any(named: 'media'),
+          progressSeconds: 25,
+          totalDuration: 1200,
+          season: null,
+          episode: null,
+          series: null,
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: 0,
+        ),
+      ).called(1);
 
-    // Ended saves at full duration.
-    notifier.handleEmbedEvent(
-      const WebEmbedEvent(
-        type: WebEmbedEventType.ended,
-        currentTime: 1198,
-        duration: 1200,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    verify(
-      () => progressRepo.updateProgress(
-        userId: 'user-1',
-        media: any(named: 'media'),
-        progressSeconds: 1200,
-        totalDuration: 1200,
-        season: null,
-        episode: null,
-        series: null,
-        actualSecondsWatched: any(named: 'actualSecondsWatched'),
-        initialPosition: 0,
-      ),
-    ).called(1);
-  });
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.seeked,
+          positionSeconds: 100,
+          durationSeconds: 1200,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verify(
+        () => progressRepo.updateProgress(
+          userId: 'user-1',
+          media: any(named: 'media'),
+          progressSeconds: 100,
+          totalDuration: 1200,
+          season: null,
+          episode: null,
+          series: null,
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: 0,
+        ),
+      ).called(1);
+
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.timeupdate,
+          positionSeconds: 105,
+          durationSeconds: 1200,
+        ),
+      );
+      notifier.flushProgress();
+      await Future<void>.delayed(Duration.zero);
+      verify(
+        () => progressRepo.updateProgress(
+          userId: 'user-1',
+          media: any(named: 'media'),
+          progressSeconds: 105,
+          totalDuration: 1200,
+          season: null,
+          episode: null,
+          series: null,
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: 0,
+        ),
+      ).called(1);
+
+      notifier.handlePlaybackEvent(
+        const WebPlaybackEvent(
+          type: WebPlaybackEventType.ended,
+          positionSeconds: 1198,
+          durationSeconds: 1200,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verify(
+        () => progressRepo.updateProgress(
+          userId: 'user-1',
+          media: any(named: 'media'),
+          progressSeconds: 1200,
+          totalDuration: 1200,
+          season: null,
+          episode: null,
+          series: null,
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: 0,
+        ),
+      ).called(1);
+    },
+  );
 
   test('resolves next episode and marks current watched past 50%', () async {
     when(
@@ -361,16 +440,15 @@ void main() {
     expect(state.nextEpisode?.season, 1);
     expect(state.nextEpisode?.episode, 2);
     expect(state.nextEpisode?.title, 'Second');
-    expect(state.subtitle, 'S1 E1 • Pilot');
 
     final notifier = container.read(
       webPlayerControllerProvider(params).notifier,
     );
-    notifier.handleEmbedEvent(
-      const WebEmbedEvent(
-        type: WebEmbedEventType.timeupdate,
-        currentTime: 1800,
-        duration: 3000,
+    notifier.handlePlaybackEvent(
+      const WebPlaybackEvent(
+        type: WebPlaybackEventType.timeupdate,
+        positionSeconds: 1800,
+        durationSeconds: 3000,
       ),
     );
     final errorMessage = await notifier.completeAndRetireForNextEpisode();
@@ -387,8 +465,25 @@ void main() {
     ).called(1);
   });
 
+  test('reportPlaybackError transitions controller to error state', () async {
+    when(
+      () => tmdb.getMediaDetails('550', 'movie'),
+    ).thenAnswer((_) async => sampleMovie);
+
+    final container = makeContainer();
+    const params = PlayerParams('550', 'movie');
+    await waitForData(container, params);
+
+    container
+        .read(webPlayerControllerProvider(params).notifier)
+        .reportPlaybackError(const StreamingFailure('HLS failed'));
+    final state = container.read(webPlayerControllerProvider(params));
+    expect(state.hasError, isTrue);
+    expect(state.error, isA<StreamingFailure>());
+  });
+
   test(
-    'builds YouTube embed state without querying server addresses',
+    'builds YouTube embed state without querying server addresses or proxy',
     () async {
       final container = makeContainer(addresses: ServerAddresses.empty);
       const params = PlayerParams(
@@ -400,8 +495,18 @@ void main() {
 
       expect(state.isYouTube, isTrue);
       expect(state.title, 'Official Trailer');
-      expect(state.embedUrl.host, 'www.youtube-nocookie.com');
-      expect(state.embedUrl.path, '/embed/dQw4w9WgXcQ');
+      expect(state.youtubeEmbedUrl?.host, 'www.youtube-nocookie.com');
+      expect(state.youtubeEmbedUrl?.path, '/embed/dQw4w9WgXcQ');
+      verifyNever(
+        () => manifestResolver.resolve(
+          baseUrl: any(named: 'baseUrl'),
+          type: any(named: 'type'),
+          tmdbId: any(named: 'tmdbId'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          lang: any(named: 'lang'),
+        ),
+      );
     },
   );
 }

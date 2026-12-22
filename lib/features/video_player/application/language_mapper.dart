@@ -197,15 +197,26 @@ class LanguageMapper {
     unicode: true,
   );
 
+  /// Detects whether a subtitle track is forced, CC/SDH, or full from its
+  /// metadata flag, title, and language.
+  static SubtitleKind detectSubtitleKind({
+    String? title,
+    String? language,
+    bool forced = false,
+  }) {
+    if (forced) return SubtitleKind.forced;
+    final words = '${title ?? ''} ${language ?? ''}';
+    if (_forcedWords.hasMatch(words)) return SubtitleKind.forced;
+    if (_ccWords.hasMatch(words)) return SubtitleKind.cc;
+    return SubtitleKind.full;
+  }
+
   /// What [track] holds: [flagged] is what the file itself says (read from
   /// the engine), else the title's words decide.
   static SubtitleKind subtitleKind(dynamic track, {SubtitleKind? flagged}) {
     if (flagged != null && flagged != SubtitleKind.full) return flagged;
     if (track is! SubtitleTrack) return SubtitleKind.full;
-    final words = '${track.title ?? ''} ${track.language ?? ''}';
-    if (_forcedWords.hasMatch(words)) return SubtitleKind.forced;
-    if (_ccWords.hasMatch(words)) return SubtitleKind.cc;
-    return SubtitleKind.full;
+    return detectSubtitleKind(title: track.title, language: track.language);
   }
 
   static final _punctuation = RegExp(r'[\s\p{P}\p{S}\d]+', unicode: true);

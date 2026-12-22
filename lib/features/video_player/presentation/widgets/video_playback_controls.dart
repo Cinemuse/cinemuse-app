@@ -11,16 +11,18 @@ import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 
 /// Bottom-row playback controls for the VOD video player.
 class VideoPlaybackControls extends ConsumerStatefulWidget {
-  final CinemaPlayerState playerState;
+  final CinemaPlayerState? playerState;
+  final bool? isPlaying;
   final PlaybackControlActions actions;
   final bool compact;
 
   const VideoPlaybackControls({
     super.key,
-    required this.playerState,
+    this.playerState,
+    this.isPlaying,
     required this.actions,
     this.compact = false,
-  });
+  }) : assert(playerState != null || isPlaying != null);
 
   @override
   ConsumerState<VideoPlaybackControls> createState() =>
@@ -88,10 +90,16 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
   @override
   Widget build(BuildContext context) {
     final l10n = ref.watch(localizationsProvider);
-    final isCasting = widget.playerState.isCasting;
+    final isCasting = widget.playerState?.isCasting ?? false;
 
     final onSettings = widget.actions.onSettingsPressed;
+    final onTracks =
+        widget.actions.onTracksPressed ??
+        (onSettings != null
+            ? () => onSettings(PlayerSettingsKind.tracks)
+            : null);
     final hasSettings = onSettings != null;
+    final hasTracks = onTracks != null;
     final hasNext = widget.actions.onNextEpisode != null;
     final hasGuide = widget.actions.onOpenChannelGuide != null;
     final onCast = widget.actions.onCastPressed;
@@ -293,20 +301,31 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
 
     final forwardNextNode = hasSettings
         ? _settingsFocusNode
-        : (hasNext ? _nextEpisodeFocusNode : (castNode ?? fullscreenNode));
+        : (hasTracks
+              ? _tracksFocusNode
+              : (hasNext
+                    ? _nextEpisodeFocusNode
+                    : (castNode ?? fullscreenNode)));
+    final tracksPrevNode = hasSettings ? _settingsFocusNode : _forwardFocusNode;
     final tracksNextNode = hasNext
         ? _nextEpisodeFocusNode
         : (castNode ?? fullscreenNode);
-    final nextPrevNode = hasSettings ? _tracksFocusNode : _forwardFocusNode;
+    final nextPrevNode = hasTracks
+        ? _tracksFocusNode
+        : (hasSettings ? _settingsFocusNode : _forwardFocusNode);
     final nextNextNode = castNode ?? fullscreenNode;
     final castPrevNode = hasNext
         ? _nextEpisodeFocusNode
-        : (hasSettings ? _tracksFocusNode : _forwardFocusNode);
+        : (hasTracks
+              ? _tracksFocusNode
+              : (hasSettings ? _settingsFocusNode : _forwardFocusNode));
     final fullscreenPrevNode = hasCast
         ? _castFocusNode
         : (hasNext
               ? _nextEpisodeFocusNode
-              : (hasSettings ? _tracksFocusNode : _forwardFocusNode));
+              : (hasTracks
+                    ? _tracksFocusNode
+                    : (hasSettings ? _settingsFocusNode : _forwardFocusNode)));
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -355,21 +374,20 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
               onKeyEvent: (node, event) => _handleKey(
                 event,
                 prev: _forwardFocusNode,
-                next: _tracksFocusNode,
+                next: hasTracks ? _tracksFocusNode : tracksNextNode,
               ),
               onTap: () => onSettings(PlayerSettingsKind.source),
             ),
             const SizedBox(width: 4),
+          ],
+          if (hasTracks) ...[
             _buildControlButton(
               icon: Icons.subtitles_rounded,
               tooltip: l10n.playerTracks,
               focusNode: _tracksFocusNode,
-              onKeyEvent: (node, event) => _handleKey(
-                event,
-                prev: _settingsFocusNode,
-                next: tracksNextNode,
-              ),
-              onTap: () => onSettings(PlayerSettingsKind.tracks),
+              onKeyEvent: (node, event) =>
+                  _handleKey(event, prev: tracksPrevNode, next: tracksNextNode),
+              onTap: onTracks,
             ),
             const SizedBox(width: 4),
           ],
@@ -447,7 +465,21 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
         ? _prevChannelFocusNode
         : _rewindFocusNode;
     final nextNode = _stopFocusNode;
-    final cast = widget.playerState.cast;
+    final fixedIsPlaying = widget.isPlaying;
+    if (fixedIsPlaying != null) {
+      return _buildControlButton(
+        icon: fixedIsPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+        tooltip: fixedIsPlaying ? l10n.playerPause : l10n.playerPlay,
+        focusNode: _effectivePlayPauseFocusNode,
+        autofocus: true,
+        iconSize: 28,
+        buttonSize: 42,
+        onKeyEvent: (node, event) =>
+            _handleKey(event, prev: prevNode, next: nextNode),
+        onTap: widget.actions.onTogglePlayPause,
+      );
+    }
+    final cast = widget.playerState!.cast;
     if (cast != null) {
       if (cast.isConnecting) {
         return DpadFocusable(
@@ -499,7 +531,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
         onTap: widget.actions.onTogglePlayPause,
       );
     }
-    final player = widget.playerState.controller.player;
+    final player = widget.playerState!.controller.player;
     return StreamBuilder<bool>(
       stream: player.stream.playing,
       initialData: player.state.playing,

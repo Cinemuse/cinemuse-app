@@ -31,10 +31,27 @@ class PlayerSeekCoordinator {
     required VoidCallback onUpdate,
     VoidCallback? onHover,
     bool showControls = true,
+  }) => performSkip(
+    currentPosition: player.state.position,
+    duration: player.state.duration,
+    onSeek: onSeek,
+    forward: forward,
+    onUpdate: onUpdate,
+    onHover: onHover,
+    showControls: showControls,
+  );
+
+  void performSkip({
+    required Duration currentPosition,
+    required Duration duration,
+    required void Function(Duration target) onSeek,
+    required bool forward,
+    required VoidCallback onUpdate,
+    VoidCallback? onHover,
+    bool showControls = true,
   }) {
     showSeekFeedback(forward: forward, onUpdate: onUpdate);
-    final currentPos = _virtualPosition ?? player.state.position;
-    final duration = player.state.duration;
+    final currentPos = _virtualPosition ?? currentPosition;
     final target = Duration(
       seconds: (currentPos.inSeconds + (forward ? 10 : -10)).clamp(
         0,
