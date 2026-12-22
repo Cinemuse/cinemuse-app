@@ -22,9 +22,10 @@ class CustomizationSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final isAnimeSplit = ref.watch(
-      settingsProvider.select((s) => s.splitAnimePreferences),
-    );
+    final supportsNative = PlatformInfo.supportsNativePlayer;
+    final isAnimeSplit =
+        supportsNative &&
+        ref.watch(settingsProvider.select((s) => s.splitAnimePreferences));
 
     return SettingsSection(
       title: l10n.settingsCustomization,
@@ -33,7 +34,7 @@ class CustomizationSettings extends ConsumerWidget {
         const _AppLanguageCard(),
         const _PlaybackCard(),
         if (isAnimeSplit) const _AnimeSection(),
-        const _SubtitleAppearanceSection(),
+        if (supportsNative) const _SubtitleAppearanceSection(),
       ],
     );
   }
@@ -135,6 +136,7 @@ class _PlaybackCard extends ConsumerWidget {
     final save = settingsSaver(context, ref);
     final l10n = AppLocalizations.of(context)!;
     final userSettings = ref.watch(settingsProvider);
+    final supportsNative = PlatformInfo.supportsNativePlayer;
     final maxResolution = ref.watch(
       localSettingsProvider.select((s) => s.maxResolution),
     );
@@ -145,49 +147,53 @@ class _PlaybackCard extends ConsumerWidget {
           label: l10n.settingsAudioLanguage,
           description: l10n.settingsAudioLanguageDesc,
           icon: Icons.audiotrack,
+          showDivider: supportsNative,
           value: userSettings.playerLanguage,
           choices: settingsLanguageChoices(l10n),
           onChanged: (lang) => save((s) => s.copyWith(playerLanguage: lang)),
         ),
-        SettingsToggleTile(
-          label: l10n.settingsShowSubtitles,
-          description: l10n.settingsShowSubtitlesDesc,
-          icon: Icons.subtitles,
-          value: userSettings.showSubtitles,
-          onChanged: (val) => save((s) => s.copyWith(showSubtitles: val)),
-        ),
-        if (userSettings.showSubtitles)
-          SettingsChoiceTile<String>(
-            label: l10n.settingsSubtitleLanguage,
-            description: l10n.settingsSubtitleLanguageDesc,
-            icon: Icons.translate,
-            value: userSettings.subtitleLanguage,
-            choices: settingsLanguageChoices(l10n),
-            onChanged: (lang) =>
-                save((s) => s.copyWith(subtitleLanguage: lang)),
+        if (supportsNative) ...[
+          SettingsToggleTile(
+            label: l10n.settingsShowSubtitles,
+            description: l10n.settingsShowSubtitlesDesc,
+            icon: Icons.subtitles,
+            value: userSettings.showSubtitles,
+            onChanged: (val) => save((s) => s.copyWith(showSubtitles: val)),
           ),
-        SettingsToggleTile(
-          label: l10n.settingsSplitAnimePreferences,
-          description: l10n.settingsSplitAnimePreferencesDesc,
-          icon: Icons.auto_awesome,
-          showDivider: userSettings.splitAnimePreferences,
-          value: userSettings.splitAnimePreferences,
-          onChanged: (val) =>
-              save((s) => s.copyWith(splitAnimePreferences: val)),
-        ),
-        SettingsChoiceTile<VideoResolution>(
-          label: l10n.settingsMaxResolution,
-          description: l10n.settingsMaxResolutionDesc,
-          icon: Icons.hd,
-          showDivider: false,
-          value: maxResolution,
-          choices: [
-            for (final res in VideoResolution.values)
-              SettingsChoice(res, _resolutionLabel(res, l10n)),
-          ],
-          onChanged: (res) =>
-              ref.read(localSettingsProvider.notifier).updateMaxResolution(res),
-        ),
+          if (userSettings.showSubtitles)
+            SettingsChoiceTile<String>(
+              label: l10n.settingsSubtitleLanguage,
+              description: l10n.settingsSubtitleLanguageDesc,
+              icon: Icons.translate,
+              value: userSettings.subtitleLanguage,
+              choices: settingsLanguageChoices(l10n),
+              onChanged: (lang) =>
+                  save((s) => s.copyWith(subtitleLanguage: lang)),
+            ),
+          SettingsToggleTile(
+            label: l10n.settingsSplitAnimePreferences,
+            description: l10n.settingsSplitAnimePreferencesDesc,
+            icon: Icons.auto_awesome,
+            showDivider: userSettings.splitAnimePreferences,
+            value: userSettings.splitAnimePreferences,
+            onChanged: (val) =>
+                save((s) => s.copyWith(splitAnimePreferences: val)),
+          ),
+          SettingsChoiceTile<VideoResolution>(
+            label: l10n.settingsMaxResolution,
+            description: l10n.settingsMaxResolutionDesc,
+            icon: Icons.hd,
+            showDivider: false,
+            value: maxResolution,
+            choices: [
+              for (final res in VideoResolution.values)
+                SettingsChoice(res, _resolutionLabel(res, l10n)),
+            ],
+            onChanged: (res) => ref
+                .read(localSettingsProvider.notifier)
+                .updateMaxResolution(res),
+          ),
+        ],
       ],
     );
   }

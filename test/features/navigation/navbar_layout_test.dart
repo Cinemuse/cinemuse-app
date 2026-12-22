@@ -1,5 +1,7 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
 import 'package:cinemuse_app/features/navigation/presentation/navbar.dart';
 import 'package:cinemuse_app/features/navigation/presentation/window_buttons.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
@@ -216,4 +218,51 @@ void main() {
       });
     }
   }
+
+  testWidgets('Web hides Live TV tab from top and bottom navbars', (
+    tester,
+  ) async {
+    PlatformInfo.setWebForTesting(true);
+    addTearDown(() => PlatformInfo.setWebForTesting(null));
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    int? selectedTab;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          updatesShownProvider.overrideWithValue(false),
+          updateProvider.overrideWith(() => _FixedUpdateNotifier(null)),
+          appFullScreenProvider.overrideWith(
+            () => AppFullScreenNotifier(startsOn: false),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: AppNavbar(
+              currentIndex: 0,
+              isCompact: false,
+              onTap: (i) => selectedTab = i,
+            ),
+            bottomNavigationBar: AppBottomNavbar(
+              currentIndex: 0,
+              onTap: (i) => selectedTab = i,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live TV'), findsNothing);
+    expect(find.text('Library'), findsNWidgets(2));
+    await tester.tap(find.text('Library').first);
+    await tester.pump();
+    expect(selectedTab, 3);
+  });
 }

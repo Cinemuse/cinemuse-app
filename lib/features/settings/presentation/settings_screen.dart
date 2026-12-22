@@ -68,7 +68,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  for (final category in SettingsCategory.values)
+                  for (final category in SettingsCategory.visibleValues)
                     _CategoryRow(
                       category: category,
                       isHighlighted: _activeCategory == category && !isMobile,

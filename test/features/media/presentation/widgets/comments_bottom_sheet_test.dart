@@ -17,6 +17,7 @@ import 'package:cinemuse_app/features/media/presentation/widgets/own_review_edit
 import 'package:cinemuse_app/features/media/presentation/widgets/own_review_tile.dart';
 import 'package:cinemuse_app/features/profile/application/profile_providers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:cinemuse_app/l10n/app_localizations_it.dart';
@@ -1460,6 +1461,25 @@ void main() {
         final filter = tester.getRect(find.byIcon(Icons.layers_outlined));
         expect(filter.bottom, lessThan(button.top));
       });
+
+      testWidgets(
+        'Web hides external reviews and filters while keeping own review',
+        (tester) async {
+          PlatformInfo.setWebForTesting(true);
+          addTearDown(() => PlatformInfo.setWebForTesting(null));
+          when(() => reviews.get(any(), any())).thenAnswer((_) async => saved);
+
+          await openSheet(tester, size: const Size(390, 844));
+
+          expect(find.byIcon(Icons.layers_outlined), findsNothing);
+          expect(find.byIcon(Icons.sort), findsNothing);
+          expect(ownTile, findsOneWidget);
+          expect(editButton, findsOneWidget);
+          verifyNever(
+            () => comments.fetchComments(any(), page: any(named: 'page')),
+          );
+        },
+      );
     });
   });
 }

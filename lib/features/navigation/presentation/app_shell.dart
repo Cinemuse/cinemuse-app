@@ -36,17 +36,26 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  // In NavTab order.
+  // In NavTab order. Live TV stays a placeholder on Web so NavTab.profile keeps index 3.
   late final List<Widget> _screens =
       widget.tabsForTesting ??
-      const [HomeScreen(), ExploreScreen(), LiveTvScreen(), ProfileHub()];
+      [
+        const HomeScreen(),
+        const ExploreScreen(),
+        PlatformInfo.supportsLiveTv
+            ? const LiveTvScreen()
+            : const SizedBox.shrink(),
+        const ProfileHub(),
+      ];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Background sync for anime mappings
-      ref.read(animeMappingSyncServiceProvider).checkAndSync();
+      if (PlatformInfo.supportsNativePlayer) {
+        // Background sync for anime mappings
+        ref.read(animeMappingSyncServiceProvider).checkAndSync();
+      }
     });
   }
 

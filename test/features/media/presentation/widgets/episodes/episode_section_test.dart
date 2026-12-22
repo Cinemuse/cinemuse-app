@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/media/application/details_provider.dart';
 import 'package:cinemuse_app/features/media/data/watch_logs_repository.dart';
 import 'package:cinemuse_app/features/media/domain/episode_item.dart';
@@ -415,4 +416,33 @@ void main() {
       expect(dot, findsNothing);
     });
   }
+
+  testWidgets('Web hides episode comment buttons and cached stream checks', (
+    tester,
+  ) async {
+    PlatformInfo.setWebForTesting(true);
+    addTearDown(() => PlatformInfo.setWebForTesting(null));
+    when(
+      () => resolver.hasCachedStream(
+        any(),
+        any(),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+      ),
+    ).thenReturn(true);
+
+    await setWindow(tester, const Size(400, 900));
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.forum_outlined), findsNothing);
+    verifyNever(
+      () => resolver.hasCachedStream(
+        any(),
+        any(),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+      ),
+    );
+  });
 }

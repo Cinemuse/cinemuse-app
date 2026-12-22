@@ -67,32 +67,43 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
     super.dispose();
   }
 
+  List<int> get _tabIndices => [
+    NavTab.home,
+    NavTab.explore,
+    if (PlatformInfo.supportsLiveTv) NavTab.liveTv,
+    NavTab.profile,
+  ];
+
   void _focusActiveItem() {
     // The provider keeps this callback after the navbar is removed (Live TV
     // full window), and `ref` can't be used in dispose() to clear it (REV-55).
     if (!mounted) return;
-    final targetIndex = widget.currentIndex.clamp(0, 3);
-    if (targetIndex >= 0 && targetIndex < _pillFocusNodes.length) {
-      _pillFocusNodes[targetIndex].requestFocus();
+    final tabIndices = _tabIndices;
+    final activeSlot = tabIndices.indexOf(widget.currentIndex);
+    final targetSlot = (activeSlot == -1 ? 0 : activeSlot).clamp(
+      0,
+      tabIndices.length - 1,
+    );
+    if (targetSlot >= 0 && targetSlot < _pillFocusNodes.length) {
+      _pillFocusNodes[targetSlot].requestFocus();
     }
   }
 
-  KeyEventResult _handlePillKeyEvent(
-    int index,
-    FocusNode node,
-    KeyEvent event,
-  ) {
+  KeyEventResult _handlePillKeyEvent(int slot, FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
 
+    final tabIndices = _tabIndices;
+    final lastSlot = tabIndices.length + 1;
+
     if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      if (index > 0) _pillFocusNodes[index - 1].requestFocus();
+      if (slot > 0) _pillFocusNodes[slot - 1].requestFocus();
       return KeyEventResult.handled;
     }
 
     if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _pillFocusNodes.elementAtOrNull(index + 1)?.requestFocus();
+      if (slot < lastSlot) _pillFocusNodes[slot + 1].requestFocus();
       return KeyEventResult.handled;
     }
 
@@ -122,13 +133,13 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
         event.logicalKey == LogicalKeyboardKey.gameButtonA;
 
     if (isActivationKey) {
-      if (index >= 0 && index <= 3) {
-        widget.onTap(index);
+      if (slot >= 0 && slot < tabIndices.length) {
+        widget.onTap(tabIndices[slot]);
         return KeyEventResult.handled;
-      } else if (index == 4) {
+      } else if (slot == tabIndices.length) {
         widget.onSearchTap?.call();
         return KeyEventResult.handled;
-      } else if (index == 5) {
+      } else if (slot == tabIndices.length + 1) {
         widget.onSettingsTap?.call();
         return KeyEventResult.handled;
       }
@@ -237,12 +248,15 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
 
   Widget _buildPill(ThemeData theme) {
     final l10n = AppLocalizations.of(context)!;
-    final tabLabels = [
-      l10n.navHome,
-      l10n.navExplore,
-      l10n.navLiveTV,
-      l10n.navLibrary,
+    final tabs = [
+      (tabIndex: NavTab.home, label: l10n.navHome),
+      (tabIndex: NavTab.explore, label: l10n.navExplore),
+      if (PlatformInfo.supportsLiveTv)
+        (tabIndex: NavTab.liveTv, label: l10n.navLiveTV),
+      (tabIndex: NavTab.profile, label: l10n.navLibrary),
     ];
+    final searchSlot = tabs.length;
+    final settingsSlot = tabs.length + 1;
 
     return Container(
       decoration: BoxDecoration(
@@ -254,12 +268,12 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < tabLabels.length; i++) ...[
+          for (var i = 0; i < tabs.length; i++) ...[
             if (i > 0) const SizedBox(width: 4),
             _NavItem(
-              label: tabLabels[i],
-              isSelected: widget.currentIndex == i,
-              onTap: () => widget.onTap(i),
+              label: tabs[i].label,
+              isSelected: widget.currentIndex == tabs[i].tabIndex,
+              onTap: () => widget.onTap(tabs[i].tabIndex),
               focusNode: _pillFocusNodes[i],
               onKeyEvent: (node, event) => _handlePillKeyEvent(i, node, event),
             ),
@@ -269,8 +283,9 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
             icon: Icons.search,
             tooltip: l10n.navSearch,
             onTap: () => widget.onSearchTap?.call(),
-            focusNode: _pillFocusNodes[4],
-            onKeyEvent: (node, event) => _handlePillKeyEvent(4, node, event),
+            focusNode: _pillFocusNodes[searchSlot],
+            onKeyEvent: (node, event) =>
+                _handlePillKeyEvent(searchSlot, node, event),
           ),
           const SizedBox(width: 4),
           _NavIconButton(
@@ -278,8 +293,9 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
             tooltip: l10n.settingsTitle,
             onTap: () => widget.onSettingsTap?.call(),
             showsDot: ref.watch(hasUpdateProvider),
-            focusNode: _pillFocusNodes[5],
-            onKeyEvent: (node, event) => _handlePillKeyEvent(5, node, event),
+            focusNode: _pillFocusNodes[settingsSlot],
+            onKeyEvent: (node, event) =>
+                _handlePillKeyEvent(settingsSlot, node, event),
           ),
           const SizedBox(width: 12),
         ],

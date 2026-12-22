@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/customization_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/identity_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/info_update_settings.dart';
@@ -17,6 +18,16 @@ enum SettingsCategory {
   const SettingsCategory(this.icon);
 
   final IconData icon;
+
+  /// Categories supported on the current platform.
+  static List<SettingsCategory> get visibleValues => [
+    identity,
+    customization,
+    if (PlatformInfo.supportsLiveTv) liveTv,
+    if (PlatformInfo.supportsNativePlayer) integrations,
+    if (PlatformInfo.supportsSelfUpdate || PlatformInfo.hasWindowControls)
+      infoUpdates,
+  ];
 
   String label(AppLocalizations l10n) => switch (this) {
     identity => l10n.settingsIdentity,

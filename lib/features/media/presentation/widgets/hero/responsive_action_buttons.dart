@@ -1,5 +1,6 @@
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver_provider.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/hero/social_actions_group.dart';
@@ -66,6 +67,7 @@ class _ResponsiveActionButtonsState
   // Looked up on every build (a map lookup), so it never goes stale when
   // the card is reused for another episode or after playing (REV-208).
   bool get _hasCachedStream =>
+      PlatformInfo.supportsNativePlayer &&
       widget.mediaId.isNotEmpty &&
       ref
           .read(unifiedStreamResolverProvider)

@@ -1,6 +1,7 @@
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/error/error_mappers.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/media/application/details_provider.dart';
 import 'package:cinemuse_app/features/media/application/media_details_controller.dart';
 import 'package:cinemuse_app/features/media/domain/comments_repository.dart';
@@ -123,8 +124,10 @@ class EpisodeSection extends ConsumerWidget {
       episode: ep,
     );
 
-    void onShowComments(int s, int e) =>
-        _showEpisodeComments(context, tmdbId, s, e, l10n);
+    final void Function(int s, int e)? onShowComments =
+        PlatformInfo.supportsExternalReviews
+        ? (int s, int e) => _showEpisodeComments(context, tmdbId, s, e, l10n)
+        : null;
 
     final seasonSelectorWidget = SeasonSelector(
       seasons: seasonSummaries,
@@ -210,7 +213,7 @@ class EpisodeSection extends ConsumerWidget {
     )
     onShowMarkPrecedingModal,
     required void Function(int season, int ep) onViewHistory,
-    required void Function(int s, int e) onShowComments,
+    void Function(int s, int e)? onShowComments,
   }) {
     // One row for every state, so the season selector never moves to another
     // parent (focus loss, REV-204) and a missing season keeps it (REV-207).

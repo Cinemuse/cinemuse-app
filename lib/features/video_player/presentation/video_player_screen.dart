@@ -4,11 +4,13 @@ import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
 import 'package:cinemuse_app/core/error/error_mappers.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_snack_messages.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/web_video_player_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/resolving_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
@@ -28,7 +30,7 @@ import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
 
-class VideoPlayerScreen extends ConsumerStatefulWidget {
+class VideoPlayerScreen extends StatelessWidget {
   final String queryId;
   final String type;
   final int? season;
@@ -61,10 +63,65 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
+  Widget build(BuildContext context) {
+    if (!PlatformInfo.supportsNativePlayer) {
+      return WebVideoPlayerView(
+        queryId: queryId,
+        type: type,
+        season: season,
+        episode: episode,
+        episodeTitle: episodeTitle,
+        startPosition: startPosition,
+        loadingMessage: loadingMessage,
+      );
+    }
+    return _NativeVideoPlayerScreen(
+      queryId: queryId,
+      type: type,
+      season: season,
+      episode: episode,
+      episodeTitle: episodeTitle,
+      startPosition: startPosition,
+      loadingMessage: loadingMessage,
+      channel: channel,
+      resumeFullscreen: resumeFullscreen,
+      playerParams: playerParams,
+    );
+  }
 }
 
-class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
+class _NativeVideoPlayerScreen extends ConsumerStatefulWidget {
+  final String queryId;
+  final String type;
+  final int? season;
+  final int? episode;
+  final String? episodeTitle;
+  final int? startPosition;
+  final String? loadingMessage;
+  final Channel? channel;
+  final bool resumeFullscreen;
+  final PlayerParams? playerParams;
+
+  const _NativeVideoPlayerScreen({
+    required this.queryId,
+    required this.type,
+    this.season,
+    this.episode,
+    this.episodeTitle,
+    this.startPosition,
+    this.loadingMessage,
+    this.channel,
+    this.resumeFullscreen = false,
+    this.playerParams,
+  });
+
+  @override
+  ConsumerState<_NativeVideoPlayerScreen> createState() =>
+      _NativeVideoPlayerScreenState();
+}
+
+class _NativeVideoPlayerScreenState
+    extends ConsumerState<_NativeVideoPlayerScreen> {
   bool _settingsOpen = false;
 
   /// The tracks panel opens again on the last tab used.
@@ -440,7 +497,6 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 /// only the top page left the old player open below, and Back or Stop came
 /// back to it. The pages over it are removed, not closed: the full screen
 /// page would take the screen out of full screen as it closed.
-@visibleForTesting
 void replacePlayer(
   NavigatorState navigator,
   Route<dynamic>? player,

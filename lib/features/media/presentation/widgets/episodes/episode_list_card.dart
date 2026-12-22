@@ -2,6 +2,7 @@ import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/streaming/unified_stream_resolver_provider.dart';
 import 'package:cinemuse_app/features/media/domain/episode_item.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/episodes/episode_menu.dart';
@@ -62,14 +63,16 @@ class _EpisodeListCardState extends ConsumerState<EpisodeListCard> {
 
   // Looked up on every build (a map lookup), so it never goes stale when
   // the card is reused for another episode or after playing (REV-208).
-  bool get _hasCachedStream => ref
-      .read(unifiedStreamResolverProvider)
-      .hasCachedStream(
-        widget.mediaId,
-        'tv',
-        season: widget.seasonNumber,
-        episode: _epNumber,
-      );
+  bool get _hasCachedStream =>
+      PlatformInfo.supportsNativePlayer &&
+      ref
+          .read(unifiedStreamResolverProvider)
+          .hasCachedStream(
+            widget.mediaId,
+            'tv',
+            season: widget.seasonNumber,
+            episode: _epNumber,
+          );
 
   void _clearCache() {
     final l10n = AppLocalizations.of(context)!;

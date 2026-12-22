@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
@@ -48,12 +49,13 @@ class AppBottomNavbar extends StatelessWidget {
             isSelected: currentIndex == 1,
             onTap: () => onTap(1),
           ),
-          _BottomNavItem(
-            icon: currentIndex == 2 ? Icons.live_tv : Icons.live_tv_outlined,
-            label: l10n.navLiveTV,
-            isSelected: currentIndex == 2,
-            onTap: () => onTap(2),
-          ),
+          if (PlatformInfo.supportsLiveTv)
+            _BottomNavItem(
+              icon: currentIndex == 2 ? Icons.live_tv : Icons.live_tv_outlined,
+              label: l10n.navLiveTV,
+              isSelected: currentIndex == 2,
+              onTap: () => onTap(2),
+            ),
           _BottomNavItem(
             icon: currentIndex == 3
                 ? Icons.video_library

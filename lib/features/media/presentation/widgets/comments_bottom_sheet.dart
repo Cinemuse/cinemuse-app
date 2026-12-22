@@ -1,6 +1,7 @@
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -146,6 +147,7 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
   }
 
   void _onScroll() {
+    if (!PlatformInfo.supportsExternalReviews) return;
     if (!_scrollController.hasClients) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
@@ -258,11 +260,15 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final state = ref.watch(commentsProvider(widget.request));
+    final supportsExternal = PlatformInfo.supportsExternalReviews;
+    final state = supportsExternal
+        ? ref.watch(commentsProvider(widget.request))
+        : const CommentsState(isLoading: false);
     // The series review site's name comes from the server's list.
-    final seriesSite =
-        (ref.watch(serverAddressesProvider).value ?? ServerAddresses.empty)
-            .name(ServerAddress.reviews);
+    final seriesSite = supportsExternal
+        ? (ref.watch(serverAddressesProvider).value ?? ServerAddresses.empty)
+              .name(ServerAddress.reviews)
+        : '';
     final ratedTitle = _ratedTitle;
     // Watched even while the editor is open, so it isn't read again after.
     final ownReview = ratedTitle == null
@@ -325,7 +331,9 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
                             const SizedBox(height: 16),
                             ownReviewAction,
                           ],
-                          if (!state.isLoading && state.hasAnyComments) ...[
+                          if (supportsExternal &&
+                              !state.isLoading &&
+                              state.hasAnyComments) ...[
                             const SizedBox(height: 16),
                             Row(
                               children: [
@@ -343,7 +351,9 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
                                 l10n.detailsTvTimeComments,
                                 style: DesktopTypography.sectionHeader,
                               ),
-                              if (!state.isLoading && state.hasAnyComments)
+                              if (supportsExternal &&
+                                  !state.isLoading &&
+                                  state.hasAnyComments)
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -384,6 +394,14 @@ class _CommentsBottomSheetState extends ConsumerState<CommentsBottomSheet> {
     OwnReview? ownReview,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    if (!PlatformInfo.supportsExternalReviews) {
+      if (ownReview == null) return const SizedBox.shrink();
+      return ListView(
+        controller: _scrollController,
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [OwnReviewTile(review: ownReview)],
+      );
+    }
 
     final comments = state.comments;
     // Shown when the list can't reach the scroll trigger (empty or short

@@ -6,6 +6,7 @@ import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
 
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/data/live_tv_repository.dart';
@@ -706,5 +707,27 @@ void main() {
         expect(await stopsWithoutRing(tester), isEmpty);
       });
     }
+
+    testWidgets(
+      'Web hides Live TV, Integrations, Info & Updates, and native playback rows',
+      (tester) async {
+        PlatformInfo.setWebForTesting(true);
+        addTearDown(() => PlatformInfo.setWebForTesting(null));
+
+        await openCategory(tester, l10n.settingsCustomization);
+
+        expect(find.text(l10n.settingsLiveTv), findsNothing);
+        expect(find.text(l10n.settingsIntegrations), findsNothing);
+        expect(find.text(l10n.settingsInfoUpdates), findsNothing);
+
+        expect(find.text(l10n.settingsAppLanguage), findsOneWidget);
+        expect(find.text(l10n.settingsWatchRegion), findsOneWidget);
+        expect(find.text(l10n.settingsAudioLanguage), findsOneWidget);
+        expect(find.text(l10n.settingsShowSubtitles), findsNothing);
+        expect(find.text(l10n.settingsSplitAnimePreferences), findsNothing);
+        expect(find.text(l10n.settingsMaxResolution), findsNothing);
+        expect(find.text(l10n.playerSubtitleAppearance), findsNothing);
+      },
+    );
   });
 }

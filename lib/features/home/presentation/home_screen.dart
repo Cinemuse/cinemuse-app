@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/home/application/home_providers.dart';
 import 'package:cinemuse_app/features/profile/application/title_marks_provider.dart';
 import 'package:cinemuse_app/features/home/presentation/widgets/continue_watching_row.dart';
@@ -102,7 +103,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onRefresh: () async {
           await refreshUserData(context, ref);
 
-          ref.invalidate(sportScheduleProvider);
+          if (PlatformInfo.supportsLiveTv) {
+            ref.invalidate(sportScheduleProvider);
+          }
           ref.invalidate(trendingProvider);
           ref.invalidate(moviesInTheatersProvider);
           ref.invalidate(newMoviesOnStreamingProvider);
@@ -147,7 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const RepaintBoundary(child: ContinueWatchingRow()),
 
                     // Sports Schedule (online only, like the TMDB rows)
-                    if (!isOffline)
+                    if (!isOffline && PlatformInfo.supportsLiveTv)
                       const RepaintBoundary(child: SportScheduleRow()),
 
                     // Pinned Lists & Collections

@@ -51,6 +51,8 @@ dependencies:
   crypto: ^3.0.7
   xml: ^6.6.1
   js_interpreter: ^0.0.5
+  pointer_interceptor: ^0.10.1+2
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
