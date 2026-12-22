@@ -1,9 +1,8 @@
 import 'package:cinemuse_app/core/utils/app_logger.dart';
-import 'dart:io';
 import 'package:cinemuse_app/features/streaming/subtitles/external_subtitle.dart';
+import 'package:cinemuse_app/features/streaming/subtitles/opensubtitles_http_adapter.dart';
 import 'package:cinemuse_app/features/streaming/subtitles/subtitle_provider.dart';
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 
 /// Subtitle provider backed by the OpenSubtitles.com REST API (v1).
@@ -29,12 +28,7 @@ class OpenSubtitlesProvider implements SubtitleProvider {
           validateStatus: (status) => true,
         ),
       ) {
-    // Set User-Agent at the transport level so dart:io doesn't override it
-    (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
-      final client = HttpClient();
-      client.userAgent = _userAgent;
-      return client;
-    };
+    configureOpenSubtitlesUserAgent(_dio, _userAgent);
   }
 
   /// Closes the HTTP client. Requests already running still finish.

@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
-import 'dart:io' as io;
 
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
 import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
 import 'package:flutter/foundation.dart';
@@ -35,10 +35,10 @@ class PlayerEngineConfigurator {
       player,
       configuration: VideoControllerConfiguration(
         hwdec: hardwareDecoding(
-          isAndroid: io.Platform.isAndroid,
-          isLinux: io.Platform.isLinux,
+          isAndroid: PlatformInfo.isAndroid,
+          isLinux: PlatformInfo.isLinux,
         ),
-        vo: io.Platform.isAndroid ? 'gpu' : null,
+        vo: PlatformInfo.isAndroid ? 'gpu' : null,
         enableHardwareAcceleration: true,
       ),
     );
@@ -141,7 +141,7 @@ class PlayerEngineConfigurator {
       // ── Hardware Decoding & Rendering ─────────────────────────────────────
       // vd-lavc-dr: Zero-copy direct rendering from decoder to GPU texture.
       // On Linux, use 'auto' to avoid stalls on non-accelerated codecs (e.g. HEVC).
-      if (!io.Platform.isLinux) {
+      if (!PlatformInfo.isLinux) {
         mpv.setProperty('vd-lavc-dr', 'yes');
       } else {
         mpv.setProperty('vd-lavc-dr', 'auto');
@@ -151,13 +151,13 @@ class PlayerEngineConfigurator {
       }
       mpv.setProperty('vd-lavc-threads', '0'); // Auto-pick optimal thread count
 
-      final isMobile = io.Platform.isAndroid;
+      final isMobile = PlatformInfo.isAndroid;
 
       // ── Video Sync & Smoothness ───────────────────────────────────────────
       // display-resample: syncs to the monitor's refresh rate, eliminates judder.
       // We disable this on Linux/WSL and mobile platforms as it can cause crashes
       // or heavy frame pacing/decoding latency on mobile SoCs.
-      if (!io.Platform.isLinux && !isMobile) {
+      if (!PlatformInfo.isLinux && !isMobile) {
         mpv.setProperty('video-sync', 'display-resample');
 
         // Interpolation to smooth out frame pacing (reduces judder on 24fps content).
@@ -199,7 +199,7 @@ class PlayerEngineConfigurator {
       mpv.setProperty('audio-fallback-to-null', 'yes');
 
       // Audio output on Linux
-      if (io.Platform.isLinux) {
+      if (PlatformInfo.isLinux) {
         mpv.setProperty('ao', 'pulse,alsa');
       }
 
@@ -212,7 +212,7 @@ class PlayerEngineConfigurator {
       // normally blends subtitles *after* GPU output, which silently fails with d3d11va.
       // 'blend-subtitles: video' forces compositing at decode time (before hardware upload).
       // Only set on Windows: on Linux OpenGL/EGL this forces heavy CPU compositing.
-      if (io.Platform.isWindows) {
+      if (PlatformInfo.isWindows) {
         mpv.setProperty('blend-subtitles', 'video');
       }
     } catch (e, st) {

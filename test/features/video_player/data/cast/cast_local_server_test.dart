@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cinemuse_app/features/video_player/data/cast/cast_local_server.dart';
+import 'package:cinemuse_app/features/video_player/data/cast/cast_local_server_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

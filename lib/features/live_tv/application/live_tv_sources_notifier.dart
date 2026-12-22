@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,12 +78,12 @@ abstract class LiveTvSourcesNotifier<T extends LiveTvSource>
     await _update([...state, source]);
   }
 
-  /// Copies the picked file into the app's playlist folder and adds it.
-  /// Throws an [AppFailure] if the copy or the save fails (REV-136).
-  Future<void> addLocalFile(File source) async {
-    final File copy;
+  /// Copies the picked file at [sourcePath] into the app's playlist folder and
+  /// adds it. Throws an [AppFailure] if the copy or the save fails (REV-136).
+  Future<void> addLocalFile(String sourcePath) async {
+    final String storedName;
     try {
-      copy = await LocalPlaylistStorage.copyPlaylistFile(source);
+      storedName = await LocalPlaylistStorage.copyPlaylistPath(sourcePath);
     } catch (e, s) {
       throw UnknownFailure(
         'Could not copy the picked file',
@@ -92,12 +91,10 @@ abstract class LiveTvSourcesNotifier<T extends LiveTvSource>
         stackTrace: s,
       );
     }
-    await add(
-      fromLocalFile(
-        source.uri.pathSegments.last,
-        copy.uri.pathSegments.last, // basename only
-      ),
-    );
+    final fileName = Uri.file(sourcePath).pathSegments.isNotEmpty
+        ? Uri.file(sourcePath).pathSegments.last
+        : sourcePath;
+    await add(fromLocalFile(fileName, storedName));
   }
 
   /// Removes the entry at once; the Cinemuse entry stays. If [undone] ends

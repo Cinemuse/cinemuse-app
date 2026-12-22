@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:flutter/services.dart';
 
 /// Bridges active Cast playback to the Android `CastMediaService` foreground
@@ -33,7 +33,7 @@ class CastSessionBridge {
 
   CastSessionBridge({MethodChannel? channel, bool? isSupported})
     : _channel = channel ?? const MethodChannel(channelName),
-      isSupported = isSupported ?? Platform.isAndroid {
+      isSupported = isSupported ?? PlatformInfo.isAndroid {
     if (this.isSupported) {
       _channel.setMethodCallHandler(_handleCall);
     }

@@ -1,10 +1,10 @@
 import 'dart:developer' as developer;
-import 'dart:io' show Platform;
 import 'dart:ui' show Rect;
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_ops.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:window_manager/window_manager.dart';
 
 /// Coordinates fullscreen transitions, desktop window positioning, and maximizing/unmaximizing
 /// across Windows, Linux, and other platforms without polluting UI widgets.
@@ -45,19 +45,19 @@ class PlayerWindowCoordinator {
       await _restoreWindow();
       return false;
     } else {
-      if (Platform.isWindows || Platform.isLinux) {
-        _wasMaximizedBeforeFullscreen = await windowManager.isMaximized();
+      if (PlatformInfo.hasWindowControls) {
+        _wasMaximizedBeforeFullscreen = await windowIsMaximized();
         developer.log(
           'Entering fullscreen. initiallyMaximized: $_wasMaximizedBeforeFullscreen',
           name: 'VideoPlayer.PlayerWindowCoordinator',
         );
         if (!_wasMaximizedBeforeFullscreen) {
-          _previousBounds = await windowManager.getBounds();
+          _previousBounds = await windowGetBounds();
           developer.log(
             'Saved bounds: $_previousBounds. Maximizing to trick WM.',
             name: 'VideoPlayer.PlayerWindowCoordinator',
           );
-          await windowManager.maximize();
+          await windowMaximize();
         }
       }
       await videoState.enterFullscreen();
@@ -97,18 +97,18 @@ class PlayerWindowCoordinator {
 
   /// Gives the window back the size it had before full screen.
   static Future<void> _restoreWindow() async {
-    if (!Platform.isWindows && !Platform.isLinux) return;
+    if (!PlatformInfo.hasWindowControls) return;
     if (!_wasMaximizedBeforeFullscreen) {
-      await windowManager.unmaximize();
+      await windowUnmaximize();
       if (_previousBounds != null) {
-        await windowManager.setBounds(_previousBounds!);
+        await windowSetBounds(_previousBounds!);
       }
     } else {
       developer.log(
         'Restoring maximized state',
         name: 'VideoPlayer.PlayerWindowCoordinator',
       );
-      await windowManager.maximize();
+      await windowMaximize();
     }
   }
 }

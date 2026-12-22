@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/core/utils/local_file_reader.dart';
 import 'package:cinemuse_app/core/utils/mime_resolver.dart';
 import 'package:cinemuse_app/features/settings/domain/subtitle_style.dart';
 import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
@@ -404,12 +404,11 @@ class CastHandler {
     final filePath = rawUrl.startsWith('file://')
         ? Uri.parse(rawUrl).toFilePath()
         : rawUrl;
-    final file = File(filePath);
-    if (!file.existsSync()) {
+    if (!localFileExists(filePath)) {
       return rawUrl;
     }
     final server = await _ensureLocalServer(targetHost);
-    return server.registerLocalManifest(file);
+    return server.registerLocalManifestPath(filePath);
   }
 
   Future<CastTrack?> _prepareExternalSubtitleUrl({

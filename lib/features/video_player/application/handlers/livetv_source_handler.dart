@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:cinemuse_app/core/services/system/free_memory_reader.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
@@ -44,7 +43,7 @@ class LiveTvSourceHandler {
 
   static LiveDevice _thisDevice() {
     if (PlatformInfo.isTV) return LiveDevice.tv;
-    return Platform.isAndroid ? LiveDevice.phone : LiveDevice.computer;
+    return PlatformInfo.isAndroid ? LiveDevice.phone : LiveDevice.computer;
   }
 
   void dispose() {

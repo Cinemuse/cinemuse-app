@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -234,7 +233,7 @@ class _SourceList<T extends LiveTvSource> extends ConsumerWidget {
 
     final path = result?.files.single.path;
     if (path == null || !context.mounted) return;
-    await _save(context, ref, (s) => s.addLocalFile(File(path)));
+    await _save(context, ref, (s) => s.addLocalFile(path));
   }
 }
 

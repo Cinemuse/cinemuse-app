@@ -51,7 +51,7 @@ class InfoUpdateSettings extends ConsumerWidget {
         if (hasUpdate && notes.isNotEmpty) _ReleaseNotesCard(notes: notes),
         // In full screen, or on a TV with a remote, there's no window
         // button to close it with.
-        if (PlatformInfo.isDesktop)
+        if (PlatformInfo.hasWindowControls)
           SettingsCard(
             children: [
               SettingsTile(

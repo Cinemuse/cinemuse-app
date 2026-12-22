@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -232,9 +232,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             // TV remote Back / gamepad B: same as the Android Back button.
             if (key == LogicalKeyboardKey.goBack ||
                 key == LogicalKeyboardKey.gameButtonB) {
-              _handleBack(
-                canExitApp: defaultTargetPlatform == TargetPlatform.android,
-              );
+              _handleBack(canExitApp: PlatformInfo.isAndroid);
               return KeyEventResult.handled;
             }
             return KeyEventResult.ignored;

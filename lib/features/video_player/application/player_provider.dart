@@ -137,10 +137,12 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
   Future<void> _initialize(Object session) async {
     if (!identical(_session, session)) return; // Closed before it started.
     try {
-      final certificates = await ref.read(certificateBundleFileProvider.future);
+      final certificateBundlePath = await ref.read(
+        certificateBundlePathProvider.future,
+      );
       if (!identical(_session, session)) return; // Closed while it waited.
       final engine = PlayerEngineConfigurator.createEngine(
-        certificateBundlePath: certificates.path,
+        certificateBundlePath: certificateBundlePath,
       );
       _player = engine.player;
       _controller = engine.controller;

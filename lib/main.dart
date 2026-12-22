@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io' as io;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,7 +24,7 @@ import 'package:stack_trace/stack_trace.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
 import 'package:cinemuse_app/core/presentation/intents.dart';
 import 'package:cinemuse_app/core/presentation/app_scroll_behavior.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:cinemuse_app/core/services/system/desktop_window_bootstrap.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
 import 'package:cinemuse_app/shared/widgets/back_key_release_guard.dart';
@@ -34,14 +32,15 @@ import 'package:cinemuse_app/shared/widgets/pointer_hiding_layer.dart';
 import 'package:cinemuse_app/shared/widgets/screen_scale.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/features/settings/application/local_settings_service.dart';
-import 'package:cinemuse_app/features/updates/data/linux_menu_entry.dart';
 
 void main() {
   Chain.capture(
     () async {
       setupSqlite();
       WidgetsFlutterBinding.ensureInitialized();
-      MediaKit.ensureInitialized();
+      if (PlatformInfo.supportsNativePlayer) {
+        MediaKit.ensureInitialized();
+      }
       // Parallelize independent initializations
       await Future.wait([
         initializeDateFormatting(),
@@ -51,8 +50,7 @@ void main() {
           SystemUiMode.manual,
           overlays: SystemUiOverlay.values,
         ),
-        if (io.Platform.isWindows || io.Platform.isLinux)
-          windowManager.ensureInitialized(),
+        initializeDesktopWindowManager(),
       ]);
 
       // System configurations
@@ -71,44 +69,8 @@ void main() {
         publishableKey: SupabaseConfig.publishableKey,
       );
 
-      var startsFullScreen = false;
-      if (io.Platform.isWindows || io.Platform.isLinux) {
-        startsFullScreen = await LocalSettingsNotifier.readStartFullScreen();
-        const windowOptions = WindowOptions(
-          size: Size(1280, 720),
-          // Narrower, the top bar and the Library stats don't fit.
-          minimumSize: Size(900, 600),
-          center: true,
-          backgroundColor: Colors.transparent,
-          skipTaskbar: false,
-          titleBarStyle: TitleBarStyle.hidden,
-          title: 'Cinemuse',
-        );
-
-        await windowManager.waitUntilReadyToShow(windowOptions, () async {
-          // Linux taskbars show the window's own picture; on Windows the
-          // logo is built into the program file. A small copy, because X11
-          // silently refuses a window icon over about 250 x 250.
-          if (io.Platform.isLinux) {
-            await windowManager.setIcon('assets/logo-128.png');
-          }
-          // Before showing, so a window never flashes first.
-          if (startsFullScreen) await windowManager.setFullScreen(true);
-          await windowManager.show();
-          await windowManager.focus();
-        });
-      }
-
-      // A debug build is run from the code folder and isn't the installed app.
-      // Not awaited: the app shouldn't wait for it, and it never throws.
-      if (io.Platform.isLinux && !kDebugMode) {
-        unawaited(
-          addLinuxMenuEntry(
-            exePath: io.Platform.resolvedExecutable,
-            environment: io.Platform.environment,
-          ),
-        );
-      }
+      final startsFullScreen = await configureDesktopWindow();
+      registerLinuxDesktopEntry();
 
       // Custom error handling for Flutter errors to use terse stack traces
       FlutterError.onError = (details) {
@@ -212,7 +174,7 @@ class CinemuseApp extends ConsumerWidget {
             builder: (context, child) => ScreenScale(
               scale:
                   PhoneOrientation.isPhoneScreen(
-                    isAndroid: defaultTargetPlatform == TargetPlatform.android,
+                    isAndroid: PlatformInfo.isAndroid,
                     isTV: PlatformInfo.isTV,
                     screen: MediaQuery.sizeOf(context),
                   )

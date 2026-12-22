@@ -1,6 +1,5 @@
 import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'dart:convert';
-import 'dart:isolate';
 import 'package:cinemuse_app/core/data/database.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
@@ -115,7 +114,7 @@ class AnimeMappingSyncService {
 
       // Thousands of rows: decoding them on the UI isolate made the app
       // stutter right after start.
-      final companions = await Isolate.run(() => parseRows(body));
+      final companions = await compute(parseRows, body);
       if (companions.isEmpty) {
         AppLogger.warn(_logTag, 'Sync failed: the mapping list is empty');
         return false;

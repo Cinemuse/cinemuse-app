@@ -1,9 +1,6 @@
-import 'dart:io';
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cinemuse_app/core/data/database_connection.dart';
 
 part 'database.g.dart';
 
@@ -102,7 +99,7 @@ class CachedProfiles extends Table {
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
+  AppDatabase([QueryExecutor? e]) : super(e ?? openDatabaseConnection());
 
   @override
   int get schemaVersion => 6;
@@ -378,17 +375,6 @@ class AppDatabase extends _$AppDatabase {
       cachedProfiles,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
-}
-
-LazyDatabase _openConnection() {
-  return LazyDatabase(() async {
-    final supportDir = await getApplicationSupportDirectory();
-    final dataDir = Directory(p.join(supportDir.path, 'data'));
-    if (!dataDir.existsSync()) await dataDir.create(recursive: true);
-    return NativeDatabase.createInBackground(
-      File(p.join(dataDir.path, 'cinemuse.sqlite')),
-    );
-  });
 }
 
 // Kept alive: one database connection for the whole session.

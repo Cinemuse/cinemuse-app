@@ -257,7 +257,7 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
       return KeyEventResult.handled;
     }
 
-    if (PlatformInfo.isDesktop &&
+    if (PlatformInfo.hasWindowControls &&
         (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11)) {
       if (event is KeyDownEvent) {
         ref.read(appFullScreenProvider.notifier).toggle();
@@ -276,7 +276,7 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
         key == LogicalKeyboardKey.gameButtonB ||
         key == LogicalKeyboardKey.goBack) {
       if (event is KeyDownEvent) {
-        if (PlatformInfo.isDesktop && ref.read(appFullScreenProvider)) {
+        if (PlatformInfo.hasWindowControls && ref.read(appFullScreenProvider)) {
           ref.read(appFullScreenProvider.notifier).toggle();
         } else {
           widget.onBackPressed();
@@ -382,7 +382,7 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
       onToggleMute: notifier.toggleCastMute,
       onStopPressed: widget.onBackPressed,
       isFullscreen: isFullscreen,
-      onToggleFullscreen: PlatformInfo.isDesktop
+      onToggleFullscreen: PlatformInfo.hasWindowControls
           ? () => ref.read(appFullScreenProvider.notifier).toggle()
           : null,
       onNextEpisode: widget.onNextEpisode,

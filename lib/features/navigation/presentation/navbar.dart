@@ -9,7 +9,7 @@ import 'package:cinemuse_app/features/navigation/application/nav_providers.dart'
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/navigation/presentation/window_buttons.dart';
 import 'package:cinemuse_app/shared/widgets/focus_ring.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:cinemuse_app/shared/widgets/window_drag_area.dart';
 
 /// Top bar of the app shell.
 ///
@@ -142,7 +142,8 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
     final theme = Theme.of(context);
     final isDesktop = PlatformInfo.isDesktop;
     // In full screen there is no window to drag, maximise or restore.
-    final hasWindow = isDesktop && !ref.watch(appFullScreenProvider);
+    final hasWindow =
+        PlatformInfo.hasWindowControls && !ref.watch(appFullScreenProvider);
     final l10n = AppLocalizations.of(context)!;
 
     final navbarDecoration = BoxDecoration(
@@ -206,7 +207,7 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
           // Background; on desktop it also drags the frameless window.
           Positioned.fill(
             child: hasWindow
-                ? DragToMoveArea(child: Container(decoration: navbarDecoration))
+                ? WindowDragArea(child: Container(decoration: navbarDecoration))
                 : DecoratedBox(decoration: navbarDecoration),
           ),
           Container(

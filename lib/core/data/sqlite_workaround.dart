@@ -1,8 +1,2 @@
-import 'dart:io';
-import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
-
-void setupSqlite() {
-  if (Platform.isAndroid) {
-    applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
-  }
-}
+export 'sqlite_workaround_stub.dart'
+    if (dart.library.io) 'sqlite_workaround_io.dart';

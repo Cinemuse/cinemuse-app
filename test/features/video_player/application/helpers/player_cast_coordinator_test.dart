@@ -12,6 +12,7 @@ import 'package:cinemuse_app/features/video_player/application/handlers/livetv_p
 import 'package:cinemuse_app/features/video_player/application/helpers/player_cast_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/player_source_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/stream_fallback_manager.dart';
+import 'package:cinemuse_app/features/video_player/data/cast/cast_session_bridge.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -201,6 +202,7 @@ void main() {
         getCurrentState: () => currentState,
         onStateChanged: (next) => currentState = next,
         saveProgress: () async {},
+        sessionBridge: CastSessionBridge(isSupported: false),
       );
     });
     coordinator = container.read(coordProvider);

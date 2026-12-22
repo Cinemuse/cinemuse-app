@@ -1,11 +1,11 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:path/path.dart' as p;
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/data/local_playlist_storage.dart';
+import 'package:cinemuse_app/features/live_tv/data/open_file_location.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_source.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/setting_toggle.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
@@ -134,7 +134,7 @@ class LiveTvSourceTile extends StatelessWidget {
               children: [
                 SettingToggle(value: isEnabled, onChanged: (_) => onToggle()),
                 const SizedBox(width: 4),
-                if (source.isLocal && (Platform.isWindows || Platform.isLinux))
+                if (source.isLocal && PlatformInfo.hasWindowControls)
                   _OpenFolderButton(source: source, l10n: l10n),
                 if (!source.isLocal && !source.isBuiltIn)
                   _OpenLinkButton(source: source, l10n: l10n),
@@ -202,12 +202,7 @@ class _OpenFolderButton extends StatelessWidget {
       final absolutePath = await LocalPlaylistStorage.resolveToAbsolutePath(
         source.urlOrPath,
       );
-      if (Platform.isWindows) {
-        await Process.run('explorer', ['/select,', absolutePath]);
-      } else if (Platform.isLinux) {
-        final dirPath = p.dirname(absolutePath);
-        await Process.run('xdg-open', [dirPath]);
-      }
+      await openLocalFileLocation(absolutePath);
     } catch (e, s) {
       // Only the error type: the path or URL can hold login details.
       AppLogger.warn(

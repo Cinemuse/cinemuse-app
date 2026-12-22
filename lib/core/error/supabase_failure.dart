@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/error/io_network_error.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Postgres / PostgREST error codes that mean "not signed in or not allowed".
@@ -31,10 +31,12 @@ AppFailure supabaseErrorToFailure(Object error, [StackTrace? stackTrace]) {
       stackTrace: stackTrace,
     ),
     // A dropped live (realtime) connection.
-    RealtimeSubscribeException() ||
-    SocketException() ||
-    TlsException() ||
-    TimeoutException() => NetworkFailure(
+    RealtimeSubscribeException() || TimeoutException() => NetworkFailure(
+      error.toString(),
+      cause: error,
+      stackTrace: stackTrace,
+    ),
+    _ when isIoNetworkError(error) => NetworkFailure(
       error.toString(),
       cause: error,
       stackTrace: stackTrace,

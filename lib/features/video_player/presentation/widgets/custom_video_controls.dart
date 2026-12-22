@@ -8,7 +8,6 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
-import 'dart:io' show Platform;
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_bottom_bar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/next_episode_overlay.dart';
@@ -349,7 +348,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     final isDesktopNonFullscreen =
         !_isFullScreen &&
         !ref.watch(appFullScreenProvider) &&
-        (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+        PlatformInfo.hasWindowControls;
     final canGoBack = widget.onBackPressed != null || _isFullScreen;
 
     return Positioned(
@@ -382,7 +381,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
 
   Widget _buildBottomBar(bool isLive) {
     final canShowCast =
-        !PlatformInfo.isTV &&
+        PlatformInfo.supportsCast &&
         (widget.playerState.currentStream?.isCastable ?? false);
     final actions = PlaybackControlActions(
       onTogglePlayPause: _togglePlayPause,

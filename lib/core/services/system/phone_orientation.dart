@@ -38,7 +38,7 @@ class PhoneOrientation {
         return;
       }
       _isPhone = isPhoneScreen(
-        isAndroid: defaultTargetPlatform == TargetPlatform.android,
+        isAndroid: PlatformInfo.isAndroid,
         isTV: PlatformInfo.isTV,
         screen: view.physicalSize / view.devicePixelRatio,
       );
@@ -62,6 +62,7 @@ class PhoneOrientation {
   /// The player's full screen ended. Replaces media_kit's own, which would
   /// let the phone turn everywhere.
   static Future<void> exitFullscreen() async {
+    if (kIsWeb) return;
     if (!_isPhone) return defaultExitNativeFullscreen();
     await SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,

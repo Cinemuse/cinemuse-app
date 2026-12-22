@@ -42,7 +42,9 @@ class LiveTvPlaybackCoordinator {
       player: player,
       readTrackList:
           readTrackList ??
-          () => (player.platform as NativePlayer).getProperty('track-list'),
+          () =>
+              (player.platform as dynamic).getProperty('track-list')
+                  as Future<String>,
       reopen: () => unawaited(_reopen(showSpinner: false)),
       onChanged: _emitPictureSizes,
       onSuggestLower: () => _notify(lowerSizeSuggestion()),

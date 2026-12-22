@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:isolate';
-import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
+import 'package:cinemuse_app/core/utils/local_file_reader.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_source.dart';
 import 'package:cinemuse_app/features/live_tv/domain/epg_program.dart';
@@ -172,7 +171,7 @@ class LiveTvRepository {
       final path = await LocalPlaylistStorage.resolveToAbsolutePath(
         playlist.urlOrPath,
       );
-      return _decodeText(await File(path).readAsBytes());
+      return _decodeText(await readLocalFileBytes(path));
     }
     final response = await _dio.get(playlist.urlOrPath);
     return response.data is String
@@ -200,12 +199,22 @@ class LiveTvRepository {
     String content,
     int startLcn,
   ) {
-    return Isolate.run(() {
-      if (type == PlaylistType.m3u) {
-        return M3uParser.parse(content, startLcn: startLcn);
-      }
-      return _parseJsonChannels(content, fallbackGroup, startLcn);
-    });
+    return compute(_parsePlaylistTask, (
+      type: type,
+      fallbackGroup: fallbackGroup,
+      content: content,
+      startLcn: startLcn,
+    ));
+  }
+
+  static List<Channel> _parsePlaylistTask(
+    ({PlaylistType type, String fallbackGroup, String content, int startLcn})
+    args,
+  ) {
+    if (args.type == PlaylistType.m3u) {
+      return M3uParser.parse(args.content, startLcn: args.startLcn);
+    }
+    return _parseJsonChannels(args.content, args.fallbackGroup, args.startLcn);
   }
 
   static List<Channel> _parseJsonChannels(
@@ -397,7 +406,7 @@ class LiveTvRepository {
       final path = await LocalPlaylistStorage.resolveToAbsolutePath(
         guide.urlOrPath,
       );
-      return File(path).readAsBytes();
+      return readLocalFileBytes(path);
     }
     final response = await _dio.get<List<int>>(
       guide.urlOrPath,
@@ -422,7 +431,7 @@ class LiveTvRepository {
   /// the UI responsive (PERF-01).
   static Future<Map<String, List<EpgProgram>>> _parseEpg(List<int> bytes) {
     final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
-    return Isolate.run(() => EpgParser.parseBytes(data));
+    return compute(EpgParser.parseBytes, data);
   }
 
   /// A failed download as an [AppFailure]. The library error is not kept as
@@ -433,7 +442,7 @@ class LiveTvRepository {
       DioException(type: DioExceptionType.badResponse, :final response) =>
         ServerFailure(message, statusCode: response?.statusCode, stackTrace: s),
       DioException() => NetworkFailure(message, stackTrace: s),
-      FileSystemException() => NotFoundFailure(message, stackTrace: s),
+      _ when isFileSystemError(e) => NotFoundFailure(message, stackTrace: s),
       _ => UnknownFailure(message, stackTrace: s),
     };
   }

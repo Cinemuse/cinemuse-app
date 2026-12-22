@@ -1,11 +1,11 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart'; // For defaultTargetPlatform
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final connectivityProvider = StreamProvider<ConnectivityResult>((ref) async* {
   // 1. WSL/Linux Workaround: connectivity_plus on Linux depends on NetworkManager via DBus.
   // Many minimal Linux environments (like WSL) don't run NetworkManager, causing a crash.
-  if (defaultTargetPlatform == TargetPlatform.linux) {
+  if (PlatformInfo.isLinux) {
     yield ConnectivityResult.wifi;
     return;
   }
@@ -18,7 +18,7 @@ final connectivityProvider = StreamProvider<ConnectivityResult>((ref) async* {
 
   // 2. Windows-Specific Stabilization: Only apply the delay on Windows to handle
   // its specific NetworkManager quirks during startup/hot-reload.
-  if (defaultTargetPlatform == TargetPlatform.windows) {
+  if (PlatformInfo.isWindows) {
     await Future.delayed(const Duration(milliseconds: 500));
   }
 

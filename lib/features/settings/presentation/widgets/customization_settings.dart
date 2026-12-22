@@ -57,7 +57,7 @@ class _AppLanguageCard extends ConsumerWidget {
     final startFullScreen = ref.watch(
       localSettingsProvider.select((s) => s.startFullScreen),
     );
-    final isDesktop = PlatformInfo.isDesktop;
+    final hasWindowControls = PlatformInfo.hasWindowControls;
     // A phone's own text size does Screen size's job.
     final isPhone = PhoneOrientation.isPhone;
 
@@ -98,7 +98,7 @@ class _AppLanguageCard extends ConsumerWidget {
             label: l10n.settingsScreenSize,
             description: l10n.settingsScreenSizeDesc,
             icon: Icons.format_size,
-            showDivider: isDesktop,
+            showDivider: hasWindowControls,
             value: screenPercent,
             choices: [
               for (final percent in LocalSettings.screenPercents)
@@ -108,7 +108,7 @@ class _AppLanguageCard extends ConsumerWidget {
                 .read(localSettingsProvider.notifier)
                 .updateScreenPercent(percent),
           ),
-        if (isDesktop)
+        if (hasWindowControls)
           SettingsToggleTile(
             label: l10n.settingsStartFullScreen,
             description: l10n.settingsStartFullScreenDesc,

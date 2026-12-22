@@ -1,11 +1,8 @@
-import 'dart:io';
-
-import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/streaming/models/stream_metadata.dart';
 import 'package:cinemuse_app/features/streaming/ranking/language_codes.dart';
 import 'package:cinemuse_app/features/streaming/ranking/stream_parser.dart';
+import 'package:cinemuse_app/features/streaming/remote/hls_manifest_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 /// Result of trimming unused subtitle renditions out of an HLS master manifest.
 class TrimmedHlsManifest {
@@ -112,37 +109,12 @@ class HlsManifestTools {
   static Future<String> writeManifestToTempFile(
     String content,
     String cacheKey,
-  ) async {
-    Directory tempDir;
-    try {
-      tempDir = await getTemporaryDirectory();
-    } catch (e) {
-      AppLogger.debug(_logTag, 'No app temp folder, using system temp: $e');
-      tempDir = Directory.systemTemp;
-    }
-    final dir = Directory('${tempDir.path}/movie_playlists');
-    await dir.create(recursive: true);
-    await deleteStaleManifests(dir);
-    final file = File('${dir.path}/movie_${cacheKey.hashCode.abs()}.m3u8');
-    await file.writeAsString(content);
-    return file.path;
-  }
+  ) => writeHlsManifestToTempFile(content, cacheKey, _manifestMaxAge, _logTag);
 
   /// Deletes playlists written more than [_manifestMaxAge] ago from [dir].
   @visibleForTesting
-  static Future<void> deleteStaleManifests(Directory dir) async {
-    final cutoff = DateTime.now().subtract(_manifestMaxAge);
-    await for (final entity in dir.list()) {
-      if (entity is! File || !entity.path.endsWith('.m3u8')) continue;
-      try {
-        if (entity.lastModifiedSync().isBefore(cutoff)) {
-          await entity.delete();
-        }
-      } on FileSystemException catch (e) {
-        AppLogger.warn(_logTag, 'Could not delete an old playlist', error: e);
-      }
-    }
-  }
+  static Future<void> deleteStaleManifests(dynamic dir) =>
+      deleteStaleHlsManifests(dir, _manifestMaxAge, _logTag);
 
   /// Extracts audio languages and the highest video resolution from [playlist].
   static HlsPlaylistSummary inspectMasterPlaylist(String playlist) {

@@ -1,4 +1,4 @@
-import 'package:cinemuse_app/features/updates/application/update_service.dart';
+import 'package:cinemuse_app/features/updates/application/update_service_io.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';
 import 'package:cinemuse_app/features/updates/presentation/update_error_message.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';

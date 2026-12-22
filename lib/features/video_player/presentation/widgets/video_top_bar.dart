@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:window_manager/window_manager.dart' show DragToMoveArea;
+import 'package:cinemuse_app/shared/widgets/window_drag_area.dart';
 import 'package:cinemuse_app/features/video_player/application/episode_name_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
@@ -56,7 +56,7 @@ class VideoTopBar extends ConsumerWidget {
       children: [
         Positioned.fill(
           child: isDraggable
-              ? DragToMoveArea(child: DecoratedBox(decoration: decoration))
+              ? WindowDragArea(child: DecoratedBox(decoration: decoration))
               : DecoratedBox(decoration: decoration),
         ),
         Padding(

@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cinemuse_app/core/error/app_failure.dart';
-import 'package:cinemuse_app/features/video_player/data/certificate_bundle_source.dart';
+import 'package:cinemuse_app/features/video_player/data/certificate_bundle_source_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

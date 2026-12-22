@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
@@ -87,9 +85,7 @@ void main() {
 
     // No app folder in tests: the copy fails like a full or locked disk.
     await expectLater(
-      container
-          .read(playlistsProvider.notifier)
-          .addLocalFile(File('missing.m3u')),
+      container.read(playlistsProvider.notifier).addLocalFile('missing.m3u'),
       throwsA(isA<AppFailure>()),
     );
 
