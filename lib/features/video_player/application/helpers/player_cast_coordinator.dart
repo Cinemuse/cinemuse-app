@@ -23,6 +23,7 @@ import 'package:cinemuse_app/features/video_player/application/helpers/player_pr
 import 'package:cinemuse_app/features/video_player/application/helpers/player_source_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/stream_fallback_manager.dart';
 import 'package:cinemuse_app/features/video_player/application/track_choices.dart';
+import 'package:cinemuse_app/features/video_player/data/cast/cast_session_bridge.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +47,7 @@ class PlayerCastCoordinator {
   final CinemaPlayerState? Function() getCurrentState;
   final void Function(CinemaPlayerState) onStateChanged;
   final Future<void> Function() saveProgress;
+  final CastSessionBridge _sessionBridge;
 
   bool _vodSourceChangedWhileCasting = false;
 
@@ -63,10 +65,33 @@ class PlayerCastCoordinator {
     required this.getCurrentState,
     required this.onStateChanged,
     required this.saveProgress,
-  });
+    CastSessionBridge? sessionBridge,
+  }) : _sessionBridge = sessionBridge ?? CastSessionBridge();
 
   /// Attaches Cast handler callbacks to update player state and progress.
   void attach() {
+    _sessionBridge.onPlay = () => unawaited(castHandler.play());
+    _sessionBridge.onPause = () => unawaited(castHandler.pause());
+    _sessionBridge.onTogglePlayPause = () {
+      final playing = castHandler.playback?.isPlaying ?? false;
+      unawaited(playing ? castHandler.pause() : castHandler.play());
+    };
+    _sessionBridge.onSkipBackward = () =>
+        _skipRemote(const Duration(seconds: -10));
+    _sessionBridge.onSkipForward = () =>
+        _skipRemote(const Duration(seconds: 10));
+    _sessionBridge.onPreviousChannel = () => _zapChannelFromSession(-1);
+    _sessionBridge.onNextChannel = () => _zapChannelFromSession(1);
+    _sessionBridge.onStop = () => unawaited(stopCasting(resumeLocal: false));
+    _sessionBridge.onSeek = (pos) => unawaited(castHandler.seek(pos));
+    _sessionBridge.onVolumeChanged = (level) {
+      final current = castHandler.playback;
+      if (current != null && current.isMuted && level > 0) {
+        unawaited(castHandler.setMuted(false));
+      }
+      unawaited(castHandler.setVolume(level));
+    };
+
     castHandler.onStateChanged = (playback) {
       final current = getCurrentState();
       if (!isMounted() || current == null) return;
@@ -77,6 +102,39 @@ class PlayerCastCoordinator {
           playback.duration.inSeconds,
         );
       }
+      if (!playback.isConnecting) {
+        final req = castHandler.lastRequest;
+        final l10n = ref.read(localizationsProvider);
+        unawaited(
+          _sessionBridge.startOrUpdate(
+            title: req?.title ?? current.title,
+            subtitle: req?.subtitle,
+            deviceName: playback.device.name,
+            imageUrl:
+                req?.imageUrl ??
+                (current.isLive
+                    ? current.live.channel?.logo
+                    : current.posterUrl),
+            isPlaying: playback.isPlaying,
+            isBuffering: playback.isBuffering,
+            isLive: current.isLive,
+            position: playback.position,
+            duration: playback.duration,
+            volumeLevel: playback.volumeLevel,
+            isMuted: playback.isMuted,
+            castingStatus: l10n.castCastingTo(playback.device.name),
+            playLabel: l10n.playerPlay,
+            pauseLabel: l10n.playerPause,
+            stopLabel: l10n.playerStop,
+            prevLabel: current.isLive
+                ? l10n.playerPreviousChannel
+                : l10n.playerSkipBackward,
+            nextLabel: current.isLive
+                ? l10n.playerNextChannel
+                : l10n.playerSkipForward,
+          ),
+        );
+      }
     };
     castHandler.onExternalStop = () => unawaited(handleExternalStop());
     castHandler.onError = (err) {
@@ -85,6 +143,36 @@ class PlayerCastCoordinator {
       final message = ref.read(errorMapperProvider).map(err).message;
       onStateChanged(current.copyWith(error: message));
     };
+  }
+
+  void dispose() {
+    _sessionBridge.dispose();
+  }
+
+  void _skipRemote(Duration delta) {
+    final playback = castHandler.playback;
+    if (playback == null) return;
+    var target = playback.position + delta;
+    if (target < Duration.zero) target = Duration.zero;
+    if (playback.duration > Duration.zero && target > playback.duration) {
+      target = playback.duration;
+    }
+    unawaited(castHandler.seek(target));
+  }
+
+  void _zapChannelFromSession(int offset) {
+    final channels =
+        ref.read(filteredChannelsProvider).value ??
+        ref.read(channelsProvider).value ??
+        const <Channel>[];
+    if (channels.isEmpty) return;
+    final current =
+        getCurrentState()?.live.channel ?? ref.read(selectedChannelProvider);
+    final idx = channels.indexWhere((c) => c.uniqueId == current?.uniqueId);
+    final nextIdx = idx == -1
+        ? 0
+        : (idx + offset + channels.length) % channels.length;
+    ref.read(selectedChannelProvider.notifier).select(channels[nextIdx]);
   }
 
   Future<void> startCasting(CastDeviceInfo device) async {
@@ -170,6 +258,7 @@ class PlayerCastCoordinator {
     if (wasVod) await saveProgress();
 
     final lastPosition = await castHandler.stopCasting();
+    unawaited(_sessionBridge.stop());
     final current = getCurrentState();
     if (isMounted() && current != null) {
       onStateChanged(current.copyWith(cast: null));
@@ -226,6 +315,7 @@ class PlayerCastCoordinator {
     if (wasVod) await saveProgress();
 
     final lastPosition = await castHandler.stopCasting(stopReceiverApp: false);
+    unawaited(_sessionBridge.stop());
     final current = getCurrentState();
     if (!isMounted() || current == null) return;
     final notice = deviceName != null

@@ -52,6 +52,7 @@ class CastHandler {
   bool get isCasting => _device != null && _client != null;
   CastPlayback? get playback => _playback;
   CastDeviceInfo? get device => _device;
+  CastLoadRequest? get lastRequest => _lastRequest;
   Duration get currentPosition => _playback?.position ?? Duration.zero;
   Duration get duration => _playback?.duration ?? Duration.zero;
 
@@ -229,6 +230,10 @@ class CastHandler {
   Future<void> seek(Duration position) async => _client?.seek(position);
   Future<void> setVolume(double level) async => _client?.setVolume(level);
   Future<void> setMuted(bool muted) async => _client?.setMuted(muted);
+  void setAppInBackground(bool inBackground) =>
+      _client?.setAppInBackground(inBackground);
+  Future<bool> reconnectIfNeeded() async =>
+      await _client?.reconnectIfNeeded() ?? false;
 
   /// Switches the active audio track via the custom receiver namespace while
   /// preserving any active subtitle track.

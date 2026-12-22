@@ -20,12 +20,14 @@ import 'package:cinemuse_app/features/video_player/application/player_provider.d
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_remote_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/cast_devices_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/selectable_option_tile.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_playback_controls.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +52,7 @@ class _FakeAppWindow extends AppWindow {
 class _RecordedCalls {
   final List<String> calls = [];
   final List<Duration> seeks = [];
+  final List<double> volumes = [];
   StreamCandidate? changedSource;
   CastTrack? selectedAudio;
   CastTrack? selectedSubtitle;
@@ -90,6 +93,23 @@ class _FakePlayerController extends Notifier<AsyncValue<CinemaPlayerState>>
 
   @override
   Future<void> toggleCastMute() async => recorded.calls.add('toggleMute');
+
+  @override
+  Future<void> setCastVolume(double level) async {
+    recorded.volumes.add(level);
+    recorded.calls.add('volume:${(level * 100).round()}');
+  }
+
+  @override
+  void setCastAppInBackground(bool inBackground) {
+    recorded.calls.add('bg:$inBackground');
+  }
+
+  @override
+  Future<bool> reconnectCastIfNeeded() async {
+    recorded.calls.add('reconnect');
+    return true;
+  }
 
   @override
   Future<void> changeSource(
@@ -928,5 +948,144 @@ void main() {
     expect(find.text(program.timeRange), findsOneWidget);
     expect(find.text(program.description!), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('VOD volume keys (+ / - / arrows) adjust Cast volume and show '
+      'VolumeBrightnessHud', (tester) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        cast: const CastPlayback(
+          device: device,
+          isPlaying: true,
+          volumeLevel: 0.5,
+        ),
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(find.byType(VolumeBrightnessHud), findsOneWidget);
+    expect(find.text('55%'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('60%'), findsOneWidget);
+    expect(controller.volumes, [0.6]);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('55%'), findsOneWidget);
+    expect(controller.volumes, [0.6, 0.55]);
+
+    await tester.pump(const Duration(milliseconds: 950));
+    expect(find.byType(VolumeBrightnessHud), findsNothing);
+  });
+
+  testWidgets('mouse scroll wheel adjusts Cast volume and shows HUD', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        cast: const CastPlayback(
+          device: device,
+          isPlaying: true,
+          volumeLevel: 0.4,
+        ),
+      ),
+    );
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(pointer.hover(const Offset(400, 300)));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.byType(VolumeBrightnessHud), findsOneWidget);
+    expect(find.text('45%'), findsOneWidget);
+    expect(controller.volumes, [0.45]);
+
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(find.text('40%'), findsOneWidget);
+    expect(controller.volumes, [0.45, 0.4]);
+
+    await tester.pump(const Duration(milliseconds: 950));
+  });
+
+  testWidgets('M key toggles mute and flashes VolumeBrightnessHud at 0%', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        cast: const CastPlayback(
+          device: device,
+          isPlaying: true,
+          volumeLevel: 0.65,
+        ),
+      ),
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+    await tester.pump();
+    expect(calls, contains('toggleMute'));
+    expect(find.byType(VolumeBrightnessHud), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 950));
+  });
+
+  testWidgets('remote volume update flashes VolumeBrightnessHud', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      state: vodState(
+        cast: const CastPlayback(
+          device: device,
+          isPlaying: true,
+          volumeLevel: 0.5,
+        ),
+      ),
+    );
+    expect(find.byType(VolumeBrightnessHud), findsNothing);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          playerControllerProvider.overrideWith2(
+            (_) => _FakePlayerController(controller),
+          ),
+          settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          subtitleServiceProvider.overrideWithValue(SubtitleService(const [])),
+          appWindowProvider.overrideWithValue(appWindow),
+          castDiscoveredDevicesProvider.overrideWith(
+            (_) => Stream.value(const [device]),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CastRemoteView(
+            playerState: vodState(
+              cast: const CastPlayback(
+                device: device,
+                isPlaying: true,
+                volumeLevel: 0.75,
+              ),
+            ),
+            params: vodParams,
+            onBackPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(VolumeBrightnessHud), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 950));
+    expect(find.byType(VolumeBrightnessHud), findsNothing);
   });
 }

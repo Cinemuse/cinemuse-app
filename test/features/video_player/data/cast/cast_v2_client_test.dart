@@ -459,4 +459,286 @@ void main() {
     );
     expect(transport.isClosed, isTrue);
   });
+
+  test(
+    'reconnects and rejoins 470EC56A when socket closes unexpectedly',
+    () async {
+      final transports = <_FakeCastTransport>[
+        _FakeCastTransport(),
+        _FakeCastTransport(),
+      ];
+      var attempt = 0;
+      final reconnectingClient = CastV2Client(
+        device,
+        transportFactory: (_) async => transports[attempt++],
+        heartbeatInterval: const Duration(hours: 1),
+        statusPollInterval: const Duration(hours: 1),
+        reconnectDelays: const [Duration.zero],
+      );
+      addTearDown(reconnectingClient.dispose);
+
+      var externalStops = 0;
+      final stopSub = reconnectingClient.onExternalStop.listen(
+        (_) => externalStops++,
+      );
+      addTearDown(stopSub.cancel);
+
+      final connectFuture = reconnectingClient.connect();
+      await Future<void>.delayed(Duration.zero);
+      transports[0].receiveJson(
+        CastV2Client.receiverId,
+        CastV2Client.nsReceiver,
+        {
+          'type': 'RECEIVER_STATUS',
+          'status': {
+            'applications': [
+              {
+                'appId': CastV2Client.defaultAppId,
+                'sessionId': 's1',
+                'transportId': 't1',
+              },
+            ],
+          },
+        },
+      );
+      await connectFuture;
+      await reconnectingClient.launchApp();
+
+      // Simulate OS dropping the TLS socket while TV keeps playing.
+      await transports[0].close();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(attempt, 2);
+      transports[1].receiveJson(
+        CastV2Client.receiverId,
+        CastV2Client.nsReceiver,
+        {
+          'type': 'RECEIVER_STATUS',
+          'status': {
+            'applications': [
+              {
+                'appId': CastV2Client.defaultAppId,
+                'sessionId': 's1',
+                'transportId': 't1',
+              },
+            ],
+          },
+        },
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(externalStops, 0);
+      expect(reconnectingClient.isConnected, isTrue);
+      expect(
+        transports[1].sent.any(
+          (m) =>
+              m.namespace == CastV2Client.nsConnection &&
+              m.destinationId == 't1' &&
+              m.jsonPayload?['type'] == 'CONNECT',
+        ),
+        isTrue,
+      );
+      expect(
+        transports[1].sent.any(
+          (m) =>
+              m.namespace == CastV2Client.nsMedia &&
+              m.destinationId == 't1' &&
+              m.jsonPayload?['type'] == 'GET_STATUS',
+        ),
+        isTrue,
+      );
+
+      transports[1].receiveJson('t1', CastV2Client.nsMedia, {
+        'type': 'MEDIA_STATUS',
+        'status': [
+          {'mediaSessionId': 9, 'playerState': 'PLAYING', 'currentTime': 321},
+        ],
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        reconnectingClient.status.currentTime,
+        const Duration(seconds: 321),
+      );
+    },
+  );
+
+  test(
+    'emits external stop on reconnect when 470EC56A is no longer running',
+    () async {
+      final transports = <_FakeCastTransport>[
+        _FakeCastTransport(),
+        _FakeCastTransport(),
+      ];
+      var attempt = 0;
+      final reconnectingClient = CastV2Client(
+        device,
+        transportFactory: (_) async => transports[attempt++],
+        heartbeatInterval: const Duration(hours: 1),
+        statusPollInterval: const Duration(hours: 1),
+        reconnectDelays: const [Duration.zero],
+      );
+      addTearDown(reconnectingClient.dispose);
+
+      var externalStops = 0;
+      final stopSub = reconnectingClient.onExternalStop.listen(
+        (_) => externalStops++,
+      );
+      addTearDown(stopSub.cancel);
+
+      final connectFuture = reconnectingClient.connect();
+      await Future<void>.delayed(Duration.zero);
+      transports[0].receiveJson(
+        CastV2Client.receiverId,
+        CastV2Client.nsReceiver,
+        {
+          'type': 'RECEIVER_STATUS',
+          'status': {
+            'applications': [
+              {
+                'appId': CastV2Client.defaultAppId,
+                'sessionId': 's1',
+                'transportId': 't1',
+              },
+            ],
+          },
+        },
+      );
+      await connectFuture;
+      await reconnectingClient.launchApp();
+
+      await transports[0].close();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      transports[1].receiveJson(
+        CastV2Client.receiverId,
+        CastV2Client.nsReceiver,
+        {
+          'type': 'RECEIVER_STATUS',
+          'status': {'applications': []},
+        },
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(externalStops, 1);
+    },
+  );
+
+  test(
+    'defers external stop while backgrounded and rejoins when resumed',
+    () async {
+      final resumedTransport = _FakeCastTransport();
+      var attempt = 0;
+      final reconnectingClient = CastV2Client(
+        device,
+        transportFactory: (_) async {
+          attempt++;
+          if (attempt == 1) return transport;
+          if (attempt == 2) throw Exception('Device unreachable in doze');
+          return resumedTransport;
+        },
+        heartbeatInterval: const Duration(hours: 1),
+        statusPollInterval: const Duration(hours: 1),
+        reconnectDelays: const [Duration.zero],
+      );
+      addTearDown(reconnectingClient.dispose);
+
+      var externalStops = 0;
+      final stopSub = reconnectingClient.onExternalStop.listen(
+        (_) => externalStops++,
+      );
+      addTearDown(stopSub.cancel);
+
+      final connectFuture = reconnectingClient.connect();
+      await Future<void>.delayed(Duration.zero);
+      transport.receiveJson(CastV2Client.receiverId, CastV2Client.nsReceiver, {
+        'type': 'RECEIVER_STATUS',
+        'status': {
+          'applications': [
+            {
+              'appId': CastV2Client.defaultAppId,
+              'sessionId': 's1',
+              'transportId': 't1',
+            },
+          ],
+        },
+      });
+      await connectFuture;
+      await reconnectingClient.launchApp();
+
+      reconnectingClient.setAppInBackground(true);
+      await transport.close();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(externalStops, 0);
+      expect(reconnectingClient.isConnected, isFalse);
+
+      // Resuming the app triggers reconnect and rejoins the running session.
+      reconnectingClient.setAppInBackground(false);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      resumedTransport.receiveJson(
+        CastV2Client.receiverId,
+        CastV2Client.nsReceiver,
+        {
+          'type': 'RECEIVER_STATUS',
+          'status': {
+            'applications': [
+              {
+                'appId': CastV2Client.defaultAppId,
+                'sessionId': 's1',
+                'transportId': 't1',
+              },
+            ],
+          },
+        },
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(externalStops, 0);
+      expect(reconnectingClient.isConnected, isTrue);
+    },
+  );
+
+  test(
+    'emits external stop in foreground when all reconnect attempts fail',
+    () async {
+      var attempt = 0;
+      final reconnectingClient = CastV2Client(
+        device,
+        transportFactory: (_) async {
+          attempt++;
+          if (attempt == 1) return transport;
+          throw Exception('Network down');
+        },
+        heartbeatInterval: const Duration(hours: 1),
+        statusPollInterval: const Duration(hours: 1),
+        reconnectDelays: const [Duration.zero, Duration.zero],
+      );
+      addTearDown(reconnectingClient.dispose);
+
+      var externalStops = 0;
+      final stopSub = reconnectingClient.onExternalStop.listen(
+        (_) => externalStops++,
+      );
+      addTearDown(stopSub.cancel);
+
+      final connectFuture = reconnectingClient.connect();
+      await Future<void>.delayed(Duration.zero);
+      transport.receiveJson(CastV2Client.receiverId, CastV2Client.nsReceiver, {
+        'type': 'RECEIVER_STATUS',
+        'status': {
+          'applications': [
+            {
+              'appId': CastV2Client.defaultAppId,
+              'sessionId': 's1',
+              'transportId': 't1',
+            },
+          ],
+        },
+      });
+      await connectFuture;
+      await reconnectingClient.launchApp();
+
+      await transport.close();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(attempt, 3);
+      expect(externalStops, 1);
+    },
+  );
 }

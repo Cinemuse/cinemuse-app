@@ -120,6 +120,7 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
     _progressTracker?.dispose();
     _trackManager?.dispose();
     _player?.dispose();
+    _castCoordinator.dispose();
     _castHandler.dispose();
     _liveTvCoordinator?.dispose();
     _sourceCoordinator?.dispose();
@@ -362,6 +363,21 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       await _castHandler.setMuted(!cast.isMuted);
     }
   }
+
+  Future<void> setCastVolume(double level) async {
+    final cast = state.value?.cast;
+    if (cast == null) return;
+    final clamped = level.clamp(0.0, 1.0);
+    if (cast.isMuted && clamped > 0) {
+      await _castHandler.setMuted(false);
+    }
+    await _castHandler.setVolume(clamped);
+  }
+
+  void setCastAppInBackground(bool inBackground) =>
+      _castHandler.setAppInBackground(inBackground);
+
+  Future<bool> reconnectCastIfNeeded() => _castHandler.reconnectIfNeeded();
 
   Future<void> selectCastAudioTrack(CastTrack track) async {
     if (state.value?.isCasting ?? false) {

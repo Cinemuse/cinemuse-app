@@ -31,6 +31,7 @@ class CastV2Client {
   final Duration heartbeatInterval;
   final Duration statusPollInterval;
   final Duration launchTimeout;
+  final List<Duration> reconnectDelays;
 
   CastTransport? _transport;
   StreamSubscription<CastMessage>? _messageSub;
@@ -46,12 +47,16 @@ class CastV2Client {
 
   bool _appConnected = false;
   bool _isDisconnecting = false;
+  bool _isReconnecting = false;
+  bool _isInBackground = false;
+  bool _needsReconnectOnResume = false;
   bool _hasLaunchedOrJoined = false;
   DateTime? _lastStatusAt;
 
   CastMediaStatus _status = const CastMediaStatus();
   Completer<void>? _launchCompleter;
   Completer<void>? _initialStatusCompleter;
+  Completer<bool>? _reconnectCompleter;
 
   final StreamController<CastMediaStatus> _statusController =
       StreamController<CastMediaStatus>.broadcast();
@@ -67,6 +72,11 @@ class CastV2Client {
     this.heartbeatInterval = const Duration(seconds: 5),
     this.statusPollInterval = const Duration(seconds: 5),
     this.launchTimeout = const Duration(seconds: 15),
+    this.reconnectDelays = const [
+      Duration(milliseconds: 500),
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+    ],
   }) : _transportFactory =
            transportFactory ??
            ((d) => CastTlsSocket.connect(d.host, port: d.port));
@@ -84,8 +94,13 @@ class CastV2Client {
   /// Connects to the receiver over TLS and queries initial `RECEIVER_STATUS`.
   Future<void> connect() async {
     _isDisconnecting = false;
-    _transport = await _transportFactory(device);
-    _messageSub = _transport!.messages.listen(
+    final transport = await _transportFactory(device);
+    await _attachTransportAndQueryStatus(transport);
+  }
+
+  Future<void> _attachTransportAndQueryStatus(CastTransport transport) async {
+    _transport = transport;
+    _messageSub = transport.messages.listen(
       _handleMessage,
       onError: (Object error, StackTrace st) {
         AppLogger.warn(_logTag, 'Cast socket error', error: error);
@@ -109,7 +124,7 @@ class CastV2Client {
     try {
       await _initialStatusCompleter!.future.timeout(const Duration(seconds: 5));
     } catch (_) {
-      // Initial status is best-effort; launchApp re-checks RECEIVER_STATUS.
+      // Initial status is best-effort; callers check _transportId / status.
     } finally {
       _initialStatusCompleter = null;
     }
@@ -291,11 +306,42 @@ class CastV2Client {
     _appConnected = false;
   }
 
+  /// Tracks whether the sender app is backgrounded/locked so socket drops
+  /// wait to reconnect on resume instead of terminating the UI session.
+  void setAppInBackground(bool inBackground) {
+    _isInBackground = inBackground;
+    if (!inBackground &&
+        (_needsReconnectOnResume || (_hasLaunchedOrJoined && !isConnected))) {
+      unawaited(reconnectIfNeeded());
+    }
+  }
+
+  /// Refreshes status if still connected, or attempts to reconnect and rejoin
+  /// [appId] if the socket dropped while sleeping or on a transient Wi-Fi blip.
+  Future<bool> reconnectIfNeeded() async {
+    if (_isDisconnecting || !_hasLaunchedOrJoined) return false;
+    if (isConnected) {
+      unawaited(
+        _sendJson(receiverId, nsReceiver, {
+          'type': 'GET_STATUS',
+          'requestId': _requestId++,
+        }),
+      );
+      unawaited(requestMediaStatus());
+      return true;
+    }
+    return _attemptReconnect();
+  }
+
   /// Cleanly stops media/app (when [stopApp] is true) and closes the socket.
   Future<void> disconnect({bool stopApp = true}) async {
     if (_isDisconnecting) return;
     _isDisconnecting = true;
+    _needsReconnectOnResume = false;
     _stopTimers();
+
+    final initial = _initialStatusCompleter;
+    if (initial != null && !initial.isCompleted) initial.complete();
 
     if (stopApp && isConnected) {
       try {
@@ -352,14 +398,19 @@ class CastV2Client {
   ) async {
     final transport = _transport;
     if (transport == null || transport.isClosed) return;
-    await transport.send(
-      CastMessage(
-        sourceId: senderId,
-        destinationId: destinationId,
-        namespace: namespace,
-        payloadUtf8: jsonEncode(payload),
-      ),
-    );
+    try {
+      await transport.send(
+        CastMessage(
+          sourceId: senderId,
+          destinationId: destinationId,
+          namespace: namespace,
+          payloadUtf8: jsonEncode(payload),
+        ),
+      );
+    } catch (e) {
+      AppLogger.warn(_logTag, 'Cast send failed; closing transport', error: e);
+      await transport.close();
+    }
   }
 
   void _handleMessage(CastMessage message) {
@@ -490,15 +541,106 @@ class CastV2Client {
   }
 
   void _handleTransportClosed() {
-    if (_isDisconnecting) return;
+    if (_isDisconnecting || _isReconnecting) return;
     _stopTimers();
+    _messageSub = null;
+    _transport = null;
+    _appConnected = false;
+
     final completer = _launchCompleter;
     if (completer != null && !completer.isCompleted) {
       completer.completeError(const NetworkFailure('Cast connection closed'));
     }
+    final initial = _initialStatusCompleter;
+    if (initial != null && !initial.isCompleted) initial.complete();
+
     if (_hasLaunchedOrJoined) {
-      _hasLaunchedOrJoined = false;
-      if (!_externalStopController.isClosed) _externalStopController.add(null);
+      unawaited(_attemptReconnect());
+    }
+  }
+
+  Future<bool> _attemptReconnect() async {
+    final inFlight = _reconnectCompleter;
+    if (inFlight != null) return inFlight.future;
+
+    final completer = Completer<bool>();
+    _reconnectCompleter = completer;
+    _isReconnecting = true;
+    _needsReconnectOnResume = false;
+    var reconnected = false;
+
+    try {
+      final delays = _isInBackground ? const [Duration.zero] : reconnectDelays;
+      for (final delay in delays) {
+        if (_isDisconnecting || !_hasLaunchedOrJoined) break;
+        if (delay > Duration.zero) {
+          await Future<void>.delayed(delay);
+        }
+        if (_isDisconnecting || !_hasLaunchedOrJoined) break;
+
+        CastTransport? attempt;
+        try {
+          _appConnected = false;
+          _appSessionId = null;
+          _transportId = null;
+
+          attempt = await _transportFactory(device);
+          if (_isDisconnecting || !_hasLaunchedOrJoined) {
+            await attempt.close();
+            break;
+          }
+          await _attachTransportAndQueryStatus(attempt);
+
+          if (_isDisconnecting) break;
+          if (!_hasLaunchedOrJoined) {
+            // TV explicitly reported the receiver app is no longer running.
+            await _closeCurrentTransport();
+            return false;
+          }
+          if (_transportId != null && _appSessionId != null && isConnected) {
+            await _connectToApp();
+            await requestMediaStatus();
+            reconnected = true;
+            AppLogger.info(_logTag, 'Reconnected and rejoined Cast session');
+            return true;
+          }
+
+          await _closeCurrentTransport();
+        } catch (e) {
+          AppLogger.debug(_logTag, 'Cast reconnect attempt failed: $e');
+          await _closeCurrentTransport(fallback: attempt);
+        }
+      }
+
+      if (!_isDisconnecting && _hasLaunchedOrJoined) {
+        if (_isInBackground) {
+          _needsReconnectOnResume = true;
+        } else {
+          _hasLaunchedOrJoined = false;
+          if (!_externalStopController.isClosed) {
+            _externalStopController.add(null);
+          }
+        }
+      }
+      return reconnected;
+    } finally {
+      _isReconnecting = false;
+      if (!completer.isCompleted) completer.complete(reconnected);
+      if (identical(_reconnectCompleter, completer)) {
+        _reconnectCompleter = null;
+      }
+    }
+  }
+
+  Future<void> _closeCurrentTransport({CastTransport? fallback}) async {
+    _stopTimers();
+    final sub = _messageSub;
+    _messageSub = null;
+    await sub?.cancel();
+    final transport = _transport ?? fallback;
+    _transport = null;
+    if (transport != null && !transport.isClosed) {
+      await transport.close();
     }
   }
 
