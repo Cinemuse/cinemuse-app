@@ -5,7 +5,6 @@ import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
-import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/channel_list_view.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/channel_search_field.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/live_tv_options_button.dart';
@@ -19,15 +18,7 @@ class ChannelListPanel extends ConsumerWidget {
   final bool isOverlay;
   final VoidCallback? onClose;
 
-  /// Phone list: tapping the playing channel opens the big player (REV-132).
-  final ValueChanged<Channel>? onOpenPlayer;
-
-  const ChannelListPanel({
-    super.key,
-    this.isOverlay = false,
-    this.onClose,
-    this.onOpenPlayer,
-  });
+  const ChannelListPanel({super.key, this.isOverlay = false, this.onClose});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -98,7 +89,7 @@ class ChannelListPanel extends ConsumerWidget {
             onOutsideSearch: (_) => _selectFirstMatch(context, ref),
           ),
           const Divider(height: 1, color: Colors.white10),
-          Expanded(child: ChannelListView(onOpenPlayer: onOpenPlayer)),
+          const Expanded(child: ChannelListView()),
         ],
       ),
     );

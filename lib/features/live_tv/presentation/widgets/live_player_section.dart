@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,10 @@ class LivePlayerSection extends ConsumerWidget {
   final Future<void> Function(PlayerSettingsKind kind)? onSettingsPressed;
   final FocusNode? focusNode;
 
+  /// True while [VideoPlayerScreen] is open over the mini-player so two video
+  /// widgets never bind to the same [mkv.VideoController].
+  final bool isSuspended;
+
   const LivePlayerSection({
     super.key,
     required this.channel,
@@ -31,6 +36,7 @@ class LivePlayerSection extends ConsumerWidget {
     this.onExpand,
     this.onSettingsPressed,
     this.focusNode,
+    this.isSuspended = false,
   });
 
   @override
@@ -46,7 +52,9 @@ class LivePlayerSection extends ConsumerWidget {
           borderRadius: radius,
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
-        child: playerState == null
+        child: isSuspended
+            ? const ColoredBox(color: AppTheme.primary)
+            : playerState == null
             ? _buildPlaceholder(l10n)
             : playerState!.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
@@ -55,6 +63,9 @@ class LivePlayerSection extends ConsumerWidget {
                   // Error first: a failure with no stream must not spin
                   // forever (REV-139).
                   if (state.error != null) return _buildErrorState(l10n);
+                  if (state.isCasting) {
+                    return _buildCastingState(l10n, state.cast!);
+                  }
                   if (state.isResolving || state.currentStream == null) {
                     return const Center(child: CircularProgressIndicator());
                   }
@@ -71,7 +82,8 @@ class LivePlayerSection extends ConsumerWidget {
                       isLive: true,
                       onChannelNumberFound: onChannelNumberFound,
                       onSettingsPressed: onSettingsPressed ?? (_) async {},
-                      onTap: onExpand,
+                      isMiniPlayer: true,
+                      onExpand: onExpand,
                     ),
                   );
                 },
@@ -82,7 +94,6 @@ class LivePlayerSection extends ConsumerWidget {
     return DpadFocusable(
       focusNode: focusNode,
       borderRadius: BorderRadius.circular(12),
-      onTap: onExpand,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
@@ -100,6 +111,39 @@ class LivePlayerSection extends ConsumerWidget {
         return KeyEventResult.ignored;
       },
       child: playerWidget,
+    );
+  }
+
+  Widget _buildCastingState(AppLocalizations l10n, CastPlayback cast) {
+    final statusText = cast.isConnecting
+        ? l10n.castConnecting(cast.device.name)
+        : l10n.castCastingTo(cast.device.name);
+    return Container(
+      color: AppTheme.surface.withValues(alpha: 0.8),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.cast_connected_rounded,
+            color: AppTheme.accent,
+            size: 36,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            statusText,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.textWhite,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

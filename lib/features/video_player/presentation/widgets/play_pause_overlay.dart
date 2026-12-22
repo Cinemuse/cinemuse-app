@@ -21,6 +21,8 @@ class PlayPauseOverlay extends StatelessWidget {
   final Function(bool) onSkip;
   final int seekAmount;
   final bool showSeekIndicator;
+  final bool isLive;
+  final bool compact;
 
   const PlayPauseOverlay({
     super.key,
@@ -30,6 +32,8 @@ class PlayPauseOverlay extends StatelessWidget {
     required this.onSkip,
     this.seekAmount = 0,
     this.showSeekIndicator = false,
+    this.isLive = false,
+    this.compact = false,
   });
 
   @override
@@ -41,21 +45,24 @@ class PlayPauseOverlay extends StatelessWidget {
         builder: (context, snapshot) {
           final isPlaying = snapshot.data ?? player.state.playing;
 
-          if (isTouchLayout) {
+          if (isTouchLayout || compact) {
+            final showSeekButtons = isTouchLayout && !isLive && !compact;
             return IgnorePointer(
               ignoring: !visible,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _SeekButton(
-                    isForward: false,
-                    isActive: showSeekIndicator && seekAmount < 0,
-                    seekAmount: seekAmount,
-                    onSkip: () => onSkip(false),
-                  ),
-                  const SizedBox(width: 24),
+                  if (showSeekButtons) ...[
+                    _SeekButton(
+                      isForward: false,
+                      isActive: showSeekIndicator && seekAmount < 0,
+                      seekAmount: seekAmount,
+                      onSkip: () => onSkip(false),
+                    ),
+                    const SizedBox(width: 24),
+                  ],
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.all(compact ? 8 : 12),
                     decoration: const BoxDecoration(
                       color: Colors.black45,
                       shape: BoxShape.circle,
@@ -64,23 +71,29 @@ class PlayPauseOverlay extends StatelessWidget {
                       tooltip: isPlaying
                           ? AppLocalizations.of(context)!.playerPause
                           : AppLocalizations.of(context)!.playerPlay,
+                      constraints: compact
+                          ? const BoxConstraints(minWidth: 44, minHeight: 44)
+                          : null,
+                      padding: compact ? EdgeInsets.zero : null,
                       icon: Icon(
                         isPlaying
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         color: Colors.white,
                       ),
-                      iconSize: 48,
+                      iconSize: compact ? 30 : 48,
                       onPressed: onTogglePlayPause,
                     ),
                   ),
-                  const SizedBox(width: 24),
-                  _SeekButton(
-                    isForward: true,
-                    isActive: showSeekIndicator && seekAmount > 0,
-                    seekAmount: seekAmount,
-                    onSkip: () => onSkip(true),
-                  ),
+                  if (showSeekButtons) ...[
+                    const SizedBox(width: 24),
+                    _SeekButton(
+                      isForward: true,
+                      isActive: showSeekIndicator && seekAmount > 0,
+                      seekAmount: seekAmount,
+                      onSkip: () => onSkip(true),
+                    ),
+                  ],
                 ],
               ),
             );

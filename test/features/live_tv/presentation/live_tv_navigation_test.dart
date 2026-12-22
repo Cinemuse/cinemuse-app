@@ -19,7 +19,10 @@ import 'package:cinemuse_app/features/live_tv/presentation/widgets/channel_list_
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/channel_list_panel.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
+import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_remote_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/live_tv_screen.dart';
@@ -103,6 +106,54 @@ class _CountingLivePlayerController extends FakeLivePlayerController {
     Channel channel, {
     bool isFailover = false,
   }) async => tuned.add(channel.name);
+}
+
+class _LivePlayerHarness {
+  _LivePlayerHarness(this.initial);
+
+  CinemaPlayerState initial;
+  int buildCount = 0;
+  int disposeCount = 0;
+  final List<bool> stopCastingCalls = [];
+  _ControllableLivePlayerController? _active;
+
+  void setCast(CastPlayback? cast) {
+    initial = initial.copyWith(cast: cast);
+    _active?.emit(initial);
+  }
+}
+
+class _ControllableLivePlayerController extends FakeLivePlayerController {
+  _ControllableLivePlayerController(this.harness);
+
+  final _LivePlayerHarness harness;
+
+  @override
+  AsyncValue<CinemaPlayerState> build() {
+    harness.buildCount++;
+    harness._active = this;
+    ref.onDispose(() {
+      harness.disposeCount++;
+      if (identical(harness._active, this)) harness._active = null;
+    });
+    return AsyncValue.data(harness.initial);
+  }
+
+  void emit(CinemaPlayerState value) {
+    state = AsyncValue.data(value);
+  }
+
+  @override
+  Future<void> changeChannel(
+    Channel channel, {
+    bool isFailover = false,
+  }) async {}
+
+  @override
+  Future<void> stopCasting({bool resumeLocal = true}) async {
+    harness.stopCastingCalls.add(resumeLocal);
+    emit(harness.initial.copyWith(cast: null));
+  }
 }
 
 Channel createMockChannel({
@@ -480,9 +531,7 @@ void main() {
   });
 
   group('D-Pad Navigation Integration', () {
-    testWidgets('tapping the playing channel opens the big player (REV-132)', (
-      tester,
-    ) async {
+    testWidgets('tapping the playing channel does nothing', (tester) async {
       final channel = createMockChannel();
       final container = ProviderContainer(
         retry: noProviderRetry,
@@ -492,30 +541,24 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // Set current channel as selected
       container.read(selectedChannelProvider.notifier).select(channel);
-      Channel? opened;
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: const MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: ChannelListPanel(onOpenPlayer: (c) => opened = c),
-            ),
+            home: Scaffold(body: ChannelListPanel()),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Tap the already selected channel
       await tester.tap(find.text(channel.name));
       await tester.pump();
 
       expect(container.read(selectedChannelProvider), same(channel));
-      expect(opened, same(channel));
     });
 
     testWidgets(
@@ -622,9 +665,9 @@ void main() {
       expect(find.byType(VideoPlayerScreen), findsOneWidget);
     });
 
-    // REV-132: after tapping the playing channel on a phone, a wider window
+    // REV-132: after expanding the player on a phone, a wider window
     // showed Live TV in a full-window mode with no navbar.
-    testWidgets('phone: tap the playing channel, Back, widen: the guide on '
+    testWidgets('phone: expand the mini-player, Back, widen: the guide on '
         'the Live TV tab', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(400, 800);
@@ -667,8 +710,11 @@ void main() {
       );
       await wait(tester);
 
-      // The first channel plays by itself; tapping it opens the big player.
-      await tester.tap(find.text('Test Channel'));
+      // Focus the mini-player and press Enter to open the big player.
+      await tabTo(tester, find.text('Test Channel'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await wait(tester);
       expect(find.byType(VideoPlayerScreen), findsOneWidget);
 
@@ -681,6 +727,162 @@ void main() {
       expect(find.byType(LiveTvGuideScreen), findsOneWidget);
       expect(container.read(navIndexProvider), NavTab.liveTv);
     });
+
+    testWidgets(
+      'phone: starting Cast from the mini-player opens CastRemoteView on the '
+      'shared session; going back stops Cast and resumes local',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final channel = createMockChannel(name: 'Rai 1', lcn: 1);
+        final harness = _LivePlayerHarness(
+          CinemaPlayerState(
+            controller: MockLiveVideoController(),
+            availableStreams: const [],
+            currentStream: null,
+            title: 'Rai 1',
+            isResolving: false,
+            isLive: true,
+            live: LivePlayback(channel: channel),
+          ),
+        );
+        final container = ProviderContainer(
+          retry: noProviderRetry,
+          overrides: [
+            playerControllerProvider.overrideWith2(
+              (_) => _ControllableLivePlayerController(harness),
+            ),
+            channelsProvider.overrideWith((ref) async => [channel]),
+            epgDataProvider.overrideWith((ref) => Future.value({})),
+            navIndexProvider.overrideWith(
+              () => SettableNotifier(NavTab.liveTv),
+            ),
+            failedLiveTvSourcesProvider.overrideWithValue(_nothingFailed),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: LiveTvScreen()),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(harness.buildCount, 1);
+        expect(harness.disposeCount, 0);
+
+        harness.setCast(
+          const CastPlayback(
+            device: CastDeviceInfo(
+              id: 'dev-1',
+              name: 'Bedroom TV',
+              host: '192.168.1.17',
+            ),
+            isPlaying: true,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(VideoPlayerScreen), findsOneWidget);
+        expect(find.byType(CastRemoteView), findsOneWidget);
+        expect(harness.buildCount, 1);
+        expect(harness.disposeCount, 0);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(VideoPlayerScreen), findsNothing);
+        expect(harness.stopCastingCalls, [true]);
+        expect(harness.buildCount, 1);
+        expect(harness.disposeCount, 0);
+      },
+    );
+
+    testWidgets(
+      'phone: expanding without Cast shares the session and Back does not call '
+      'stopCasting',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final channel = createMockChannel(name: 'Rai 1', lcn: 1);
+        final harness = _LivePlayerHarness(
+          CinemaPlayerState(
+            controller: MockLiveVideoController(),
+            availableStreams: const [],
+            currentStream: null,
+            title: 'Rai 1',
+            isResolving: true,
+            isLive: true,
+            live: LivePlayback(channel: channel),
+          ),
+        );
+        final container = ProviderContainer(
+          retry: noProviderRetry,
+          overrides: [
+            playerControllerProvider.overrideWith2(
+              (_) => _ControllableLivePlayerController(harness),
+            ),
+            channelsProvider.overrideWith((ref) async => [channel]),
+            epgDataProvider.overrideWith((ref) => Future.value({})),
+            navIndexProvider.overrideWith(
+              () => SettableNotifier(NavTab.liveTv),
+            ),
+            failedLiveTvSourcesProvider.overrideWithValue(_nothingFailed),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: LiveTvScreen()),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        await tabTo(tester, find.text('Rai 1'));
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(VideoPlayerScreen), findsOneWidget);
+        expect(harness.buildCount, 1);
+        expect(harness.disposeCount, 0);
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.byType(VideoPlayerScreen), findsNothing);
+        expect(harness.stopCastingCalls, isEmpty);
+        expect(harness.buildCount, 1);
+        expect(harness.disposeCount, 0);
+      },
+    );
 
     testWidgets('phone: playlist off stops the channel, back on picks the '
         'first one again (REV-271)', (tester) async {
@@ -1213,34 +1415,45 @@ void main() {
       expect(find.byTooltip('Audio & subtitles'), findsNothing);
     });
 
-    testWidgets('a tap runs onTap instead of play/pause (REV-156)', (
-      tester,
-    ) async {
-      var taps = 0;
-      await tester.pumpWidget(
-        buildTestWidget(
-          child: CustomVideoControls(
-            playerState: createTestPlayerState(),
-            channel: createMockChannel(),
-            videoState: FakeLiveVideoState(),
-            params: const PlayerParams('livetv_session', 'livetv'),
-            isLive: true,
-            onSettingsPressed: (_) async {},
-            onTap: () => taps++,
+    testWidgets(
+      'mini-player tap toggles overlay and fullscreen calls onExpand (REV-156)',
+      (tester) async {
+        var expands = 0;
+        await tester.pumpWidget(
+          buildTestWidget(
+            child: CustomVideoControls(
+              playerState: createTestPlayerState(),
+              channel: createMockChannel(),
+              videoState: FakeLiveVideoState(),
+              params: const PlayerParams('livetv_session', 'livetv'),
+              isLive: true,
+              isMiniPlayer: true,
+              onSettingsPressed: (_) async {},
+              onExpand: () => expands++,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Empty video area, away from the centre play button.
-      final box = tester.getRect(find.byType(CustomVideoControls));
-      await tester.tapAt(Offset(box.left + 20, box.center.dy));
-      // Wait out the double-tap window so the single tap fires.
-      await tester.pump(kDoubleTapTimeout);
+        final box = tester.getRect(find.byType(CustomVideoControls));
+        await tester.tapAt(Offset(box.left + 20, box.center.dy));
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pumpAndSettle();
 
-      expect(taps, 1);
-      verifyNever(() => mockPlayer.pause());
-    });
+        expect(expands, 0);
+        expect(find.byTooltip('Fullscreen').hitTestable(), findsNothing);
+        verifyNever(() => mockPlayer.pause());
+
+        await tester.tapAt(Offset(box.left + 20, box.center.dy));
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Fullscreen').hitTestable(), findsOneWidget);
+        await tester.tap(find.byTooltip('Fullscreen'));
+        await tester.pump();
+        expect(expands, 1);
+      },
+    );
 
     testWidgets('the channel list button opens the drawer (REV-160)', (
       tester,
@@ -1384,26 +1597,46 @@ void main() {
       expect(isFocused(listButton), isTrue);
     });
 
-    testWidgets('the mini-player has no channel list button (REV-160)', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        buildTestWidget(
-          child: CustomVideoControls(
-            playerState: createTestPlayerState(),
-            channel: createMockChannel(),
-            videoState: FakeLiveVideoState(),
-            params: const PlayerParams('livetv_session', 'livetv'),
-            isLive: true,
-            onSettingsPressed: (_) async {},
-            onTap: () {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'the mini-player uses the compact live overlay without overflow (REV-160)',
+      (tester) async {
+        tester.view.physicalSize = const Size(336, 189);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      expect(find.byIcon(Icons.view_list_rounded), findsNothing);
-    });
+        await tester.pumpWidget(
+          buildTestWidget(
+            child: CustomVideoControls(
+              playerState: createTestPlayerState(),
+              channel: createMockChannel(),
+              videoState: FakeLiveVideoState(),
+              params: const PlayerParams('livetv_session', 'livetv'),
+              isLive: true,
+              isMiniPlayer: true,
+              onSettingsPressed: (_) async {},
+              onExpand: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.view_list_rounded), findsNothing);
+        expect(find.byIcon(Icons.stop_rounded), findsNothing);
+        expect(find.byType(Slider), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(PlayPauseOverlay),
+            matching: find.byIcon(Icons.pause_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.high_quality_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+      },
+    );
   });
 
   group('Channel Guide Browser & VideoPlayerScreen Navigation Tests', () {

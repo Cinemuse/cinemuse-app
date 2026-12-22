@@ -15,6 +15,7 @@ class VideoBottomBar extends StatelessWidget {
   final ValueChanged<double> onChangeEnd;
   final ValueChanged<double> onChanged;
   final PlaybackControlActions actions;
+  final bool compact;
 
   const VideoBottomBar({
     super.key,
@@ -25,6 +26,7 @@ class VideoBottomBar extends StatelessWidget {
     required this.onChangeEnd,
     required this.onChanged,
     required this.actions,
+    this.compact = false,
   });
 
   @override
@@ -42,24 +44,39 @@ class VideoBottomBar extends StatelessWidget {
           ],
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+          : const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Seekbar (VOD or Live TV)
-          RepaintBoundary(
-            child: StreamBuilder<Duration>(
-              stream: player.stream.position,
-              builder: (context, snapshot) {
-                final rawDuration = player.state.duration;
-                final position =
-                    virtualPosition ?? snapshot.data ?? Duration.zero;
+          if (!compact)
+            // Seekbar (VOD or Live TV)
+            RepaintBoundary(
+              child: StreamBuilder<Duration>(
+                stream: player.stream.position,
+                builder: (context, snapshot) {
+                  final rawDuration = player.state.duration;
+                  final position =
+                      virtualPosition ?? snapshot.data ?? Duration.zero;
 
-                if (actions.isLive) {
-                  return LiveTvSeekbar(
-                    rawDuration: rawDuration,
+                  if (actions.isLive) {
+                    return LiveTvSeekbar(
+                      rawDuration: rawDuration,
+                      position: position,
+                      dragging: dragging,
+                      seekbarFocusNode: actions.seekbarFocusNode,
+                      playPauseFocusNode: actions.playPauseFocusNode,
+                      onChangeStart: onChangeStart,
+                      onChanged: onChanged,
+                      onChangeEnd: onChangeEnd,
+                      onInteraction: actions.onResetHideTimer,
+                    );
+                  }
+
+                  return VodSeekbar(
                     position: position,
-                    dragging: dragging,
+                    duration: rawDuration,
                     seekbarFocusNode: actions.seekbarFocusNode,
                     playPauseFocusNode: actions.playPauseFocusNode,
                     onChangeStart: onChangeStart,
@@ -67,24 +84,16 @@ class VideoBottomBar extends StatelessWidget {
                     onChangeEnd: onChangeEnd,
                     onInteraction: actions.onResetHideTimer,
                   );
-                }
-
-                return VodSeekbar(
-                  position: position,
-                  duration: rawDuration,
-                  seekbarFocusNode: actions.seekbarFocusNode,
-                  playPauseFocusNode: actions.playPauseFocusNode,
-                  onChangeStart: onChangeStart,
-                  onChanged: onChanged,
-                  onChangeEnd: onChangeEnd,
-                  onInteraction: actions.onResetHideTimer,
-                );
-              },
+                },
+              ),
             ),
-          ),
 
           // Bottom Controls Row
-          VideoPlaybackControls(playerState: playerState, actions: actions),
+          VideoPlaybackControls(
+            playerState: playerState,
+            actions: actions,
+            compact: compact,
+          ),
         ],
       ),
     );

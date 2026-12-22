@@ -22,6 +22,7 @@ class VideoTopBar extends ConsumerWidget {
   final bool isLive;
   final VoidCallback? onBackPressed;
   final bool isDraggable;
+  final bool compact;
 
   const VideoTopBar({
     super.key,
@@ -31,6 +32,7 @@ class VideoTopBar extends ConsumerWidget {
     this.isLive = false,
     this.onBackPressed,
     this.isDraggable = false,
+    this.compact = false,
   });
 
   @override
@@ -58,7 +60,9 @@ class VideoTopBar extends ConsumerWidget {
               : DecoratedBox(decoration: decoration),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          padding: compact
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+              : const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           child: Row(
             children: [
               if (onBackPressed != null) ...[
@@ -71,23 +75,23 @@ class VideoTopBar extends ConsumerWidget {
                     borderRadius: AppTheme.radiusMd,
                     child: Container(
                       color: AppTheme.borderSubtle,
-                      padding: const EdgeInsets.all(3),
-                      width: 34,
-                      height: 34,
+                      padding: EdgeInsets.all(compact ? 2 : 3),
+                      width: compact ? 26 : 34,
+                      height: compact ? 26 : 34,
                       child: Image.network(
                         channel!.logo,
                         fit: BoxFit.contain,
-                        cacheWidth: 68,
-                        cacheHeight: 68,
-                        errorBuilder: (_, _, _) => const Icon(
+                        cacheWidth: compact ? 52 : 68,
+                        cacheHeight: compact ? 52 : 68,
+                        errorBuilder: (_, _, _) => Icon(
                           Icons.tv_rounded,
                           color: AppTheme.textWhite,
-                          size: 20,
+                          size: compact ? 16 : 20,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: compact ? 8 : 12),
                 ],
                 Expanded(
                   child: Column(
@@ -99,9 +103,9 @@ class VideoTopBar extends ConsumerWidget {
                           Flexible(
                             child: Text(
                               channel?.name ?? playerState.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppTheme.textWhite,
-                                fontSize: 18,
+                                fontSize: compact ? 14 : 18,
                                 fontWeight: FontWeight.bold,
                                 fontFamily: 'Outfit',
                               ),
@@ -109,11 +113,11 @@ class VideoTopBar extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: compact ? 6 : 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compact ? 5 : 6,
+                              vertical: compact ? 1 : 2,
                             ),
                             decoration: BoxDecoration(
                               color: AppTheme.favorites.withValues(alpha: 0.2),
@@ -129,8 +133,8 @@ class VideoTopBar extends ConsumerWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  width: 6,
-                                  height: 6,
+                                  width: compact ? 5 : 6,
+                                  height: compact ? 5 : 6,
                                   decoration: const BoxDecoration(
                                     color: AppTheme.favorites,
                                     shape: BoxShape.circle,
@@ -139,9 +143,9 @@ class VideoTopBar extends ConsumerWidget {
                                 const SizedBox(width: 4),
                                 Text(
                                   l10n.liveTvLive.toUpperCase(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: AppTheme.favorites,
-                                    fontSize: 10,
+                                    fontSize: compact ? 9 : 10,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.8,
                                   ),
@@ -151,7 +155,10 @@ class VideoTopBar extends ConsumerWidget {
                           ),
                           if (playingHeight != null) ...[
                             const SizedBox(width: 6),
-                            _PictureSizeBadge(height: playingHeight),
+                            _PictureSizeBadge(
+                              height: playingHeight,
+                              compact: compact,
+                            ),
                           ],
                         ],
                       ),
@@ -162,25 +169,27 @@ class VideoTopBar extends ConsumerWidget {
                             Flexible(
                               child: Text(
                                 currentProgram.name,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppTheme.textWhite,
-                                  fontSize: 13,
+                                  fontSize: compact ? 11 : 13,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              currentProgram.timeRange,
-                              style: TextStyle(
-                                color: AppTheme.textWhite.withValues(
-                                  alpha: 0.65,
+                            if (!compact) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                currentProgram.timeRange,
+                                style: TextStyle(
+                                  color: AppTheme.textWhite.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                  fontSize: 12,
                                 ),
-                                fontSize: 12,
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ] else if (channel?.group != null &&
@@ -190,7 +199,7 @@ class VideoTopBar extends ConsumerWidget {
                           channel!.group!,
                           style: TextStyle(
                             color: AppTheme.textWhite.withValues(alpha: 0.65),
-                            fontSize: 12,
+                            fontSize: compact ? 11 : 12,
                             fontWeight: FontWeight.w500,
                           ),
                           maxLines: 1,
@@ -275,13 +284,17 @@ class _EpisodeLine extends ConsumerWidget {
 /// lowered it.
 class _PictureSizeBadge extends StatelessWidget {
   final int height;
+  final bool compact;
 
-  const _PictureSizeBadge({required this.height});
+  const _PictureSizeBadge({required this.height, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 5 : 6,
+        vertical: compact ? 1 : 2,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.textWhite.withValues(alpha: 0.1),
         borderRadius: AppTheme.radiusSm,
@@ -292,9 +305,9 @@ class _PictureSizeBadge extends StatelessWidget {
       ),
       child: Text(
         LivePictureSizes.label(height),
-        style: const TextStyle(
+        style: TextStyle(
           color: AppTheme.textWhite,
-          fontSize: 10,
+          fontSize: compact ? 9 : 10,
           fontWeight: FontWeight.bold,
           letterSpacing: 0.8,
         ),

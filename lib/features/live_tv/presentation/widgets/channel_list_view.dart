@@ -16,14 +16,8 @@ import 'package:cinemuse_app/features/navigation/application/nav_providers.dart'
 class ChannelListView extends ConsumerStatefulWidget {
   final bool isOverlay;
   final VoidCallback? onClose;
-  final ValueChanged<Channel>? onOpenPlayer;
 
-  const ChannelListView({
-    super.key,
-    this.isOverlay = false,
-    this.onClose,
-    this.onOpenPlayer,
-  });
+  const ChannelListView({super.key, this.isOverlay = false, this.onClose});
 
   @override
   ConsumerState<ChannelListView> createState() => _ChannelListViewState();
@@ -208,7 +202,6 @@ class _ChannelListViewState extends ConsumerState<ChannelListView> {
           selectedChannel: selected,
           isOverlay: widget.isOverlay,
           onClose: widget.onClose,
-          onOpenPlayer: widget.onOpenPlayer,
           onPage: (direction) => _movePage(channels, index, direction),
           isFirst: index == 0,
           focusNode: _nodeFor(channel, isSelected),
@@ -224,7 +217,6 @@ class _ChannelTileWrapper extends ConsumerWidget {
   final Channel? selectedChannel;
   final bool isOverlay;
   final VoidCallback? onClose;
-  final ValueChanged<Channel>? onOpenPlayer;
 
   /// Page up (-1) or Page down (+1) from this tile.
   final ValueChanged<int> onPage;
@@ -237,7 +229,6 @@ class _ChannelTileWrapper extends ConsumerWidget {
     this.selectedChannel,
     this.isOverlay = false,
     this.onClose,
-    this.onOpenPlayer,
     required this.onPage,
     this.isFirst = false,
     this.focusNode,
@@ -258,9 +249,11 @@ class _ChannelTileWrapper extends ConsumerWidget {
       currentProgram: currentProgram,
       focusNode: focusNode,
       autofocus: autofocus,
-      onTap: isPlaying && onOpenPlayer != null
-          ? () => onOpenPlayer!(channel)
-          : () => ref.read(selectedChannelProvider.notifier).select(channel),
+      onTap: () {
+        if (!isPlaying) {
+          ref.read(selectedChannelProvider.notifier).select(channel);
+        }
+      },
       onKeyEvent: (node, event) {
         // Only a press turns a page; its repeats are swallowed (over the
         // player they would otherwise change the channel).

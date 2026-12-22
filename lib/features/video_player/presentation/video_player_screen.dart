@@ -42,6 +42,10 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   /// screen, and the video goes back in as soon as it shows.
   final bool resumeFullscreen;
 
+  /// Reuses an existing [playerControllerProvider] session (for example when
+  /// expanding the mobile Live TV mini-player without dropping playback or Cast).
+  final PlayerParams? playerParams;
+
   const VideoPlayerScreen({
     super.key,
     required this.queryId,
@@ -53,6 +57,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
     this.loadingMessage,
     this.channel,
     this.resumeFullscreen = false,
+    this.playerParams,
   });
 
   @override
@@ -219,14 +224,16 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final effectiveTitle = widget.episodeTitle ?? widget.channel?.name;
-    final params = PlayerParams(
-      widget.queryId,
-      widget.type,
-      season: widget.season,
-      episode: widget.episode,
-      episodeTitle: effectiveTitle,
-      startPosition: widget.startPosition,
-    );
+    final params =
+        widget.playerParams ??
+        PlayerParams(
+          widget.queryId,
+          widget.type,
+          season: widget.season,
+          episode: widget.episode,
+          episodeTitle: effectiveTitle,
+          startPosition: widget.startPosition,
+        );
     final playerState = ref.watch(playerControllerProvider(params));
     final isPortrait =
         MediaQuery.of(context).orientation == Orientation.portrait;

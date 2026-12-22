@@ -50,9 +50,14 @@ class CustomVideoControls extends ConsumerStatefulWidget {
   /// channel; the Live TV mini-player passes the channel list's own.
   final ValueChanged<Channel>? onChannelNumberFound;
 
-  /// Replaces the tap's show-controls / play-pause; the Live TV mini-player
-  /// opens the big player with it (REV-156).
-  final VoidCallback? onTap;
+  /// Renders the compact Live TV mini-player overlay: tapping toggles
+  /// visibility, no seekbar/Stop/touch seek buttons, and focus stays out of
+  /// the channel list.
+  final bool isMiniPlayer;
+
+  /// Opens the full-screen player route from the mini-player's fullscreen
+  /// button or fullscreen shortcut instead of media_kit's internal route.
+  final VoidCallback? onExpand;
 
   const CustomVideoControls({
     super.key,
@@ -66,7 +71,8 @@ class CustomVideoControls extends ConsumerStatefulWidget {
     this.channel,
     this.isLive = false,
     this.onChannelNumberFound,
-    this.onTap,
+    this.isMiniPlayer = false,
+    this.onExpand,
   });
 
   @override
@@ -151,6 +157,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
   }
 
   void _syncFocusForVisibility() {
+    if (widget.isMiniPlayer) return;
     final targetNode = _visible ? _playPauseFocusNode : _rootFocusNode;
     targetNode.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -221,6 +228,10 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
       !PlatformInfo.isTV && !appFullScreen;
 
   Future<void> _toggleFullscreen() async {
+    if (widget.onExpand != null) {
+      widget.onExpand!();
+      return;
+    }
     // Leaving always works, even if the app went full screen meanwhile.
     if (!_isFullScreen && !_hasOwnFullscreen(ref.read(appFullScreenProvider))) {
       return;
@@ -354,6 +365,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           isLive: isLive,
           onBackPressed: canGoBack ? _handleBack : null,
           isDraggable: isDesktopNonFullscreen,
+          compact: widget.isMiniPlayer,
         ),
       ),
     );
@@ -379,9 +391,10 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
       onStopPressed: _handleBack,
       isFullscreen: _isFullScreen,
       onToggleFullscreen:
-          _isFullScreen || _hasOwnFullscreen(ref.watch(appFullScreenProvider))
-          ? _toggleFullscreen
-          : null,
+          widget.onExpand ??
+          (_isFullScreen || _hasOwnFullscreen(ref.watch(appFullScreenProvider))
+              ? _toggleFullscreen
+              : null),
       onNextEpisode: _onNextEpisode,
       onSettingsPressed: (kind) => unawaited(_openSettings(kind)),
       playPauseFocusNode: _playPauseFocusNode,
@@ -389,8 +402,8 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
       isLive: isLive,
       onPreviousChannel: _zapPreviousChannel,
       onNextChannel: _zapNextChannel,
-      // The mini-player (own onTap) has the channel list below it (REV-160).
-      onOpenChannelGuide: isLive && widget.onTap == null
+      // The mini-player has the channel list below it (REV-160).
+      onOpenChannelGuide: isLive && !widget.isMiniPlayer
           ? _openChannelOverlay
           : null,
       channelListFocusNode: _channelListFocusNode,
@@ -414,6 +427,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           onChangeEnd: _onSeekEnd,
           onChanged: _onSeekChanged,
           actions: actions,
+          compact: widget.isMiniPlayer,
         ),
       ),
     );
@@ -456,7 +470,7 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
 
     return Focus(
       focusNode: _rootFocusNode,
-      autofocus: true,
+      autofocus: !widget.isMiniPlayer,
       canRequestFocus: !isOverlayOpen,
       onKeyEvent: (node, event) => _handleKeyEvent(event),
       child: MouseRegion(
@@ -467,20 +481,33 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
         child: GestureDetector(
           onTap: () {
             if (isOverlayOpen) return;
-            if (widget.onTap != null) return widget.onTap!();
+            if (widget.isMiniPlayer) {
+              _visible ? _hideControls() : _showControls();
+              return;
+            }
             _visible ? _togglePlayPause() : _showControls();
           },
-          onDoubleTapDown: _gestureCoordinator.onDoubleTapDown,
-          onDoubleTap: () => _gestureCoordinator.onDoubleTap(
-            screenWidth: MediaQuery.of(context).size.width,
-            onSkip: _performRealSkip,
-          ),
-          onVerticalDragStart: _onVerticalDragStart,
-          onVerticalDragUpdate: _onVerticalDragUpdate,
-          onVerticalDragEnd: (_) => _gestureCoordinator.onVerticalDragEnd(
-            onComplete: () => mounted ? setState(() {}) : null,
-            onStartHideTimer: _startHideTimer,
-          ),
+          onDoubleTapDown: widget.isMiniPlayer
+              ? null
+              : _gestureCoordinator.onDoubleTapDown,
+          onDoubleTap: widget.isMiniPlayer
+              ? null
+              : () => _gestureCoordinator.onDoubleTap(
+                  screenWidth: MediaQuery.of(context).size.width,
+                  onSkip: _performRealSkip,
+                ),
+          onVerticalDragStart: widget.isMiniPlayer
+              ? null
+              : _onVerticalDragStart,
+          onVerticalDragUpdate: widget.isMiniPlayer
+              ? null
+              : _onVerticalDragUpdate,
+          onVerticalDragEnd: widget.isMiniPlayer
+              ? null
+              : (_) => _gestureCoordinator.onVerticalDragEnd(
+                  onComplete: () => mounted ? setState(() {}) : null,
+                  onStartHideTimer: _startHideTimer,
+                ),
           behavior: HitTestBehavior.opaque,
           child: Stack(
             children: [
@@ -510,6 +537,8 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
                           onSkip: _performRealSkip,
                           seekAmount: _seekCoordinator.seekAmount,
                           showSeekIndicator: _seekCoordinator.showSeekIndicator,
+                          isLive: isLive,
+                          compact: widget.isMiniPlayer,
                         ),
                         _buildBottomBar(isLive),
                       ],
@@ -528,7 +557,10 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
               if (isLive) LiveTvChannelDrawer(onClose: _closeChannelOverlay),
               // The visible touch overlay shows the count in its seek button.
               if (_seekCoordinator.showSeekIndicator &&
-                  !(_visible && PlayPauseOverlay.isTouchLayout))
+                  !(_visible &&
+                      PlayPauseOverlay.isTouchLayout &&
+                      !isLive &&
+                      !widget.isMiniPlayer))
                 SeekFeedbackHud(seekAmount: _seekCoordinator.seekAmount),
               if (_gestureCoordinator.currentDragType != DragType.none)
                 VolumeBrightnessHud(

@@ -36,6 +36,7 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
   final FocusNode _playerFocusNode = FocusNode();
   final FocusNode _guideFocusNode = FocusNode(debugLabel: 'LiveTvGuide');
   bool _isBigPlayerOpen = false;
+  bool _isSharingLiveSession = false;
 
   /// Whether this visit to the Live TV tab already said which playlists and
   /// guides failed to load. The screen stays built on the other tabs.
@@ -116,21 +117,52 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
       .type(digit, onFound: _tuneTo);
 
   Future<void> _openPlayer(Channel channel) async {
+    if (_isBigPlayerOpen) return;
     _channelSwitchTimer?.cancel();
     ref.read(selectedChannelProvider.notifier).select(channel);
-    // The mini-player stops while the big player is open, or both would
-    // play (REV-156); it restarts on the last channel when the user is back.
-    setState(() => _isBigPlayerOpen = true);
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => VideoPlayerScreen(
-          queryId: channel.uniqueId,
-          type: 'livetv',
-          channel: channel,
-        ),
+    final shareSession =
+        Breakpoints.isCompact(context) &&
+        ref.read(navIndexProvider) == NavTab.liveTv;
+    // The mini-player hides its video widget while the big player is open so
+    // two Video widgets never bind to the same controller; on mobile the live
+    // session itself stays alive so playback and Cast hand off seamlessly.
+    setState(() {
+      _isBigPlayerOpen = true;
+      _isSharingLiveSession = shareSession;
+    });
+    final route = MaterialPageRoute<void>(
+      builder: (_) => VideoPlayerScreen(
+        queryId: channel.uniqueId,
+        type: 'livetv',
+        channel: channel,
+        playerParams: shareSession ? _liveTvParams : null,
       ),
     );
-    if (mounted) setState(() => _isBigPlayerOpen = false);
+    await Navigator.of(context, rootNavigator: true).push(route);
+    // Wait until the pop transition finishes so VideoPlayerScreen is removed
+    // before stopping Cast or re-mounting the mini-player's Video widget on
+    // the shared controller.
+    await route.completed;
+    if (!mounted) return;
+    if (shareSession) {
+      final currentState = ref
+          .read(playerControllerProvider(_liveTvParams))
+          .value;
+      if (currentState != null && currentState.isCasting) {
+        final resumeLocal =
+            Breakpoints.isCompact(context) &&
+            ref.read(navIndexProvider) == NavTab.liveTv;
+        unawaited(
+          ref
+              .read(playerControllerProvider(_liveTvParams).notifier)
+              .stopCasting(resumeLocal: resumeLocal),
+        );
+      }
+    }
+    setState(() {
+      _isBigPlayerOpen = false;
+      _isSharingLiveSession = false;
+    });
   }
 
   void _tuneTo(Channel channel) {
@@ -251,20 +283,39 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
 
     AsyncValue<CinemaPlayerState>? playerState;
     // No channel (e.g. every playlist removed): not watching the player
-    // disposes it, which stops playback (REV-271).
-    if (isMiniPlayerOn && selectedChannel != null) {
+    // disposes it, which stops playback (REV-271). On mobile, keep the live
+    // session alive while the expanded player shares it so playback and Cast
+    // never drop during route transitions.
+    final keepLiveSessionAlive =
+        selectedChannel != null &&
+        isLiveTvTab &&
+        (isMobile || _isSharingLiveSession);
+    if (keepLiveSessionAlive) {
       final ps = ref.watch(playerControllerProvider(_liveTvParams));
       playerState = ps;
+
+      ref.listen<AsyncValue<CinemaPlayerState>>(
+        playerControllerProvider(_liveTvParams),
+        (prev, next) {
+          if (isMiniPlayerOn &&
+              !(prev?.value?.isCasting ?? false) &&
+              (next.value?.isCasting ?? false)) {
+            unawaited(_openPlayer(next.value!.live.channel ?? selectedChannel));
+          }
+        },
+      );
 
       // When the provider first becomes ready (no stream yet) and a channel is
       // already selected, kick off playback in a post-frame callback so we
       // don't call setState during build. Not after the player gave up on
       // the channel (no stream, with an error): that restarted it forever.
       final stateValue = ps.value;
-      if (stateValue != null &&
+      if (isMiniPlayerOn &&
+          stateValue != null &&
           stateValue.currentStream == null &&
           !stateValue.isResolving &&
-          stateValue.error == null) {
+          stateValue.error == null &&
+          !stateValue.isCasting) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _playChannel(selectedChannel);
         });
@@ -321,6 +372,7 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
                 channel: selectedChannel,
                 playerState: playerState,
                 focusNode: _playerFocusNode,
+                isSuspended: _isBigPlayerOpen,
                 onChannelNumberFound: _tuneTo,
                 onExpand: () {
                   if (selectedChannel != null) {
@@ -335,11 +387,7 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
           ),
         ),
         // EPG card removed for mobile to maximize space
-        Expanded(
-          child: RepaintBoundary(
-            child: ChannelListPanel(onOpenPlayer: _openPlayer),
-          ),
-        ),
+        const Expanded(child: RepaintBoundary(child: ChannelListPanel())),
       ],
     );
   }

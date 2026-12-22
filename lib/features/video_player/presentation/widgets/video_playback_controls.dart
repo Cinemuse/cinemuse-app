@@ -13,11 +13,13 @@ import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 class VideoPlaybackControls extends ConsumerStatefulWidget {
   final CinemaPlayerState playerState;
   final PlaybackControlActions actions;
+  final bool compact;
 
   const VideoPlaybackControls({
     super.key,
     required this.playerState,
     required this.actions,
+    this.compact = false,
   });
 
   @override
@@ -97,6 +99,89 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     final castNode = hasCast ? _castFocusNode : null;
     final onFullscreen = widget.actions.onToggleFullscreen;
     final fullscreenNode = onFullscreen != null ? _fullscreenFocusNode : null;
+
+    if (widget.actions.isLive && widget.compact) {
+      final nextChannelNextNode = hasSettings
+          ? _settingsFocusNode
+          : (castNode ?? fullscreenNode);
+      final settingsNextNode = castNode ?? fullscreenNode;
+      final castPrevNode = hasSettings
+          ? _settingsFocusNode
+          : _nextChannelFocusNode;
+      final fullscreenPrevNode = hasCast
+          ? _castFocusNode
+          : (hasSettings ? _settingsFocusNode : _nextChannelFocusNode);
+
+      return Row(
+        children: [
+          _buildControlButton(
+            icon: Icons.skip_previous_rounded,
+            tooltip: l10n.playerPreviousChannel,
+            focusNode: _prevChannelFocusNode,
+            iconSize: 22,
+            buttonSize: 36,
+            onKeyEvent: (node, event) =>
+                _handleKey(event, prev: null, next: _nextChannelFocusNode),
+            onTap: widget.actions.onPreviousChannel ?? () {},
+          ),
+          const SizedBox(width: 2),
+          _buildControlButton(
+            icon: Icons.skip_next_rounded,
+            tooltip: l10n.playerNextChannel,
+            focusNode: _nextChannelFocusNode,
+            iconSize: 22,
+            buttonSize: 36,
+            onKeyEvent: (node, event) => _handleKey(
+              event,
+              prev: _prevChannelFocusNode,
+              next: nextChannelNextNode,
+            ),
+            onTap: widget.actions.onNextChannel ?? () {},
+          ),
+          const Spacer(),
+          if (hasSettings) ...[
+            _buildControlButton(
+              icon: Icons.high_quality_rounded,
+              tooltip: l10n.playerQuality,
+              focusNode: _settingsFocusNode,
+              iconSize: 22,
+              buttonSize: 36,
+              onKeyEvent: (node, event) => _handleKey(
+                event,
+                prev: _nextChannelFocusNode,
+                next: settingsNextNode,
+              ),
+              onTap: () => onSettings(PlayerSettingsKind.source),
+            ),
+            const SizedBox(width: 2),
+          ],
+          if (hasCast) ...[
+            _buildControlButton(
+              icon: isCasting
+                  ? Icons.cast_connected_rounded
+                  : Icons.cast_rounded,
+              iconColor: isCasting ? AppTheme.accent : null,
+              tooltip: l10n.castConnectDevice,
+              focusNode: _castFocusNode,
+              iconSize: 22,
+              buttonSize: 36,
+              onKeyEvent: (node, event) =>
+                  _handleKey(event, prev: castPrevNode, next: fullscreenNode),
+              onTap: onCast,
+            ),
+            const SizedBox(width: 2),
+          ],
+          if (onFullscreen != null)
+            _buildFullscreenButton(
+              l10n,
+              onFullscreen,
+              fullscreenPrevNode,
+              iconSize: 24,
+              buttonSize: 36,
+            ),
+        ],
+      );
+    }
 
     if (widget.actions.isLive) {
       final rightStartNode = hasGuide
@@ -440,6 +525,8 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     VoidCallback onTap,
     FocusNode? prevNode, {
     FocusNode? nextNode,
+    double iconSize = 26,
+    double buttonSize = 40,
   }) {
     return _buildControlButton(
       icon: widget.actions.isFullscreen
@@ -449,8 +536,8 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
           ? l10n.playerExitFullscreen
           : l10n.playerFullscreen,
       focusNode: _fullscreenFocusNode,
-      iconSize: 26,
-      buttonSize: 40,
+      iconSize: iconSize,
+      buttonSize: buttonSize,
       onKeyEvent: (node, event) =>
           _handleKey(event, prev: prevNode, next: nextNode),
       onTap: onTap,

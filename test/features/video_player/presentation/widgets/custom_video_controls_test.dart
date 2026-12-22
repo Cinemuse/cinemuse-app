@@ -121,8 +121,12 @@ void main() {
     ValueChanged<bool>? onNextEpisode,
     bool Function()? takeFullscreenResume,
     bool withBackCallback = true,
+    bool isLive = false,
+    bool isMiniPlayer = false,
+    VoidCallback? onExpand,
+    Size surfaceSize = const Size(800, 400),
   }) async {
-    tester.view.physicalSize = const Size(800, 400);
+    tester.view.physicalSize = surfaceSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = _MockVideoController();
@@ -153,9 +157,15 @@ void main() {
                 controller: controller,
                 availableStreams: const [],
                 currentStream: null,
-                title: 'Test Movie',
+                title: isLive ? 'Rai 1' : 'Test Movie',
+                isLive: isLive,
               ),
-              params: const PlayerParams('movie-1', 'movie'),
+              params: isLive
+                  ? const PlayerParams('livetv_session', 'livetv')
+                  : const PlayerParams('movie-1', 'movie'),
+              isLive: isLive,
+              isMiniPlayer: isMiniPlayer,
+              onExpand: onExpand,
               onSettingsPressed: (_) async {},
               onBackPressed: withBackCallback ? () => backPresses++ : null,
             ),
@@ -475,6 +485,91 @@ void main() {
 
         expect(backPresses, 0);
         expect(stop, findsOneWidget);
+      },
+      variant: touchLayout,
+    );
+  });
+
+  group('live TV and compact mini-player controls', () {
+    testWidgets('touch full-screen Live TV hides ±10s seek buttons', (
+      tester,
+    ) async {
+      await pumpControls(tester, isLive: true);
+
+      final centrePlayPause = find.descendant(
+        of: find.byType(PlayPauseOverlay),
+        matching: find.byIcon(Icons.pause_rounded),
+      );
+      expect(centrePlayPause, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PlayPauseOverlay),
+          matching: find.byIcon(Icons.replay_10_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PlayPauseOverlay),
+          matching: find.byIcon(Icons.forward_10_rounded),
+        ),
+        findsNothing,
+      );
+    }, variant: touchLayout);
+
+    testWidgets(
+      'compact mini-player fits at 336x189, toggles on tap, and expands via fullscreen button',
+      (tester) async {
+        final video = _WindowedVideoState();
+        var expands = 0;
+        await pumpControls(
+          tester,
+          videoState: video,
+          isLive: true,
+          isMiniPlayer: true,
+          withBackCallback: false,
+          surfaceSize: const Size(336, 189),
+          onExpand: () => expands++,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(Slider), findsNothing);
+        expect(find.byIcon(Icons.stop_rounded), findsNothing);
+        expect(find.byIcon(Icons.view_list_rounded), findsNothing);
+        expect(find.byIcon(Icons.replay_10_rounded), findsNothing);
+        expect(find.byIcon(Icons.forward_10_rounded), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(PlayPauseOverlay),
+            matching: find.byIcon(Icons.pause_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.high_quality_rounded), findsOneWidget);
+        expect(find.byTooltip('Fullscreen'), findsOneWidget);
+
+        // Fullscreen button opens the expanded player route instead of
+        // media_kit's internal fullscreen route.
+        await tester.tap(find.byTooltip('Fullscreen'));
+        await tester.pumpAndSettle();
+        expect(expands, 1);
+        expect(video.fullscreenEntries, 0);
+
+        // Empty video area toggles controls off without expanding or pausing.
+        final box = tester.getRect(find.byType(CustomVideoControls));
+        await tapAndSettle(tester, Offset(box.left + 20, box.center.dy));
+        expect(expands, 1);
+        expect(find.byTooltip('Fullscreen').hitTestable(), findsNothing);
+
+        // Wait past the 4s auto-hide window and tap again: overlay comes back.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await tapAndSettle(tester, Offset(box.left + 20, box.center.dy));
+        expect(expands, 1);
+        expect(find.byTooltip('Fullscreen').hitTestable(), findsOneWidget);
+        verifyNever(() => player.pause());
       },
       variant: touchLayout,
     );
