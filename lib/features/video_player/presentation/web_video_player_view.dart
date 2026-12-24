@@ -5,6 +5,8 @@ import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/video_player/application/web_player_controller.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
@@ -126,15 +128,13 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
     if (notSaved != null) {
       AppSnackBar.show(context, message: notSaved, isError: true);
     }
-    final nextRoute = MaterialPageRoute<void>(
-      builder: (_) => VideoPlayerScreen(
-        queryId: widget.queryId,
-        type: widget.type,
-        season: next.season,
-        episode: next.episode,
-        episodeTitle: next.title,
-      ),
-    );
+    final nextRoute = VideoPlayerScreen(
+      queryId: widget.queryId,
+      type: widget.type,
+      season: next.season,
+      episode: next.episode,
+      episodeTitle: next.title,
+    ).toRoute();
     replacePlayer(
       Navigator.of(context, rootNavigator: true),
       ModalRoute.of(context),
@@ -172,6 +172,22 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
         final nextNotice = next.value?.notice;
         if (nextNotice != null && nextNotice != prevNotice) {
           AppSnackBar.show(context, message: nextNotice, isError: true);
+        }
+        // A series opened without an episode: now it is known.
+        final resolved = next.value?.resolvedParams;
+        if (resolved != null &&
+            previous?.value?.resolvedParams != resolved &&
+            (ModalRoute.of(context)?.isCurrent ?? false)) {
+          ref
+              .read(webAddressSyncProvider)
+              .playerShows(
+                AppWebRoute.playerPath(
+                  resolved.queryId,
+                  resolved.type,
+                  season: resolved.season,
+                  episode: resolved.episode,
+                ),
+              );
         }
       },
     );

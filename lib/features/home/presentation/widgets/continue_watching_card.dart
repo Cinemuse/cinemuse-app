@@ -138,28 +138,24 @@ class _ContinueWatchingCardState extends ConsumerState<ContinueWatchingCard> {
       listActions: media == null ? null : TitleListActions(context, ref, media),
       onTap: () {
         Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (_) => VideoPlayerScreen(
-              queryId: widget.historyItem.tmdbId.toString(),
-              type: type,
-              season: widget.historyItem.season,
-              episode: widget.historyItem.episode,
-              startPosition: widget.historyItem.progressSeconds,
-            ),
-          ),
+          VideoPlayerScreen(
+            queryId: widget.historyItem.tmdbId.toString(),
+            type: type,
+            season: widget.historyItem.season,
+            episode: widget.historyItem.episode,
+            startPosition: widget.historyItem.progressSeconds,
+          ).toRoute(),
         );
       },
       onRestart: () {
         Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (_) => VideoPlayerScreen(
-              queryId: widget.historyItem.tmdbId.toString(),
-              type: type,
-              season: widget.historyItem.season,
-              episode: widget.historyItem.episode,
-              startPosition: 0,
-            ),
-          ),
+          VideoPlayerScreen(
+            queryId: widget.historyItem.tmdbId.toString(),
+            type: type,
+            season: widget.historyItem.season,
+            episode: widget.historyItem.episode,
+            startPosition: 0,
+          ).toRoute(),
         );
       },
       onDetails: () {

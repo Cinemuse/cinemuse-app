@@ -257,16 +257,14 @@ class EpisodeSection extends ConsumerWidget {
     bool restart = false,
   }) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) => VideoPlayerScreen(
-          queryId: mediaId,
-          type: 'tv',
-          season: season,
-          episode: episode,
-          episodeTitle: name,
-          startPosition: restart ? 0 : progress,
-        ),
-      ),
+      VideoPlayerScreen(
+        queryId: mediaId,
+        type: 'tv',
+        season: season,
+        episode: episode,
+        episodeTitle: name,
+        startPosition: restart ? 0 : progress,
+      ).toRoute(),
     );
   }
 

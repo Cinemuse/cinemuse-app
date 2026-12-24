@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
 
+import 'package:cinemuse_app/features/navigation/domain/web_history.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:web/web.dart' as web;
@@ -27,28 +28,44 @@ void configureWebUrlStrategy() {
   setUrlStrategy(_AppManagedPathUrlStrategy());
 }
 
-String currentWebPath() => web.window.location.pathname;
-
-void pushWebPath(String path) {
-  if (web.window.location.pathname != path) {
-    web.window.history.pushState(null, '', path);
-  }
-}
-
-void replaceWebPath(String path) {
-  if (web.window.location.pathname != path) {
-    web.window.history.replaceState(null, '', path);
-  }
-}
+WebHistory createWebHistory() => const _BrowserHistory();
 
 /// Leaves the app for another page of the website, in the same tab: the
 /// browser's Back comes back to the app.
 void leaveToWebPage(String path) => web.window.location.assign(path);
 
-VoidCallback listenWebPopState(void Function(String path) onPath) {
-  final listener = ((web.Event _) {
-    onPath(web.window.location.pathname);
-  }).toJS;
-  web.window.addEventListener('popstate', listener);
-  return () => web.window.removeEventListener('popstate', listener);
+class _BrowserHistory implements WebHistory {
+  const _BrowserHistory();
+
+  @override
+  String get path =>
+      '${web.window.location.pathname}${web.window.location.search}';
+
+  @override
+  String? get openedFrom {
+    final state = web.window.history.state;
+    return state.isA<JSString>() ? (state as JSString).toDart : null;
+  }
+
+  @override
+  void push(String path, {String? openedFrom}) {
+    if (this.path == path) return;
+    web.window.history.pushState(openedFrom?.toJS, '', path);
+  }
+
+  @override
+  void replace(String path, {String? openedFrom}) {
+    if (this.path == path && this.openedFrom == openedFrom) return;
+    web.window.history.replaceState(openedFrom?.toJS, '', path);
+  }
+
+  @override
+  void back() => web.window.history.back();
+
+  @override
+  VoidCallback listen(VoidCallback onChange) {
+    final listener = ((web.Event _) => onChange()).toJS;
+    web.window.addEventListener('popstate', listener);
+    return () => web.window.removeEventListener('popstate', listener);
+  }
 }

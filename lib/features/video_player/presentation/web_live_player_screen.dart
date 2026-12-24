@@ -1,5 +1,7 @@
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_live_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +38,12 @@ class _WebLivePlayerScreenState extends ConsumerState<WebLivePlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(selectedChannelProvider, (_, channel) {
+      if (channel == null) return;
+      ref
+          .read(webAddressSyncProvider)
+          .playerShows(AppWebRoute.channelPath(channel.uniqueId));
+    });
     return Scaffold(
       backgroundColor: Colors.black,
       body: WebLivePlayer(

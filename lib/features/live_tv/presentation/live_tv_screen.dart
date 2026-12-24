@@ -16,6 +16,7 @@ import 'package:cinemuse_app/features/live_tv/presentation/widgets/playlist_mana
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/core/services/system/connectivity_service.dart';
@@ -121,6 +122,8 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
 
   Future<void> _openPlayer(Channel channel) async {
     if (_isBigPlayerOpen) return;
+    // The user picked one before a link's channel could open.
+    ref.read(channelToOpenProvider.notifier).set(null);
     _channelSwitchTimer?.cancel();
     ref.read(selectedChannelProvider.notifier).select(channel);
     final shareSession =
@@ -134,14 +137,12 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
       _isBigPlayerOpen = true;
       _isSharingLiveSession = shareSession;
     });
-    final route = MaterialPageRoute<void>(
-      builder: (_) => VideoPlayerScreen(
-        queryId: channel.uniqueId,
-        type: 'livetv',
-        channel: channel,
-        playerParams: shareSession ? _liveTvParams : null,
-      ),
-    );
+    final route = VideoPlayerScreen(
+      queryId: channel.uniqueId,
+      type: 'livetv',
+      channel: channel,
+      playerParams: shareSession ? _liveTvParams : null,
+    ).toRoute();
     await Navigator.of(context, rootNavigator: true).push(route);
     // Wait until the pop transition finishes so VideoPlayerScreen is removed
     // before stopping Cast or re-mounting the mini-player's Video widget on
@@ -167,6 +168,22 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
       _isBigPlayerOpen = false;
       _isSharingLiveSession = false;
     });
+  }
+
+  /// The channel a link asked for, once the channels are known. One that
+  /// isn't in the list leaves Live TV open.
+  void _openAskedChannel(List<Channel> channels) {
+    if (!mounted || _isBigPlayerOpen) return;
+    final id = ref.read(channelToOpenProvider);
+    if (id == null) return;
+    ref.read(channelToOpenProvider.notifier).set(null);
+    for (final channel in channels) {
+      if (channel.uniqueId == id) {
+        unawaited(_openPlayer(channel));
+        return;
+      }
+    }
+    ref.read(webAddressSyncProvider).playerNotOpened();
   }
 
   void _tuneTo(Channel channel) {
@@ -284,6 +301,16 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
         }
       });
     });
+
+    // Not on an empty list: it is empty until the playlists are read.
+    final channels = ref.watch(channelsProvider).value ?? const [];
+    if (ref.watch(channelToOpenProvider) != null &&
+        isLiveTvTab &&
+        channels.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _openAskedChannel(channels),
+      );
+    }
 
     AsyncValue<CinemaPlayerState>? playerState;
     // No channel (e.g. every playlist removed): not watching the player

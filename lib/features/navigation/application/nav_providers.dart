@@ -25,6 +25,13 @@ final pendingWebRouteProvider =
       () => SettableNotifier(null),
     );
 
+/// The channel (its id) a link asked for, until Live TV has its channels and
+/// opens it. Kept for the session: the shell sets it, Live TV clears it.
+final channelToOpenProvider =
+    NotifierProvider<SettableNotifier<String?>, String?>(
+      () => SettableNotifier(null),
+    );
+
 /// Opens a plain page of the website (sign-up, downloads). Web only.
 final leaveToWebPageProvider = Provider.autoDispose<void Function(String path)>(
   (ref) => leaveToWebPage,

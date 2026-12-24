@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:cinemuse_app/core/utils/platform_info.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/features/home/presentation/home_screen.dart';
+import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
+import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
@@ -16,13 +17,14 @@ import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/search/presentation/search_overlay.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
-import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
 import 'package:cinemuse_app/features/notifications/presentation/push_messages.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_category.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/live_tv_screen.dart';
+import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/application/update_required_provider.dart';
 import 'package:cinemuse_app/features/updates/presentation/update_messages.dart';
@@ -44,25 +46,8 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  VoidCallback? _cancelPopState;
-  bool _syncingFromBrowser = false;
-  late final NavigatorObserver _shellUrlObserver = _ShellUrlObserver(
-    onRoutePushed: (route) {
-      if (!kIsWeb || _syncingFromBrowser) return;
-      final name = route.settings.name;
-      if (name != null && name != '/') {
-        pushWebPath(name);
-      }
-    },
-    onRoutePopped: (previousRoute) {
-      if (!kIsWeb || _syncingFromBrowser) return;
-      final name = previousRoute?.settings.name;
-      final targetPath = (name != null && name != '/')
-          ? name
-          : AppWebRoute.forTab(ref.read(navIndexProvider)).path;
-      replaceWebPath(targetPath);
-    },
-  );
+  VoidCallback? _stopListening;
+  late final _address = ref.read(webAddressSyncProvider);
 
   // In NavTab order.
   late final List<Widget> _screens =
@@ -77,8 +62,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) {
-      _cancelPopState = listenWebPopState(_onBrowserPopState);
+    if (PlatformInfo.isWeb) {
+      _stopListening = ref.read(webHistoryProvider).listen(_onBrowserMoved);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -86,11 +71,11 @@ class _AppShellState extends ConsumerState<AppShell> {
         // Background sync for anime mappings
         ref.read(animeMappingSyncServiceProvider).checkAndSync();
       }
-      if (kIsWeb) {
+      if (PlatformInfo.isWeb) {
         final pending = ref.read(pendingWebRouteProvider);
         if (pending != null) {
           ref.read(pendingWebRouteProvider.notifier).set(null);
-          _applyWebRoute(pending, updateHistory: true, replace: true);
+          _openFirstRoute(pending);
         }
       }
     });
@@ -98,93 +83,172 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   void dispose() {
-    _cancelPopState?.call();
+    _stopListening?.call();
     super.dispose();
   }
 
-  void _onBrowserPopState(String path) {
-    if (!mounted) return;
-    final rootNavigator = Navigator.of(context, rootNavigator: true);
-    if (rootNavigator.canPop()) {
-      rootNavigator.pop();
+  /// The address the app was opened at: a link, or a refreshed page.
+  void _openFirstRoute(AppWebRoute route) {
+    final history = ref.read(webHistoryProvider);
+    if (route is! PlayerPageWebRoute) {
+      _showPage(route);
+      history.replace(route.path);
+      return;
     }
-    _applyWebRoute(AppWebRoute.parse(path), updateHistory: false);
+    final openedFrom = history.openedFrom;
+    if (openedFrom != null) {
+      _showPage(AppWebRoute.parse(openedFrom));
+      history.replace(route.path, openedFrom: openedFrom);
+    } else {
+      // From a link: the browser's Back needs a page to go to.
+      _showPage(route.below);
+      history.replace(route.below.path);
+      history.push(route.path, openedFrom: route.below.path);
+    }
+    _openPlayer(route);
   }
 
-  void _applyWebRoute(
-    AppWebRoute route, {
-    required bool updateHistory,
-    bool replace = false,
-  }) {
-    _syncingFromBrowser = true;
-    try {
-      final navigator = ref.read(shellNavigatorKeyProvider).currentState;
-      switch (route) {
-        case HomeWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          ref.read(navIndexProvider.notifier).set(NavTab.home);
-        case ExploreWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          ref.read(navIndexProvider.notifier).set(NavTab.explore);
-        case LiveTvWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          ref.read(navIndexProvider.notifier).set(NavTab.liveTv);
-        case LibraryWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          ref.read(navIndexProvider.notifier).set(NavTab.profile);
-        case SettingsWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          navigator?.push(
-            MaterialPageRoute(
-              settings: route.routeSettings,
-              builder: (_) => const SettingsScreen(),
-            ),
-          );
-        case SettingsUpdatesWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          navigator?.push(
-            MaterialPageRoute(
-              settings: route.routeSettings,
-              builder: (_) => const SettingsScreen(
-                initialCategory: SettingsCategory.infoUpdates,
-              ),
-            ),
-          );
-        case WatchHistoryWebRoute():
-          navigator?.popUntil((r) => r.isFirst);
-          navigator?.push(
-            MaterialPageRoute(
-              settings: route.routeSettings,
-              builder: (_) => const WatchHistoryScreen(),
-            ),
-          );
-        case MediaDetailsWebRoute(:final mediaId, :final mediaType):
-          navigator?.popUntil((r) => r.isFirst);
-          navigator?.push(
-            MaterialPageRoute(
-              settings: route.routeSettings,
-              builder: (_) =>
-                  MediaDetailsScreen(mediaId: mediaId, mediaType: mediaType),
-            ),
-          );
-        case PersonDetailsWebRoute(:final personId):
-          navigator?.popUntil((r) => r.isFirst);
-          navigator?.push(
-            MaterialPageRoute(
-              settings: route.routeSettings,
-              builder: (_) => PersonDetailsScreen(personId: personId),
-            ),
-          );
-      }
-    } finally {
-      _syncingFromBrowser = false;
+  /// The browser's Back or Forward.
+  void _onBrowserMoved() {
+    if (!mounted) return;
+    final history = ref.read(webHistoryProvider);
+    final route = AppWebRoute.parse(history.path);
+    _closePlayer();
+    if (route is PlayerPageWebRoute) {
+      final openedFrom = history.openedFrom;
+      _showPage(
+        openedFrom == null ? route.below : AppWebRoute.parse(openedFrom),
+      );
+      _openPlayer(route);
+    } else {
+      _showPage(route);
     }
-    if (kIsWeb && updateHistory) {
-      if (replace) {
-        replaceWebPath(route.path);
-      } else {
-        pushWebPath(route.path);
+  }
+
+  /// Closes the player and any sheet over the shell, for a page the address
+  /// already names.
+  void _closePlayer() => _address.followBrowser(
+    () => Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst),
+  );
+
+  /// The address already says [route].
+  void _openPlayer(PlayerPageWebRoute route) {
+    final VideoPlayerScreen player;
+    switch (route) {
+      case ChannelWebRoute(:final channelId):
+        // Live TV opens it once it has its channels.
+        ref.read(channelToOpenProvider.notifier).set(channelId);
+        return;
+      case PlayerWebRoute():
+        player = VideoPlayerScreen(
+          queryId: route.mediaId,
+          type: route.mediaType,
+          season: route.season,
+          episode: route.episode,
+        );
+      case TrailerWebRoute():
+        player = VideoPlayerScreen(
+          queryId: route.youtubeId,
+          type: 'youtube',
+          loadingMessage: AppLocalizations.of(context)!.playerResolvingYoutube,
+        );
+    }
+    unawaited(
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(player.toRoute(webPath: route.path)),
+    );
+  }
+
+  /// Shows [route]'s page; the address is the caller's job.
+  void _showPage(AppWebRoute route) {
+    ref.read(channelToOpenProvider.notifier).set(null);
+    _address.followBrowser(() {
+      final navigator = ref.read(shellNavigatorKeyProvider).currentState;
+      // A sheet over the page.
+      navigator?.popUntil((r) => r is PageRoute);
+      if (_address.pagePath == route.path) return;
+      // Back to the page below, left as it was.
+      if (_address.pathBelowPage == route.path) {
+        navigator?.pop();
+        return;
       }
+      _openPage(route, navigator);
+    });
+  }
+
+  void _openPage(AppWebRoute route, NavigatorState? navigator) {
+    switch (route) {
+      case HomeWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        ref.read(navIndexProvider.notifier).set(NavTab.home);
+      case ExploreWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        ref.read(navIndexProvider.notifier).set(NavTab.explore);
+      case ExploreListWebRoute(:final type, :final filters):
+        navigator?.popUntil((r) => r.isFirst);
+        ref.read(navIndexProvider.notifier).set(NavTab.explore);
+        ref.read(exploreMediaTypeProvider.notifier).select(type);
+        ref.read(exploreFiltersProvider.notifier).start(filters);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) => const ExploreListScreen(),
+          ),
+        );
+      case LiveTvWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        ref.read(navIndexProvider.notifier).set(NavTab.liveTv);
+      case LibraryWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        ref.read(navIndexProvider.notifier).set(NavTab.profile);
+      case SettingsWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) => const SettingsScreen(),
+          ),
+        );
+      case SettingsUpdatesWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) => const SettingsScreen(
+              initialCategory: SettingsCategory.infoUpdates,
+            ),
+          ),
+        );
+      case WatchHistoryWebRoute():
+        navigator?.popUntil((r) => r.isFirst);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) => const WatchHistoryScreen(),
+          ),
+        );
+      case MediaDetailsWebRoute(:final mediaId, :final mediaType):
+        navigator?.popUntil((r) => r.isFirst);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) =>
+                MediaDetailsScreen(mediaId: mediaId, mediaType: mediaType),
+          ),
+        );
+      case PersonDetailsWebRoute(:final personId):
+        navigator?.popUntil((r) => r.isFirst);
+        navigator?.push(
+          MaterialPageRoute(
+            settings: route.routeSettings,
+            builder: (_) => PersonDetailsScreen(personId: personId),
+          ),
+        );
+      // The caller opens these over their page.
+      case PlayerPageWebRoute():
+        break;
     }
   }
 
@@ -192,8 +256,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// sheet closes).
   void _openNotificationPage(String path) {
     if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
-    _applyWebRoute(AppWebRoute.parse(path), updateHistory: true);
+    final route = AppWebRoute.parse(path);
+    final wasPlayerOpen = _address.isPlayerOpen;
+    _closePlayer();
+    _showPage(route);
+    final history = ref.read(webHistoryProvider);
+    // The page takes the closed player's step.
+    wasPlayerOpen ? history.replace(route.path) : history.push(route.path);
   }
 
   void _handleBack({required bool canExitApp}) {
@@ -224,9 +293,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (navigator != null && navigator.canPop()) {
       navigator.popUntil((route) => route.isFirst);
     }
-    if (kIsWeb && !_syncingFromBrowser) {
-      pushWebPath(AppWebRoute.forTab(index).path);
-    }
+    if (PlatformInfo.isWeb) _address.tabOpened();
   }
 
   /// The focus of the page opened over the tabs (a title page, Settings), or
@@ -330,12 +397,23 @@ class _AppShellState extends ConsumerState<AppShell> {
     final shellNavigatorKey = ref.watch(shellNavigatorKeyProvider);
 
     ref.listen(navIndexProvider, (previous, next) {
-      if (kIsWeb &&
-          !_syncingFromBrowser &&
-          shellNavigatorKey.currentState?.canPop() != true) {
-        pushWebPath(AppWebRoute.forTab(next).path);
+      if (!PlatformInfo.isWeb) return;
+      // Left before Live TV had its channels: the one asked for stays closed.
+      if (next != NavTab.liveTv) {
+        ref.read(channelToOpenProvider.notifier).set(null);
       }
+      _address.tabOpened();
     });
+    if (PlatformInfo.isWeb) {
+      ref.listen(
+        exploreFiltersProvider,
+        (_, _) => _address.exploreChoicesChanged(),
+      );
+      ref.listen(
+        exploreMediaTypeProvider,
+        (_, _) => _address.exploreChoicesChanged(),
+      );
+    }
 
     // Global Error Listener
     ref.listen(errorServiceProvider, (previous, next) {
@@ -457,7 +535,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _buildNavigator(GlobalKey<NavigatorState> shellNavigatorKey) {
     return Navigator(
       key: shellNavigatorKey,
-      observers: [if (kIsWeb) _shellUrlObserver],
+      observers: [if (PlatformInfo.isWeb) _address.pageObserver],
       onGenerateRoute: (settings) {
         return MaterialPageRoute(
           settings: settings,
@@ -470,23 +548,6 @@ class _AppShellState extends ConsumerState<AppShell> {
         );
       },
     );
-  }
-}
-
-class _ShellUrlObserver extends NavigatorObserver {
-  final ValueChanged<Route<dynamic>> onRoutePushed;
-  final ValueChanged<Route<dynamic>?> onRoutePopped;
-
-  _ShellUrlObserver({required this.onRoutePushed, required this.onRoutePopped});
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    onRoutePushed(route);
-  }
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    onRoutePopped(previousRoute);
   }
 }
 

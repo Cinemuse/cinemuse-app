@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/bento_box.dart';
@@ -27,12 +28,21 @@ class _TrailerItem extends _VideosRowItem {
 /// A title's trailers: those in the app's language first, then the others,
 /// each language after a separator when the title has both.
 class VideosRow extends StatelessWidget {
+  /// The title they belong to, for a trailer's web address.
+  final String mediaId;
+  final String mediaType;
   final List<MediaVideo>? videos;
 
   /// A list going down (a phone) instead of a row scrolling sideways.
   final bool asList;
 
-  const VideosRow({super.key, this.videos, this.asList = false});
+  const VideosRow({
+    super.key,
+    required this.mediaId,
+    required this.mediaType,
+    this.videos,
+    this.asList = false,
+  });
 
   static bool hasTrailers(List<MediaVideo>? videos) {
     if (videos == null) return false;
@@ -64,13 +74,13 @@ class VideosRow extends StatelessWidget {
 
     void play(MediaVideo trailer) {
       Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(
-          builder: (context) => VideoPlayerScreen(
-            queryId: trailer.key,
-            type: 'youtube',
-            episodeTitle: trailer.name,
-            loadingMessage: l10n.playerResolvingYoutube,
-          ),
+        VideoPlayerScreen(
+          queryId: trailer.key,
+          type: 'youtube',
+          episodeTitle: trailer.name,
+          loadingMessage: l10n.playerResolvingYoutube,
+        ).toRoute(
+          webPath: AppWebRoute.trailerPath(mediaId, mediaType, trailer.key),
         ),
       );
     }

@@ -24,6 +24,7 @@ import 'package:cinemuse_app/core/application/locale_service.dart';
 import 'package:stack_trace/stack_trace.dart';
 import 'package:cinemuse_app/features/navigation/application/back_navigation_notifier.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
 import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/core/application/settable_notifier.dart';
@@ -44,7 +45,7 @@ void main() {
       setupSqlite();
       configureWebUrlStrategy();
       final initialWebRoute = kIsWeb
-          ? AppWebRoute.parse(currentWebPath())
+          ? AppWebRoute.parse(createWebHistory().path)
           : null;
       WidgetsFlutterBinding.ensureInitialized();
       if (PlatformInfo.supportsNativePlayer) {
@@ -174,6 +175,10 @@ class CinemuseApp extends ConsumerWidget {
           },
           child: MaterialApp(
             navigatorKey: navigatorKey,
+            navigatorObservers: [
+              if (PlatformInfo.isWeb)
+                ref.watch(webAddressSyncProvider).playerObserver,
+            ],
             title: 'Cinemuse',
             debugShowCheckedModeBanner: false,
             shortcuts: withArrowNavigation(WidgetsApp.defaultShortcuts),

@@ -320,12 +320,10 @@ class _HeroSectionState extends ConsumerState<HeroSection>
 
   void _navigateToPlayer(BuildContext context, MediaItem item) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) => VideoPlayerScreen(
-          queryId: item.tmdbId.toString(),
-          type: item.mediaType.name,
-        ),
-      ),
+      VideoPlayerScreen(
+        queryId: item.tmdbId.toString(),
+        type: item.mediaType.name,
+      ).toRoute(),
     );
   }
 

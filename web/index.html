@@ -21,8 +21,10 @@
         var redirect = sessionStorage.getItem('cinemuse:spa-redirect');
         if (redirect) {
           sessionStorage.removeItem('cinemuse:spa-redirect');
+          var openedFrom = sessionStorage.getItem('cinemuse:spa-opened-from');
+          sessionStorage.removeItem('cinemuse:spa-opened-from');
           if (redirect.charAt(0) === '/') {
-            window.history.replaceState(null, '', redirect);
+            window.history.replaceState(openedFrom, '', redirect);
           }
         }
       } catch (_) {}

@@ -128,7 +128,10 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1920, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
-        buildTestableWidget(VideosRow(videos: videos), locale: locale),
+        buildTestableWidget(
+          VideosRow(mediaId: '550', mediaType: 'movie', videos: videos),
+          locale: locale,
+        ),
       );
       await tester.pump();
     }
@@ -220,7 +223,12 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         buildTestableWidget(
-          VideosRow(videos: mixed, asList: true),
+          VideosRow(
+            mediaId: '550',
+            mediaType: 'movie',
+            videos: mixed,
+            asList: true,
+          ),
           locale: const Locale('it'),
         ),
       );

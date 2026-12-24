@@ -5,6 +5,7 @@ import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
@@ -62,6 +63,26 @@ class VideoPlayerScreen extends StatelessWidget {
     this.resumeFullscreen = false,
     this.playerParams,
   });
+
+  /// The page to push on the app's own navigator, with its web address. A
+  /// trailer doesn't know its title: the caller gives its [webPath].
+  MaterialPageRoute<void> toRoute({String? webPath}) => MaterialPageRoute<void>(
+    settings: RouteSettings(
+      name: switch (type) {
+        'youtube' => webPath,
+        'livetv' => AppWebRoute.channelPath(queryId),
+        _ =>
+          webPath ??
+              AppWebRoute.playerPath(
+                queryId,
+                type,
+                season: season,
+                episode: episode,
+              ),
+      },
+    ),
+    builder: (_) => this,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -265,16 +286,14 @@ class _NativeVideoPlayerScreenState
     NextEpisodeInfo next, {
     required bool fullscreen,
   }) {
-    final nextPlayer = MaterialPageRoute<void>(
-      builder: (_) => VideoPlayerScreen(
-        queryId: widget.queryId,
-        type: widget.type,
-        season: next.season,
-        episode: next.episode,
-        episodeTitle: next.title,
-        resumeFullscreen: fullscreen,
-      ),
-    );
+    final nextPlayer = VideoPlayerScreen(
+      queryId: widget.queryId,
+      type: widget.type,
+      season: next.season,
+      episode: next.episode,
+      episodeTitle: next.title,
+      resumeFullscreen: fullscreen,
+    ).toRoute();
     replacePlayer(
       Navigator.of(context, rootNavigator: true),
       ModalRoute.of(context),

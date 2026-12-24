@@ -4,6 +4,7 @@ import 'package:cinemuse_app/features/explore/application/explore_providers.dart
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
 import 'package:cinemuse_app/shared/widgets/offline_placeholder.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +67,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
+            settings: RouteSettings(
+              name: ref.read(webAddressSyncProvider).exploreListPath,
+            ),
             builder: (_) =>
                 ExploreListScreen(showMoreFiltersOnOpen: showMoreFilters),
           ),

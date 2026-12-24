@@ -18,6 +18,12 @@
       var target = window.location.pathname + window.location.search + window.location.hash;
       try {
         sessionStorage.setItem('cinemuse:spa-redirect', target);
+        // The page the player was opened from: lost with this history entry.
+        if (typeof window.history.state === 'string') {
+          sessionStorage.setItem('cinemuse:spa-opened-from', window.history.state);
+        } else {
+          sessionStorage.removeItem('cinemuse:spa-opened-from');
+        }
       } catch (_) {}
       window.location.replace('/');
     })();

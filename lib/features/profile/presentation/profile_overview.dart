@@ -95,12 +95,10 @@ class ProfileOverview extends ConsumerWidget {
           },
           onPlay: () {
             Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (_) => VideoPlayerScreen(
-                  queryId: item.tmdbId.toString(),
-                  type: item.mediaType.name,
-                ),
-              ),
+              VideoPlayerScreen(
+                queryId: item.tmdbId.toString(),
+                type: item.mediaType.name,
+              ).toRoute(),
             );
           },
         );

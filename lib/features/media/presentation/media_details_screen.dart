@@ -351,7 +351,11 @@ class _MediaDetailsScreenState extends ConsumerState<MediaDetailsScreen> {
         ),
         if (VideosRow.hasTrailers(mediaItem.videos)) ...[
           const SizedBox(height: 32),
-          VideosRow(videos: mediaItem.videos),
+          VideosRow(
+            mediaId: widget.mediaId,
+            mediaType: widget.mediaType,
+            videos: mediaItem.videos,
+          ),
         ],
         if (moreLikeThisList.isNotEmpty) ...[
           const SizedBox(height: 32),
@@ -463,7 +467,13 @@ class _MediaDetailsScreenState extends ConsumerState<MediaDetailsScreen> {
           children: [
             if (images != null) GalleryBox(images: images),
             if (images != null && hasVideos) const SizedBox(height: 24),
-            if (hasVideos) VideosRow(videos: mediaItem.videos, asList: true),
+            if (hasVideos)
+              VideosRow(
+                mediaId: widget.mediaId,
+                mediaType: widget.mediaType,
+                videos: mediaItem.videos,
+                asList: true,
+              ),
           ],
         );
       case DetailsTab.links:
@@ -543,15 +553,13 @@ class _MediaDetailsScreenState extends ConsumerState<MediaDetailsScreen> {
     }
 
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) => VideoPlayerScreen(
-          queryId: widget.mediaId,
-          type: type,
-          season: target.season,
-          episode: target.episode,
-          startPosition: restart ? 0 : target.startSeconds,
-        ),
-      ),
+      VideoPlayerScreen(
+        queryId: widget.mediaId,
+        type: type,
+        season: target.season,
+        episode: target.episode,
+        startPosition: restart ? 0 : target.startSeconds,
+      ).toRoute(),
     );
   }
 
