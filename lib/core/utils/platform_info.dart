@@ -79,8 +79,12 @@ class PlatformInfo {
   /// Whether pure-Dart CastV2 discovery and casting are available.
   static bool get supportsCast => !isWeb && !isTV;
 
-  /// Whether Live TV and its sport schedule are available.
-  static bool get supportsLiveTv => !isWeb;
+  /// Whether the user can add their own Live TV playlists and guides: a
+  /// browser refuses most of their servers.
+  static bool get supportsOwnPlaylists => !isWeb;
+
+  /// Whether Home can show the sport schedule.
+  static bool get supportsSportSchedule => !isWeb;
 
   /// Whether the app can get notifications: Android phones and tablets, and
   /// the web app opened from its own icon (iPhones allow no other).

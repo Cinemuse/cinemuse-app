@@ -1,15 +1,20 @@
 import 'dart:async';
 
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
+import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
+import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_gesture_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_key_handler.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_layout_mode.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_seek_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/next_episode_overlay.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/live_tv_channel_drawer.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/seek_feedback_hud.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
@@ -21,17 +26,46 @@ import 'package:cinemuse_app/features/video_player/presentation/widgets/web_trac
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// What the controls need on a live channel.
+class WebLiveControls {
+  final Channel channel;
+  final bool isOpening;
+  final bool isUnavailable;
+  final ValueChanged<Channel> onChannelNumberFound;
+
+  /// Opens the source list; done once it is closed.
+  final Future<void> Function() onSourcePressed;
+
+  /// Set on the small player over the channel list: its full-screen button
+  /// opens the large one, and the focus stays out of it.
+  final VoidCallback? onExpand;
+
+  const WebLiveControls({
+    required this.channel,
+    required this.isOpening,
+    required this.isUnavailable,
+    required this.onChannelNumberFound,
+    required this.onSourcePressed,
+    this.onExpand,
+  });
+}
 
 /// Thin Web player overlay that connects [WebPlaybackSnapshot] and
 /// [WebHlsController] to Cinemuse's shared player controls and theme.
-class WebPlayerControls extends StatefulWidget {
+class WebPlayerControls extends ConsumerStatefulWidget {
   final PlayerParams params;
   final String title;
   final ValueListenable<WebPlaybackSnapshot> snapshotListenable;
   final WebHlsController? controller;
   final NextEpisodeInfo? nextEpisode;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
   final VoidCallback? onNextEpisode;
+
+  /// Set on a live channel, null on a film or episode.
+  final WebLiveControls? live;
 
   const WebPlayerControls({
     super.key,
@@ -42,13 +76,14 @@ class WebPlayerControls extends StatefulWidget {
     this.nextEpisode,
     required this.onBack,
     this.onNextEpisode,
+    this.live,
   });
 
   @override
-  State<WebPlayerControls> createState() => _WebPlayerControlsState();
+  ConsumerState<WebPlayerControls> createState() => _WebPlayerControlsState();
 }
 
-class _WebPlayerControlsState extends State<WebPlayerControls> {
+class _WebPlayerControlsState extends ConsumerState<WebPlayerControls> {
   final FocusNode _rootFocusNode = FocusNode(debugLabel: 'WebPlayerRoot');
   final FocusNode _playPauseFocusNode = FocusNode(
     debugLabel: 'WebPlayPauseButton',
@@ -56,6 +91,12 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
   final FocusNode _seekbarFocusNode = FocusNode(debugLabel: 'WebSeekbar');
   final FocusNode _backFocusNode = FocusNode(debugLabel: 'WebBackButton');
 
+  final FocusNode _channelListFocusNode = FocusNode(
+    debugLabel: 'WebChannelListButton',
+  );
+
+  final PlayerChannelInputCoordinator _channelInput =
+      PlayerChannelInputCoordinator();
   final ControlsKeyHandler _keyHandler = ControlsKeyHandler();
   final ControlsGestureCoordinator _gestureCoordinator =
       ControlsGestureCoordinator();
@@ -69,7 +110,11 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
   double? _volumeHudValue;
 
   WebPlaybackSnapshot get _snapshot => widget.snapshotListenable.value;
-  bool get _supportsDesktopVolume => !PlayerLayoutMode.isTouchPlatform;
+  bool get _isMini => widget.live?.onExpand != null;
+  bool get _isChannelListOpen =>
+      widget.live != null && !_isMini && ref.read(liveTvChannelOverlayProvider);
+  bool get _supportsDesktopVolume =>
+      !_isMini && !PlayerLayoutMode.isTouchPlatform;
 
   @override
   void initState() {
@@ -77,6 +122,22 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
     _startHideTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusPreferredNode();
+    });
+  }
+
+  @override
+  void didUpdateWidget(WebPlayerControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.live;
+    final now = widget.live;
+    if (before == null || now == null) return;
+    final isNewChannel = before.channel.uniqueId != now.channel.uniqueId;
+    if (!isNewChannel && before.isOpening == now.isOpening) return;
+    // After this build: showing the controls rebuilds them.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (isNewChannel) _showControls();
+      if (!_sheetOpen) _focusPreferredNode();
     });
   }
 
@@ -89,11 +150,23 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
     _playPauseFocusNode.dispose();
     _seekbarFocusNode.dispose();
     _backFocusNode.dispose();
+    _channelListFocusNode.dispose();
     super.dispose();
   }
 
   void _focusPreferredNode() {
-    final target = (_visible && _playPauseFocusNode.context != null)
+    // The channel list, behind or over the player, keeps the keys.
+    if (_isMini || _isChannelListOpen) return;
+    // While a channel opens the arrows change channel, not button.
+    final isOpening = widget.live?.isOpening ?? false;
+    // Enter opens a number being typed: a focused button would take it.
+    final isTypingNumber =
+        widget.live != null && ref.read(channelNumberEntryProvider).isNotEmpty;
+    final target =
+        (_visible &&
+            !isOpening &&
+            !isTypingNumber &&
+            _playPauseFocusNode.context != null)
         ? _playPauseFocusNode
         : _rootFocusNode;
     target.requestFocus();
@@ -104,6 +177,7 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
     _hideTimer = Timer(const Duration(seconds: 4), () {
       if (mounted &&
           !_sheetOpen &&
+          !_isChannelListOpen &&
           !_seekCoordinator.dragging &&
           _snapshot.isPlaying) {
         _hideControls();
@@ -170,6 +244,10 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
   }
 
   void _toggleFullscreen() {
+    if (widget.live?.onExpand case final onExpand?) {
+      onExpand();
+      return;
+    }
     widget.controller?.toggleFullscreen();
     _showControls();
   }
@@ -179,12 +257,13 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
       widget.controller?.toggleFullscreen();
       return;
     }
-    widget.onBack();
+    widget.onBack?.call();
   }
 
   void _performSkip(bool forward, {bool showControls = true}) {
     final controller = widget.controller;
-    if (controller == null) return;
+    // A live channel only goes back to live.
+    if (controller == null || widget.live != null) return;
     _seekCoordinator.performSkip(
       currentPosition: _snapshot.position,
       duration: _snapshot.duration,
@@ -220,6 +299,50 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
     );
   }
 
+  void _zapNextChannel() => _channelInput.zapNextChannel(
+    ref: ref,
+    currentChannel: widget.live?.channel,
+  );
+
+  void _zapPreviousChannel() => _channelInput.zapPreviousChannel(
+    ref: ref,
+    currentChannel: widget.live?.channel,
+  );
+
+  void _typeChannelDigit(String digit) {
+    final onFound = widget.live?.onChannelNumberFound;
+    if (onFound == null) return;
+    ref.read(channelNumberEntryProvider.notifier).type(digit, onFound: onFound);
+    _focusPreferredNode();
+  }
+
+  void _openChannelList() =>
+      ref.read(liveTvChannelOverlayProvider.notifier).set(true);
+
+  void _closeChannelList() {
+    ref.read(liveTvChannelOverlayProvider.notifier).set(false);
+    _showControls();
+    // The buttons can't take the focus while the open list shuts them out:
+    // only after the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _channelListFocusNode.requestFocus();
+    });
+  }
+
+  Future<void> _openSources() async {
+    final live = widget.live;
+    if (live == null || _sheetOpen) return;
+    _hideTimer?.cancel();
+    setState(() {
+      _sheetOpen = true;
+      _visible = false;
+    });
+    await live.onSourcePressed();
+    if (!mounted) return;
+    _sheetOpen = false;
+    _showControls();
+  }
+
   Future<void> _openTracksSheet() async {
     final controller = widget.controller;
     if (controller == null || _sheetOpen) return;
@@ -239,13 +362,27 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
   }
 
   KeyEventResult _handleKeyEvent(KeyEvent event) {
+    final live = widget.live;
+    if (live != null &&
+        live.isOpening &&
+        !_isChannelListOpen &&
+        event is KeyDownEvent) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        _zapPreviousChannel();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _zapNextChannel();
+        return KeyEventResult.handled;
+      }
+    }
     return _keyHandler.handleKeyEvent(
       event: event,
-      isLive: false,
-      isOverlayOpen: _sheetOpen,
+      isLive: live != null,
+      isOverlayOpen: _sheetOpen || _isChannelListOpen,
       isVisible: _visible,
       isFullscreen: _snapshot.isFullscreen,
-      numberBuffer: '',
+      numberBuffer: live != null ? ref.read(channelNumberEntryProvider) : '',
       onTogglePlayPause: _togglePlayPause,
       onSkip: _performSkip,
       onToggleMute: () => _toggleMute(showHud: _supportsDesktopVolume),
@@ -259,16 +396,24 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
       onHideControls: _hideControls,
       onFocusPlayPause: _focusPreferredNode,
       onHover: _showControls,
-      onNumberInput: (_) {},
-      onConfirmNumber: () {},
-      onZapNextChannel: () {},
-      onZapPreviousChannel: () {},
+      onNumberInput: _typeChannelDigit,
+      onConfirmNumber: () =>
+          ref.read(channelNumberEntryProvider.notifier).confirm(),
+      onZapNextChannel: _zapNextChannel,
+      onZapPreviousChannel: _zapPreviousChannel,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final isCompact = PlayerLayoutMode.isCompactControls(context);
+    final live = widget.live;
+    final isMini = _isMini;
+    final isUnavailable = live?.isUnavailable ?? false;
+    // Also set by the small player's own list, which is not over the video.
+    final isChannelListOpen =
+        live != null && !isMini && ref.watch(liveTvChannelOverlayProvider);
+    final isOverlayOpen = _sheetOpen || isChannelListOpen;
 
     return ValueListenableBuilder<WebPlaybackSnapshot>(
       valueListenable: widget.snapshotListenable,
@@ -282,17 +427,25 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
           controlsVisible: _visible,
           onVolumeChanged: widget.controller?.setVolume,
           isFullscreen: snapshot.isFullscreen,
-          onToggleFullscreen: widget.controller != null
+          onToggleFullscreen: isMini || widget.controller != null
               ? _toggleFullscreen
               : null,
           onNextEpisode: widget.onNextEpisode,
-          onTracksPressed: widget.controller != null
+          onSettingsPressed: live != null
+              ? (_) => unawaited(_openSources())
+              : null,
+          onTracksPressed: live == null && widget.controller != null
               ? () => unawaited(_openTracksSheet())
               : null,
           playPauseFocusNode: _playPauseFocusNode,
           seekbarFocusNode: _seekbarFocusNode,
           upFallbackFocusNode: _backFocusNode,
           onResetHideTimer: _startHideTimer,
+          isLive: live != null,
+          onPreviousChannel: _zapPreviousChannel,
+          onNextChannel: _zapNextChannel,
+          onOpenChannelGuide: live != null && !isMini ? _openChannelList : null,
+          channelListFocusNode: _channelListFocusNode,
         );
 
         final displayedPosition =
@@ -300,13 +453,13 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
 
         return Focus(
           focusNode: _rootFocusNode,
-          autofocus: true,
-          canRequestFocus: !_sheetOpen,
+          autofocus: !isMini,
+          canRequestFocus: !isOverlayOpen,
           onKeyEvent: (_, event) => _handleKeyEvent(event),
           child: Listener(
             onPointerSignal: (signal) {
               if (_supportsDesktopVolume &&
-                  !_sheetOpen &&
+                  !isOverlayOpen &&
                   widget.controller != null &&
                   signal is PointerScrollEvent &&
                   signal.scrollDelta.dy != 0) {
@@ -330,17 +483,19 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
-                        if (_sheetOpen) return;
-                        if (isCompact) {
+                        if (isOverlayOpen) return;
+                        if (isCompact || isMini) {
                           _visible ? _hideControls() : _showControls();
                           return;
                         }
                         _visible ? _togglePlayPause() : _showControls();
                       },
-                      onDoubleTapDown: isCompact
+                      onDoubleTapDown: isCompact && live == null
                           ? _gestureCoordinator.onDoubleTapDown
                           : null,
-                      onDoubleTap: isCompact
+                      onDoubleTap: isMini || (isCompact && live != null)
+                          ? null
+                          : isCompact
                           ? () => _gestureCoordinator.onDoubleTap(
                               screenWidth: MediaQuery.sizeOf(context).width,
                               onSkip: _performSkip,
@@ -350,7 +505,8 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                                 : null),
                     ),
                   ),
-                  if (snapshot.isPlaying && snapshot.isBuffering)
+                  if ((live?.isOpening ?? false) ||
+                      (snapshot.isPlaying && snapshot.isBuffering))
                     const IgnorePointer(
                       child: Center(
                         child: CircularProgressIndicator(
@@ -359,7 +515,7 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                       ),
                     ),
                   ExcludeFocus(
-                    excluding: _sheetOpen,
+                    excluding: isOverlayOpen,
                     child: IgnorePointer(
                       ignoring: !_visible,
                       child: AnimatedOpacity(
@@ -375,8 +531,13 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                                 excluding: !_visible,
                                 child: VideoTopBar(
                                   title: widget.title,
+                                  channel: live?.channel,
+                                  isLive: live != null,
+                                  compact: isMini,
                                   params: widget.params,
-                                  onBackPressed: _handleBack,
+                                  onBackPressed: widget.onBack != null
+                                      ? _handleBack
+                                      : null,
                                   backFocusNode: _backFocusNode,
                                   onMoveDown: () =>
                                       (_seekbarFocusNode.context != null
@@ -387,15 +548,30 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                                 ),
                               ),
                             ),
-                            PlayPauseOverlay(
-                              isPlaying: snapshot.isPlaying,
-                              visible: _visible,
-                              onTogglePlayPause: _togglePlayPause,
-                              onSkip: _performSkip,
-                              seekAmount: _seekCoordinator.seekAmount,
-                              showSeekIndicator:
-                                  _seekCoordinator.showSeekIndicator,
-                            ),
+                            if (!isUnavailable || !isMini)
+                              Padding(
+                                // Under the message.
+                                padding: EdgeInsets.only(
+                                  top: isUnavailable ? 110 : 0,
+                                ),
+                                child: PlayPauseOverlay(
+                                  // A channel that opens isn't paused.
+                                  isPlaying:
+                                      snapshot.isPlaying ||
+                                      (live?.isOpening ?? false),
+                                  showsPlayPause: !isUnavailable,
+                                  visible: _visible,
+                                  onTogglePlayPause: _togglePlayPause,
+                                  onSkip: _performSkip,
+                                  onPreviousChannel: _zapPreviousChannel,
+                                  onNextChannel: _zapNextChannel,
+                                  seekAmount: _seekCoordinator.seekAmount,
+                                  showSeekIndicator:
+                                      _seekCoordinator.showSeekIndicator,
+                                  isLive: live != null,
+                                  compact: isMini,
+                                ),
+                              ),
                             Positioned(
                               bottom: 0,
                               left: 0,
@@ -418,30 +594,53 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                                         ],
                                       ),
                                     ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 24,
-                                      vertical: 12,
-                                    ),
+                                    padding: isMini
+                                        ? const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
+                                          )
+                                        : const EdgeInsets.symmetric(
+                                            horizontal: 24,
+                                            vertical: 12,
+                                          ),
                                     child: SafeArea(
                                       top: false,
+                                      left: !isMini,
+                                      right: !isMini,
+                                      bottom: !isMini,
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          VodSeekbar(
-                                            position: displayedPosition,
-                                            duration: snapshot.duration,
-                                            seekbarFocusNode: _seekbarFocusNode,
-                                            playPauseFocusNode:
-                                                _playPauseFocusNode,
-                                            upFocusNode: _backFocusNode,
-                                            onChangeStart: _onSeekStart,
-                                            onChanged: _onSeekChanged,
-                                            onChangeEnd: _onSeekEnd,
-                                            onInteraction: _startHideTimer,
-                                          ),
+                                          if (live != null && !isMini)
+                                            Align(
+                                              alignment: Alignment.centerRight,
+                                              child: LiveEdgeButton(
+                                                behindLive: snapshot.behindLive,
+                                                isAtLive:
+                                                    snapshot.behindLive <=
+                                                    const Duration(seconds: 30),
+                                                onTap: () => widget.controller
+                                                    ?.seekToLive(),
+                                              ),
+                                            ),
+                                          if (live == null)
+                                            VodSeekbar(
+                                              position: displayedPosition,
+                                              duration: snapshot.duration,
+                                              seekbarFocusNode:
+                                                  _seekbarFocusNode,
+                                              playPauseFocusNode:
+                                                  _playPauseFocusNode,
+                                              upFocusNode: _backFocusNode,
+                                              onChangeStart: _onSeekStart,
+                                              onChanged: _onSeekChanged,
+                                              onChangeEnd: _onSeekEnd,
+                                              onInteraction: _startHideTimer,
+                                            ),
                                           VideoPlaybackControls(
                                             isPlaying: snapshot.isPlaying,
                                             actions: actions,
+                                            compact: isMini,
                                           ),
                                         ],
                                       ),
@@ -455,6 +654,13 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
                       ),
                     ),
                   ),
+                  if (live != null) ...[
+                    NumberInputOsd(
+                      buffer: ref.watch(channelNumberEntryProvider),
+                    ),
+                    if (!isMini)
+                      LiveTvChannelDrawer(onClose: _closeChannelList),
+                  ],
                   if (_seekCoordinator.showSeekIndicator &&
                       !(_visible && isCompact))
                     SeekFeedbackHud(seekAmount: _seekCoordinator.seekAmount),

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:cinemuse_app/core/data/server_addresses_model.dart';
+import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/data/live_link_resolver.dart';
 import 'package:cinemuse_app/features/video_player/data/cast/cast_discovery_service.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
@@ -25,5 +28,11 @@ final castDiscoveredDevicesProvider =
 
 /// Resolves broadcaster lookup URLs into playable live stream URLs.
 final liveLinkResolverProvider = Provider.autoDispose<LiveLinkResolver>(
-  (_) => LiveLinkResolver(),
+  (ref) => LiveLinkResolver(
+    raiHelper: PlatformInfo.isWeb
+        ? () async => (await ref.read(
+            serverAddressesProvider.future,
+          )).baseUrl(ServerAddress.webManifestProxy)
+        : null,
+  ),
 );

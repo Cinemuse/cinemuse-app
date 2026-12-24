@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/widgets/channel_filter_sheet.dart';
@@ -83,6 +84,8 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
 
   /// Debounced entry-point: coalesces rapid clicks into one switch.
   void _playChannel(Channel channel) {
+    // In a browser the player follows the selected channel by itself.
+    if (!PlatformInfo.supportsNativePlayer) return;
     _channelSwitchTimer?.cancel();
     _channelSwitchTimer = Timer(const Duration(milliseconds: 300), () {
       _doPlayChannel(channel);
@@ -121,6 +124,7 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
     _channelSwitchTimer?.cancel();
     ref.read(selectedChannelProvider.notifier).select(channel);
     final shareSession =
+        PlatformInfo.supportsNativePlayer &&
         Breakpoints.isCompact(context) &&
         ref.read(navIndexProvider) == NavTab.liveTv;
     // The mini-player hides its video widget while the big player is open so
@@ -287,6 +291,7 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
     // session alive while the expanded player shares it so playback and Cast
     // never drop during route transitions.
     final keepLiveSessionAlive =
+        PlatformInfo.supportsNativePlayer &&
         selectedChannel != null &&
         isLiveTvTab &&
         (isMobile || _isSharingLiveSession);
@@ -327,7 +332,11 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
       child: Scaffold(
         backgroundColor: AppTheme.primary,
         body: isMobile
-            ? _buildMobileLayout(selectedChannel, playerState)
+            ? _buildMobileLayout(
+                selectedChannel,
+                playerState,
+                isLiveTvTab: isLiveTvTab,
+              )
             : _buildChannelGuideBrowser(),
       ),
     );
@@ -359,8 +368,9 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
   // -----------------------------------------------------------------------
   Widget _buildMobileLayout(
     Channel? selectedChannel,
-    AsyncValue<CinemaPlayerState>? playerState,
-  ) {
+    AsyncValue<CinemaPlayerState>? playerState, {
+    required bool isLiveTvTab,
+  }) {
     return Column(
       children: [
         Padding(
@@ -372,7 +382,9 @@ class _LiveTvScreenState extends ConsumerState<LiveTvScreen> {
                 channel: selectedChannel,
                 playerState: playerState,
                 focusNode: _playerFocusNode,
-                isSuspended: _isBigPlayerOpen,
+                isSuspended:
+                    _isBigPlayerOpen ||
+                    (!PlatformInfo.supportsNativePlayer && !isLiveTvTab),
                 onChannelNumberFound: _tuneTo,
                 onExpand: () {
                   if (selectedChannel != null) {

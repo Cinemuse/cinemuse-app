@@ -10,6 +10,7 @@ import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_snack_messages.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/web_live_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/web_video_player_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/resolving_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
@@ -65,6 +66,9 @@ class VideoPlayerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!PlatformInfo.supportsNativePlayer) {
+      if (channel case final channel? when type == 'livetv') {
+        return WebLivePlayerScreen(channel: channel);
+      }
       return WebVideoPlayerView(
         queryId: queryId,
         type: type,

@@ -219,7 +219,7 @@ void main() {
     }
   }
 
-  testWidgets('Web hides Live TV tab from top and bottom navbars', (
+  testWidgets('Web shows the Live TV tab in the top and bottom navbars', (
     tester,
   ) async {
     PlatformInfo.setWebForTesting(true);
@@ -259,8 +259,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Live TV'), findsNothing);
     expect(find.text('Library'), findsNWidgets(2));
+    expect(find.text('Live TV'), findsNWidgets(2));
+    await tester.tap(find.text('Live TV').first);
+    await tester.pump();
+    expect(selectedTab, 2);
     await tester.tap(find.text('Library').first);
     await tester.pump();
     expect(selectedTab, 3);

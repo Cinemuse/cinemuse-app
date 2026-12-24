@@ -23,7 +23,7 @@ enum SettingsCategory {
   static List<SettingsCategory> get visibleValues => [
     identity,
     customization,
-    if (PlatformInfo.supportsLiveTv) liveTv,
+    liveTv,
     if (PlatformInfo.supportsNativePlayer) integrations,
     if (PlatformInfo.supportsSelfUpdate || PlatformInfo.hasWindowControls)
       infoUpdates,

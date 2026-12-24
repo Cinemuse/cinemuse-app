@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/live_tv/domain/stream_address.dart';
 import 'package:dio/dio.dart';
@@ -22,14 +23,24 @@ class LiveLinkResolver {
 
   final Dio _dio;
 
-  LiveLinkResolver({Dio? dio}) : _dio = dio ?? _defaultDio;
+  /// In a browser: the address of the server that asks Rai for the app. Rai
+  /// answers only its own site, and a browser can't set the headers it wants.
+  final Future<String?> Function()? _raiHelper;
+
+  LiveLinkResolver({Dio? dio, Future<String?> Function()? raiHelper})
+    : _dio = dio ?? _defaultDio,
+      _raiHelper = raiHelper;
+
+  bool get _isInBrowser => _raiHelper != null;
 
   /// [ask] is the playlist's `cinemuse-ask` label: the broadcaster to ask.
   Future<String> resolve(String url, String? ask) {
     final address = StreamAddress(url);
     if (ask == 'sky') return _askSky(url);
     if (ask == 'rai' || address.isRaiRelinker) return _askRai(url);
-    if (address.isXtreamRedirect) return _followRedirect(url);
+    if (address.isXtreamRedirect && !_isInBrowser) {
+      return _followRedirect(url);
+    }
     return Future.value(url);
   }
 
@@ -37,12 +48,14 @@ class LiveLinkResolver {
   Future<String> _askRai(String url) async {
     try {
       final response = await _dio.get(
-        url,
+        _isInBrowser ? await _raiHelperAddress(url) : url,
         options: Options(
           headers: {
-            'User-Agent': _browserAgent,
-            'Referer': 'https://www.raiplay.it/',
-            'Origin': 'https://www.raiplay.it',
+            if (!_isInBrowser) ...{
+              'User-Agent': _browserAgent,
+              'Referer': 'https://www.raiplay.it/',
+              'Origin': 'https://www.raiplay.it',
+            },
           },
         ),
       );
@@ -59,12 +72,27 @@ class LiveLinkResolver {
     return url;
   }
 
+  /// The helper's address for Rai's lookup [url]: Rai's server and the
+  /// channel's number.
+  Future<String> _raiHelperAddress(String url) async {
+    final base = await _raiHelper!();
+    final uri = Uri.parse(url);
+    final server = uri.host.split('.').first;
+    final channel = uri.queryParameters['cont'];
+    if (base == null || channel == null) {
+      throw const StreamingFailure('Rai helper unavailable');
+    }
+    return '$base/live/rai/$server/$channel';
+  }
+
   /// Sky answers JSON with the stream address in `streaming_url`.
   Future<String> _askSky(String url) async {
     try {
       final response = await _dio.get(
         url,
-        options: Options(headers: {'User-Agent': _browserAgent}),
+        options: Options(
+          headers: {if (!_isInBrowser) 'User-Agent': _browserAgent},
+        ),
       );
       final streamingUrl = _jsonMap(response)?['streaming_url'];
       if (streamingUrl != null && streamingUrl.toString().isNotEmpty) {

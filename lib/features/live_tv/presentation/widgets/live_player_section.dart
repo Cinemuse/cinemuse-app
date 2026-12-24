@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
+import 'package:cinemuse_app/features/live_tv/presentation/widgets/live_unavailable_message.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
+
+import 'package:cinemuse_app/features/video_player/presentation/widgets/web_live_player.dart';
 
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
@@ -25,7 +29,8 @@ class LivePlayerSection extends ConsumerWidget {
   final FocusNode? focusNode;
 
   /// True while [VideoPlayerScreen] is open over the mini-player so two video
-  /// widgets never bind to the same [mkv.VideoController].
+  /// widgets never bind to the same [mkv.VideoController]; in a browser also
+  /// on the other tabs, where the channel stops.
   final bool isSuspended;
 
   const LivePlayerSection({
@@ -54,15 +59,23 @@ class LivePlayerSection extends ConsumerWidget {
         ),
         child: isSuspended
             ? const ColoredBox(color: AppTheme.primary)
+            : !PlatformInfo.supportsNativePlayer && channel != null
+            ? WebLivePlayer(
+                channel: channel!,
+                onExpand: onExpand ?? () {},
+                onChannelNumberFound: onChannelNumberFound ?? (_) {},
+              )
             : playerState == null
             ? _buildPlaceholder(l10n)
             : playerState!.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => _buildErrorState(l10n),
+                error: (_, _) => const LiveUnavailableMessage(),
                 data: (state) {
                   // Error first: a failure with no stream must not spin
                   // forever (REV-139).
-                  if (state.error != null) return _buildErrorState(l10n);
+                  if (state.error != null) {
+                    return const LiveUnavailableMessage();
+                  }
                   if (state.isCasting) {
                     return _buildCastingState(l10n, state.cast!);
                   }
@@ -166,43 +179,6 @@ class LivePlayerSection extends ConsumerWidget {
                 color: AppTheme.textMuted.withValues(alpha: 0.7),
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // The raw error is in the log; users get translated text (REV-164).
-  Widget _buildErrorState(AppLocalizations l10n) {
-    return Container(
-      color: AppTheme.surface.withValues(alpha: 0.8),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.signal_wifi_off_rounded,
-              color: Colors.red.withValues(alpha: 0.7),
-              size: 42,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.liveTvStreamUnavailable,
-              style: TextStyle(
-                color: AppTheme.textWhite,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
-                l10n.liveTvStreamUnavailableHint,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
               ),
             ),
           ],

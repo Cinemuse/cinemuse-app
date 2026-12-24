@@ -1,22 +1,19 @@
-import 'dart:math' as math;
-
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/video_player/application/language_mapper.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
-import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'player_sheet.dart';
 import 'settings/settings_headers.dart';
 import 'settings/settings_tab_bar.dart';
 import 'settings/track_tile.dart';
 
 /// Audio and Subtitles sheet for the Web HTML5 `<video>` player.
 ///
-/// Reuses [AppBottomSheet], [SettingsTabBar], [SettingsSectionTitle],
+/// Reuses [showPlayerSheet], [SettingsTabBar], [SettingsSectionTitle],
 /// [TrackTile], and [LanguageMapper] so it matches the native player's look
 /// and language sorting without pulling in `media_kit` state.
 class WebTracksSheet extends StatefulWidget {
@@ -40,30 +37,13 @@ class WebTracksSheet extends StatefulWidget {
     PlayerSettingsTab initialTab = PlayerSettingsTab.audio,
     ValueChanged<PlayerSettingsTab>? onTabChanged,
   }) {
-    final isUpright = MediaQuery.orientationOf(context) == Orientation.portrait;
-    return AppBottomSheet.show(
-      context: context,
-      barrierColor: Colors.transparent,
-      heightFactor: isUpright ? 0.6 : 1,
-      cornerWidth: isUpright
-          ? null
-          : math.max(
-              Breakpoints.sideSheetMin,
-              MediaQuery.sizeOf(context).width / 3,
-            ),
-      child: AppBottomSheet(
-        blurSigma: 12,
-        backgroundColor: AppTheme.glass.withValues(alpha: 0.8),
-        border: Border.all(
-          color: AppTheme.border.withValues(alpha: 0.1),
-          width: 1.5,
-        ),
-        child: WebTracksSheet(
-          snapshotListenable: snapshotListenable,
-          controller: controller,
-          initialTab: initialTab,
-          onTabChanged: onTabChanged,
-        ),
+    return showPlayerSheet(
+      context,
+      WebTracksSheet(
+        snapshotListenable: snapshotListenable,
+        controller: controller,
+        initialTab: initialTab,
+        onTabChanged: onTabChanged,
       ),
     );
   }

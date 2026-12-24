@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_guide.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_playlist.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_source.dart';
@@ -187,26 +188,28 @@ class _SourceList<T extends LiveTvSource> extends ConsumerWidget {
                 _save(context, ref, (s) => s.toggleEnabled(source.id)),
             onRemove: () => _remove(context, ref, source),
           ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _showAddLinkDialog(context, ref),
-                icon: const Icon(LucideIcons.link, size: 16),
-                label: Text(l10n.liveTvAddUrl),
+        if (PlatformInfo.supportsOwnPlaylists) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _showAddLinkDialog(context, ref),
+                  icon: const Icon(LucideIcons.link, size: 16),
+                  label: Text(l10n.liveTvAddUrl),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.tonalIcon(
-                onPressed: () => _pickAndAddLocalFile(context, ref),
-                icon: const Icon(LucideIcons.folderInput, size: 16),
-                label: Text(l10n.liveTvAddFile),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _pickAndAddLocalFile(context, ref),
+                  icon: const Icon(LucideIcons.folderInput, size: 16),
+                  label: Text(l10n.liveTvAddFile),
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

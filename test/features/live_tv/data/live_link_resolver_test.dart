@@ -11,6 +11,7 @@ class _Adapter implements HttpClientAdapter {
   final String body;
   final Map<String, List<String>> headers;
   final asked = <String>[];
+  final sentHeaders = <String>{};
   _Adapter(this.status, this.body, {this.headers = const {}});
 
   @override
@@ -20,6 +21,7 @@ class _Adapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     asked.add(options.uri.toString());
+    sentHeaders.addAll(options.headers.keys.map((name) => name.toLowerCase()));
     return ResponseBody.fromString(
       body,
       status,
@@ -91,6 +93,59 @@ void main() {
     ).resolve('http://xtream.example:8080/live/u/p/1.ts', null);
 
     expect(url, 'http://edge.example/1.ts?token=t');
+  });
+
+  group('in a browser', () {
+    LiveLinkResolver browser(_Adapter adapter, {String? helper}) =>
+        LiveLinkResolver(
+          dio: Dio()..httpClientAdapter = adapter,
+          raiHelper: () async => helper,
+        );
+    // Any of these makes the browser ask permission first, or is refused.
+    const refused = ['user-agent', 'referer', 'origin'];
+
+    test('Rai is asked through the helper, by server and number', () async {
+      final rai = _Adapter(200, '{"video":["https://cdn.example/1.m3u8"]}');
+
+      final url = await browser(rai, helper: 'https://helper.example').resolve(
+        'https://mediapolisevent.rai.it/relinker/relinkerServlet.htm'
+            '?cont=2606803&output=63',
+        'rai',
+      );
+
+      expect(rai.asked, [
+        'https://helper.example/live/rai/mediapolisevent/2606803',
+      ]);
+      expect(rai.sentHeaders.intersection(refused.toSet()), isEmpty);
+      expect(url, 'https://cdn.example/1.m3u8');
+    });
+
+    test('without a helper the link stays as it is', () async {
+      final rai = _Adapter(200, '{}');
+      const link = 'https://mediapolis.rai.it/relinker/x?cont=1';
+
+      expect(await browser(rai).resolve(link, 'rai'), link);
+      expect(rai.asked, isEmpty);
+    });
+
+    test('Sky is asked directly, with no header of its own', () async {
+      final sky = _Adapter(200, '{"streaming_url":"https://cdn.example/s"}');
+
+      final url = await browser(
+        sky,
+      ).resolve('https://sky.example/?id=7', 'sky');
+
+      expect(sky.sentHeaders.intersection(refused.toSet()), isEmpty);
+      expect(url, 'https://cdn.example/s');
+    });
+
+    test('a redirect is left to the browser', () async {
+      final server = _Adapter(200, '');
+      const link = 'https://xtream.example/live/u/p/1.m3u8';
+
+      expect(await browser(server).resolve(link, null), link);
+      expect(server.asked, isEmpty);
+    });
   });
 
   test('a Sky that refuses leaves the link as it is', () async {

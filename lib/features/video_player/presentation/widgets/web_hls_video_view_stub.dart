@@ -4,7 +4,16 @@ import 'package:flutter/material.dart';
 
 /// Non-web stub for [WebHlsVideoView]; never used at runtime on native platforms.
 class WebHlsVideoView extends StatelessWidget {
-  final Uri manifestUrl;
+  /// Null keeps the player with nothing to play: iPhones allow sound only on
+  /// a video element the user already started, so it outlives a channel.
+  final Uri? manifestUrl;
+
+  /// Live TV: the browser picks the quality, and any broken connection is
+  /// reported at once, so the channel's next source is tried.
+  final bool isLive;
+
+  /// A new number opens [manifestUrl] again, even when it is the same.
+  final int attempt;
   final int startPositionSeconds;
   final String preferredAudioLang;
   final bool showSubtitles;
@@ -18,6 +27,8 @@ class WebHlsVideoView extends StatelessWidget {
   const WebHlsVideoView({
     super.key,
     required this.manifestUrl,
+    this.isLive = false,
+    this.attempt = 0,
     this.startPositionSeconds = 0,
     this.preferredAudioLang = '',
     this.showSubtitles = true,

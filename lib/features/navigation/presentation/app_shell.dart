@@ -64,15 +64,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     },
   );
 
-  // In NavTab order. Live TV stays a placeholder on Web so NavTab.profile keeps index 3.
+  // In NavTab order.
   late final List<Widget> _screens =
       widget.tabsForTesting ??
       [
         const HomeScreen(),
         const ExploreScreen(),
-        PlatformInfo.supportsLiveTv
-            ? const LiveTvScreen()
-            : const SizedBox.shrink(),
+        PlatformInfo.isWeb ? const _LiveTvOnceOpened() : const LiveTvScreen(),
         const ProfileHub(),
       ];
 
@@ -128,6 +126,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         case ExploreWebRoute():
           navigator?.popUntil((r) => r.isFirst);
           ref.read(navIndexProvider.notifier).set(NavTab.explore);
+        case LiveTvWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          ref.read(navIndexProvider.notifier).set(NavTab.liveTv);
         case LibraryWebRoute():
           navigator?.popUntil((r) => r.isFirst);
           ref.read(navIndexProvider.notifier).set(NavTab.profile);
@@ -486,5 +487,24 @@ class _ShellUrlObserver extends NavigatorObserver {
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     onRoutePopped(previousRoute);
+  }
+}
+
+/// Live TV in a browser: loaded when its tab is first opened, because the
+/// guide is a big download that a browser doesn't keep.
+class _LiveTvOnceOpened extends ConsumerStatefulWidget {
+  const _LiveTvOnceOpened();
+
+  @override
+  ConsumerState<_LiveTvOnceOpened> createState() => _LiveTvOnceOpenedState();
+}
+
+class _LiveTvOnceOpenedState extends ConsumerState<_LiveTvOnceOpened> {
+  bool _isOpened = false;
+
+  @override
+  Widget build(BuildContext context) {
+    _isOpened = _isOpened || ref.watch(navIndexProvider) == NavTab.liveTv;
+    return _isOpened ? const LiveTvScreen() : const SizedBox.shrink();
   }
 }

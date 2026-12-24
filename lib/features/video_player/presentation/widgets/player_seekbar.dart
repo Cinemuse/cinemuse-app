@@ -157,42 +157,63 @@ class LiveTvSeekbar extends StatelessWidget {
         onChangeEnd: (v) => onChangeEnd(_positionFor(v)),
         onInteraction: onInteraction,
       ),
-      trailing: InkWell(
-        mouseCursor: AppTheme.clickCursor,
-        onTap: isAtLive
-            ? null
-            : () {
-                onChangeStart(rawDuration.inSeconds.toDouble());
-                onChangeEnd(rawDuration.inSeconds.toDouble());
-              },
-        borderRadius: AppTheme.radiusMd,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isAtLive ? AppTheme.favorites : AppTheme.textMuted,
-                ),
+      trailing: LiveEdgeButton(
+        behindLive: Duration(seconds: -secondsBehindLive.toInt()),
+        isAtLive: isAtLive,
+        onTap: () {
+          onChangeStart(rawDuration.inSeconds.toDouble());
+          onChangeEnd(rawDuration.inSeconds.toDouble());
+        },
+      ),
+    );
+  }
+}
+
+/// LIVE, or how far behind live the picture is: a tap goes back to live.
+class LiveEdgeButton extends StatelessWidget {
+  final Duration behindLive;
+  final bool isAtLive;
+  final VoidCallback onTap;
+
+  const LiveEdgeButton({
+    super.key,
+    required this.behindLive,
+    required this.isAtLive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      mouseCursor: AppTheme.clickCursor,
+      onTap: isAtLive ? null : onTap,
+      borderRadius: AppTheme.radiusMd,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isAtLive ? AppTheme.favorites : AppTheme.textMuted,
               ),
-              const SizedBox(width: 6),
-              Text(
-                isAtLive
-                    ? live
-                    : '-${formatPlaybackTime(Duration(seconds: secondsBehindLive.toInt().abs()))}',
-                style: TextStyle(
-                  color: isAtLive ? AppTheme.favorites : AppTheme.textWhite,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              isAtLive
+                  ? AppLocalizations.of(context)!.liveTvLive.toUpperCase()
+                  : '-${formatPlaybackTime(behindLive.abs())}',
+              style: TextStyle(
+                color: isAtLive ? AppTheme.favorites : AppTheme.textWhite,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'monospace',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

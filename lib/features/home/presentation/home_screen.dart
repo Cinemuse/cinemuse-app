@@ -106,7 +106,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onRefresh: () async {
           await refreshUserData(context, ref);
 
-          if (PlatformInfo.supportsLiveTv &&
+          if (PlatformInfo.supportsSportSchedule &&
               ref.read(settingsProvider).showSportSchedule) {
             ref.invalidate(sportScheduleProvider);
           }
@@ -155,7 +155,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                     // Sports Schedule (online only, like the TMDB rows)
                     if (!isOffline &&
-                        PlatformInfo.supportsLiveTv &&
+                        PlatformInfo.supportsSportSchedule &&
                         showSportSchedule)
                       const RepaintBoundary(child: SportScheduleRow()),
 

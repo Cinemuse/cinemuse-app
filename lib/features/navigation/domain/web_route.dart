@@ -27,6 +27,7 @@ sealed class AppWebRoute {
   static AppWebRoute forTab(int tabIndex) {
     return switch (tabIndex) {
       NavTab.explore => const ExploreWebRoute(),
+      NavTab.liveTv => const LiveTvWebRoute(),
       NavTab.profile => const LibraryWebRoute(),
       _ => const HomeWebRoute(),
     };
@@ -46,6 +47,7 @@ sealed class AppWebRoute {
       return switch (first) {
         'home' || 'login' => const HomeWebRoute(),
         'explore' => const ExploreWebRoute(),
+        'live' => const LiveTvWebRoute(),
         'library' => const LibraryWebRoute(),
         'settings' => const SettingsWebRoute(),
         'history' => const WatchHistoryWebRoute(),
@@ -98,6 +100,19 @@ final class ExploreWebRoute extends AppWebRoute {
 
   @override
   int get hashCode => (ExploreWebRoute).hashCode;
+}
+
+final class LiveTvWebRoute extends AppWebRoute {
+  const LiveTvWebRoute();
+
+  @override
+  String get path => '/live';
+
+  @override
+  bool operator ==(Object other) => other is LiveTvWebRoute;
+
+  @override
+  int get hashCode => (LiveTvWebRoute).hashCode;
 }
 
 final class LibraryWebRoute extends AppWebRoute {

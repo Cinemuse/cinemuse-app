@@ -72,6 +72,9 @@ class _FakeWebHlsController implements WebHlsController {
   void seekTo(Duration position) => lastSeek = position;
 
   @override
+  void seekToLive() {}
+
+  @override
   void toggleFullscreen() => toggleFullscreenCalls++;
 
   @override

@@ -9,6 +9,7 @@ void main() {
       expect(AppWebRoute.parse('/home'), const HomeWebRoute());
       expect(AppWebRoute.parse('/login'), const HomeWebRoute());
       expect(AppWebRoute.parse('/explore'), const ExploreWebRoute());
+      expect(AppWebRoute.parse('/live'), const LiveTvWebRoute());
       expect(AppWebRoute.parse('/library'), const LibraryWebRoute());
       expect(AppWebRoute.parse('/settings'), const SettingsWebRoute());
       expect(
@@ -67,7 +68,7 @@ void main() {
     test('maps tabs to routes', () {
       expect(AppWebRoute.forTab(NavTab.home), const HomeWebRoute());
       expect(AppWebRoute.forTab(NavTab.explore), const ExploreWebRoute());
-      expect(AppWebRoute.forTab(NavTab.liveTv), const HomeWebRoute());
+      expect(AppWebRoute.forTab(NavTab.liveTv), const LiveTvWebRoute());
       expect(AppWebRoute.forTab(NavTab.profile), const LibraryWebRoute());
     });
 

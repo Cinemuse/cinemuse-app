@@ -57,6 +57,9 @@ class WebPlaybackSnapshot extends Equatable {
   final bool isFullscreen;
   final Duration position;
   final Duration duration;
+
+  /// Live TV: how far the picture is behind the newest moment.
+  final Duration behindLive;
   final List<WebMediaTrack> audioTracks;
   final int activeAudioIndex;
   final List<WebMediaTrack> subtitleTracks;
@@ -72,6 +75,7 @@ class WebPlaybackSnapshot extends Equatable {
     this.isFullscreen = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
+    this.behindLive = Duration.zero,
     this.audioTracks = const [],
     this.activeAudioIndex = -1,
     this.subtitleTracks = const [],
@@ -87,6 +91,7 @@ class WebPlaybackSnapshot extends Equatable {
     isFullscreen,
     position,
     duration,
+    behindLive,
     audioTracks,
     activeAudioIndex,
     subtitleTracks,
@@ -98,6 +103,9 @@ class WebPlaybackSnapshot extends Equatable {
 abstract interface class WebHlsController {
   void togglePlayPause();
   void seekTo(Duration position);
+
+  /// Live TV: back to the newest moment, playing.
+  void seekToLive();
   void toggleMute();
   void setVolume(double volume);
   void toggleFullscreen();

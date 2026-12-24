@@ -70,7 +70,7 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
   List<int> get _tabIndices => [
     NavTab.home,
     NavTab.explore,
-    if (PlatformInfo.supportsLiveTv) NavTab.liveTv,
+    NavTab.liveTv,
     NavTab.profile,
   ];
 
@@ -251,8 +251,7 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
     final tabs = [
       (tabIndex: NavTab.home, label: l10n.navHome),
       (tabIndex: NavTab.explore, label: l10n.navExplore),
-      if (PlatformInfo.supportsLiveTv)
-        (tabIndex: NavTab.liveTv, label: l10n.navLiveTV),
+      (tabIndex: NavTab.liveTv, label: l10n.navLiveTV),
       (tabIndex: NavTab.profile, label: l10n.navLibrary),
     ];
     final searchSlot = tabs.length;

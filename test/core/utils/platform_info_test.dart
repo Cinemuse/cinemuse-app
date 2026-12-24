@@ -37,7 +37,8 @@ void main() {
         expect(PlatformInfo.supportsNativePlayer, isTrue);
         expect(PlatformInfo.supportsLocalFiles, isTrue);
         expect(PlatformInfo.supportsCast, isTrue);
-        expect(PlatformInfo.supportsLiveTv, isTrue);
+        expect(PlatformInfo.supportsOwnPlaylists, isTrue);
+        expect(PlatformInfo.supportsSportSchedule, isTrue);
         expect(PlatformInfo.supportsExternalReviews, isTrue);
       }
     });
@@ -52,7 +53,8 @@ void main() {
       expect(PlatformInfo.supportsNativePlayer, isTrue);
       expect(PlatformInfo.supportsLocalFiles, isTrue);
       expect(PlatformInfo.supportsCast, isTrue);
-      expect(PlatformInfo.supportsLiveTv, isTrue);
+      expect(PlatformInfo.supportsOwnPlaylists, isTrue);
+      expect(PlatformInfo.supportsSportSchedule, isTrue);
       expect(PlatformInfo.supportsExternalReviews, isTrue);
     });
 
@@ -63,7 +65,8 @@ void main() {
       expect(PlatformInfo.hasWindowControls, isFalse);
       expect(PlatformInfo.supportsSelfUpdate, isTrue);
       expect(PlatformInfo.supportsCast, isFalse);
-      expect(PlatformInfo.supportsLiveTv, isTrue);
+      expect(PlatformInfo.supportsOwnPlaylists, isTrue);
+      expect(PlatformInfo.supportsSportSchedule, isTrue);
       expect(PlatformInfo.supportsExternalReviews, isTrue);
     });
 
@@ -82,7 +85,8 @@ void main() {
       expect(PlatformInfo.supportsNativePlayer, isFalse);
       expect(PlatformInfo.supportsLocalFiles, isFalse);
       expect(PlatformInfo.supportsCast, isFalse);
-      expect(PlatformInfo.supportsLiveTv, isFalse);
+      expect(PlatformInfo.supportsOwnPlaylists, isFalse);
+      expect(PlatformInfo.supportsSportSchedule, isFalse);
       expect(PlatformInfo.supportsExternalReviews, isFalse);
     });
   });

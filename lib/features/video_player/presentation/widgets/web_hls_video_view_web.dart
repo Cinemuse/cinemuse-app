@@ -16,7 +16,16 @@ import 'package:web/web.dart' as web;
 /// are disabled on the DOM video so Flutter's shared player controls handle
 /// every click, tap, hover, and shortcut.
 class WebHlsVideoView extends StatefulWidget {
-  final Uri manifestUrl;
+  /// Null keeps the player with nothing to play: iPhones allow sound only on
+  /// a video element the user already started, so it outlives a channel.
+  final Uri? manifestUrl;
+
+  /// Live TV: the browser picks the quality, and any broken connection is
+  /// reported at once, so the channel's next source is tried.
+  final bool isLive;
+
+  /// A new number opens [manifestUrl] again, even when it is the same.
+  final int attempt;
   final int startPositionSeconds;
   final String preferredAudioLang;
   final bool showSubtitles;
@@ -30,6 +39,8 @@ class WebHlsVideoView extends StatefulWidget {
   const WebHlsVideoView({
     super.key,
     required this.manifestUrl,
+    this.isLive = false,
+    this.attempt = 0,
     this.startPositionSeconds = 0,
     this.preferredAudioLang = '',
     this.showSubtitles = true,
@@ -114,6 +125,7 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
       (_video, 'timeupdate', _onTimeUpdate.toJS),
       (_video, 'loadedmetadata', _onLoadedMetadata.toJS),
       (_video, 'durationchange', _onStateOnlyEvent.toJS),
+      (_video, 'progress', _onStateOnlyEvent.toJS),
       (_video, 'volumechange', _onStateOnlyEvent.toJS),
       (_video, 'error', _onVideoError.toJS),
       (_video, 'webkitbeginfullscreen', _onWebkitBeginFullscreen.toJS),
@@ -134,7 +146,8 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
   @override
   void didUpdateWidget(covariant WebHlsVideoView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.manifestUrl != widget.manifestUrl) {
+    if (oldWidget.manifestUrl != widget.manifestUrl ||
+        oldWidget.attempt != widget.attempt) {
       _detachSource();
       _attachSource();
     }
@@ -154,7 +167,12 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     _nativeTextTrackIndices = const [];
     _activeSubtitleIndex = -1;
 
-    final manifest = widget.manifestUrl.toString();
+    final manifestUrl = widget.manifestUrl;
+    if (manifestUrl == null) {
+      _emitSnapshot();
+      return;
+    }
+    final manifest = manifestUrl.toString();
     final hlsCtor = globalContext.getProperty<JSAny?>('Hls'.toJS);
     final hlsSupported =
         hlsCtor != null &&
@@ -206,7 +224,7 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
       'MANIFEST_PARSED',
       ((JSAny? _, JSAny? _) {
         if (_disposed) return;
-        _playBestQuality(hls);
+        if (!widget.isLive) _playBestQuality(hls);
         _syncHlsTracks();
         _tryPlay();
       }).toJS,
@@ -284,7 +302,14 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
 
   void _tryPlay() {
     try {
-      _video.play().toDart.catchError((Object _) => null);
+      _video.play().toDart.catchError((Object error) {
+        // The browser wants a tap first: it is paused, not loading.
+        if (!_disposed && '$error'.contains('NotAllowedError')) {
+          _isBuffering = false;
+          _emitSnapshot();
+        }
+        return null;
+      });
     } catch (_) {
       // Autoplay can be refused until a user gesture; controls stay visible.
     }
@@ -338,6 +363,13 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
 
     AppLogger.warn(_logTag, 'Fatal HLS error: type=$type details=$details');
 
+    // Without the stream's list hls.js has nothing to start again: retrying
+    // would wait forever.
+    if (details.startsWith('manifest') ||
+        (widget.isLive && type == networkError)) {
+      _reportError(StreamingFailure('HLS playback error ($type: $details)'));
+      return;
+    }
     if (hls != null && type == networkError && !_recoveredNetworkError) {
       _recoveredNetworkError = true;
       AppLogger.warn(_logTag, 'Fatal HLS network error, retrying load');
@@ -622,6 +654,10 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
   }
 
   void _onTimeUpdate(web.Event _) {
+    // "stalled" can arrive while the video still plays from its buffer.
+    if (_video.readyState >= web.HTMLMediaElement.HAVE_FUTURE_DATA) {
+      _isBuffering = false;
+    }
     _emitSnapshot();
     _emitEvent(WebPlaybackEventType.timeupdate);
   }
@@ -675,6 +711,26 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     return raw.floor();
   }
 
+  /// Where the newest moment is, in seconds; null when not known yet.
+  double? _liveEdge() {
+    final hls = _hls;
+    if (hls != null) {
+      final edge = hls.getProperty<JSAny?>('liveSyncPosition'.toJS);
+      return edge != null && edge.isA<JSNumber>()
+          ? (edge as JSNumber).toDartDouble
+          : null;
+    }
+    final seekable = _video.seekable;
+    return seekable.length > 0 ? seekable.end(seekable.length - 1) : null;
+  }
+
+  Duration _behindLive() {
+    final edge = widget.isLive ? _liveEdge() : null;
+    if (edge == null || !edge.isFinite) return Duration.zero;
+    final seconds = (edge - _video.currentTime).floor();
+    return Duration(seconds: seconds > 0 ? seconds : 0);
+  }
+
   void _emitEvent(WebPlaybackEventType type) {
     if (_disposed) return;
     widget.onPlaybackEvent?.call(
@@ -702,6 +758,7 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
       isFullscreen: web.document.fullscreenElement != null || _webkitFullscreen,
       position: Duration(seconds: _safePositionSeconds()),
       duration: Duration(seconds: _safeDurationSeconds()),
+      behindLive: _behindLive(),
       audioTracks: _audioTracks,
       activeAudioIndex: _activeAudioIndex,
       subtitleTracks: _subtitleTracks,
@@ -731,6 +788,14 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
         : position.inSeconds.clamp(0, 1 << 30);
     _video.currentTime = target.toDouble();
     _emitSnapshot();
+  }
+
+  @override
+  void seekToLive() {
+    if (_disposed) return;
+    final edge = _liveEdge();
+    if (edge != null && edge.isFinite) _video.currentTime = edge;
+    _tryPlay();
   }
 
   @override

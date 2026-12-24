@@ -42,6 +42,8 @@ Live TV is simpler: the channel's links come from the playlist, tried in its ord
 
 A live stream often holds several picture sizes. mpv opens the biggest and never adapts by itself, and the app doesn't either: a new size reopens the stream (switching it in place froze the picture), which jumps back to live and drops what was loaded. So `LivePictureSizeSwitcher` only changes size when the user picks one; when the stream keeps buffering it suggests a lower size, once per channel. The loading after a seek doesn't count as buffering.
 
+In a browser, live TV has its own small player (`WebLivePlayer`, driven by `WebLiveController`) around the page's video element, because mpv can't run there. The same element is kept from one channel to the next: iPhones allow sound only on one the user already started. A page can't set the headers some broadcasters want, so those channels ask for their link through a helper server. The browser picks the picture size, and only the Cinemuse playlist and guide are offered.
+
 Native streams and non-raw-TS live channels can also cast directly to Chromecast and Android TV receivers through a built-in pure-Dart CastV2 client, with external subtitles served locally over HTTP.
 
 ## Errors

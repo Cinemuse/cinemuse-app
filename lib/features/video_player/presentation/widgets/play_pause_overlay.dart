@@ -24,6 +24,9 @@ class PlayPauseOverlay extends StatelessWidget {
   final bool isLive;
   final bool compact;
 
+  /// False when there is nothing to play: only the side buttons show.
+  final bool showsPlayPause;
+
   const PlayPauseOverlay({
     super.key,
     this.player,
@@ -37,6 +40,7 @@ class PlayPauseOverlay extends StatelessWidget {
     this.showSeekIndicator = false,
     this.isLive = false,
     this.compact = false,
+    this.showsPlayPause = true,
   }) : assert(player != null || isPlaying != null);
 
   @override
@@ -82,26 +86,27 @@ class PlayPauseOverlay extends StatelessWidget {
                 ),
               const SizedBox(width: 24),
             ],
-            Container(
-              padding: EdgeInsets.all(compact ? 8 : 12),
-              decoration: const BoxDecoration(
-                color: AppTheme.surfaceOverlay,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
-                constraints: compact
-                    ? const BoxConstraints(minWidth: 44, minHeight: 44)
-                    : null,
-                padding: compact ? EdgeInsets.zero : null,
-                icon: Icon(
-                  isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  color: AppTheme.textWhite,
+            if (showsPlayPause)
+              Container(
+                padding: EdgeInsets.all(compact ? 8 : 12),
+                decoration: const BoxDecoration(
+                  color: AppTheme.surfaceOverlay,
+                  shape: BoxShape.circle,
                 ),
-                iconSize: compact ? 30 : 48,
-                onPressed: onTogglePlayPause,
+                child: IconButton(
+                  tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
+                  constraints: compact
+                      ? const BoxConstraints(minWidth: 44, minHeight: 44)
+                      : null,
+                  padding: compact ? EdgeInsets.zero : null,
+                  icon: Icon(
+                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    color: AppTheme.textWhite,
+                  ),
+                  iconSize: compact ? 30 : 48,
+                  onPressed: onTogglePlayPause,
+                ),
               ),
-            ),
             if (showSideButtons) ...[
               const SizedBox(width: 24),
               if (isLive)
@@ -124,7 +129,7 @@ class PlayPauseOverlay extends StatelessWidget {
     }
 
     // Desktop / TV behavior
-    if (!isPlaying && visible) {
+    if (!isPlaying && visible && showsPlayPause) {
       final scrim = Theme.of(context).colorScheme.scrim;
       return IgnorePointer(
         ignoring: true,

@@ -721,14 +721,31 @@ void main() {
     }
 
     testWidgets(
-      'Web hides Live TV, Integrations, Info & Updates, and native playback rows',
+      'on the Web, Live TV has only the built-in playlist and guide',
+      (tester) async {
+        PlatformInfo.setWebForTesting(true);
+        addTearDown(() => PlatformInfo.setWebForTesting(null));
+
+        await openCategory(tester, l10n.settingsLiveTv);
+
+        expect(find.text(l10n.liveTvPlaylistsTitle), findsOneWidget);
+        expect(find.text(l10n.liveTvRefreshAll), findsOneWidget);
+        expect(find.text(l10n.liveTvAddUrl), findsNothing);
+        expect(find.text(l10n.liveTvAddFile), findsNothing);
+        expect(find.text(l10n.settingsLiveTvRewind), findsNothing);
+        expect(find.text(l10n.settingsShowSportSchedule), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Web shows Live TV, hides Integrations, Info & Updates, and native playback rows',
       (tester) async {
         PlatformInfo.setWebForTesting(true);
         addTearDown(() => PlatformInfo.setWebForTesting(null));
 
         await openCategory(tester, l10n.settingsCustomization);
 
-        expect(find.text(l10n.settingsLiveTv), findsNothing);
+        expect(find.text(l10n.settingsLiveTv), findsOneWidget);
         expect(find.text(l10n.settingsIntegrations), findsNothing);
         expect(find.text(l10n.settingsInfoUpdates), findsNothing);
 
