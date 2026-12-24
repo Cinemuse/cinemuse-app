@@ -11,6 +11,10 @@ void main() {
       expect(AppWebRoute.parse('/explore'), const ExploreWebRoute());
       expect(AppWebRoute.parse('/library'), const LibraryWebRoute());
       expect(AppWebRoute.parse('/settings'), const SettingsWebRoute());
+      expect(
+        AppWebRoute.parse('/settings/updates'),
+        const SettingsUpdatesWebRoute(),
+      );
       expect(AppWebRoute.parse('/history'), const WatchHistoryWebRoute());
     });
 

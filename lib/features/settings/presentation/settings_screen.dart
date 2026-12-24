@@ -9,7 +9,11 @@ import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  /// The category to open on, instead of the first one (or, on a narrow
+  /// screen, the list). Left out where the device doesn't have it.
+  final SettingsCategory? initialCategory;
+
+  const SettingsScreen({super.key, this.initialCategory});
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -18,6 +22,16 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   SettingsCategory _activeCategory = SettingsCategory.identity;
   bool _showMobileContent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialCategory;
+    if (initial != null && SettingsCategory.visibleValues.contains(initial)) {
+      _activeCategory = initial;
+      _showMobileContent = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

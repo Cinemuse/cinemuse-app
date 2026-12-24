@@ -1464,6 +1464,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cinemuse opens in full screen on this computer. F11 switches it at any time.';
 
   @override
+  String get settingsNotifications => 'Notifications';
+
+  @override
+  String get settingsNotifyReleases => 'New releases';
+
+  @override
+  String get settingsNotifyReleasesDesc =>
+      'Once a day, what comes out that day in your agenda.';
+
+  @override
+  String get settingsNotifyUpdates => 'App updates';
+
+  @override
+  String get settingsNotifyUpdatesDesc =>
+      'When a new version of Cinemuse is out.';
+
+  @override
+  String get settingsNotifyTurningOn =>
+      'Turning on… The first time can take half a minute.';
+
+  @override
+  String get settingsNotifyBlocked =>
+      'Notifications are blocked for Cinemuse. Allow them in this device\'s settings, then try again.';
+
+  @override
+  String get notificationOpen => 'Open';
+
+  @override
   String get settingsCloseApp => 'Close Cinemuse';
 
   @override

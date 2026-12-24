@@ -16,6 +16,7 @@ import 'package:cinemuse_app/features/live_tv/domain/live_tv_guide.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_playlist.dart';
 import 'package:cinemuse_app/features/live_tv/domain/live_tv_source.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/notifications/application/push_settings_notifier.dart';
 import 'package:cinemuse_app/features/settings/application/local_settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
@@ -39,6 +40,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../helpers/app_font.dart';
 import '../../../helpers/cursor_helpers.dart';
 import '../../../helpers/focus_helpers.dart';
+import '../../notifications/fake_push.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 
 class _FakeSettingsNotifier extends SettingsNotifier {
@@ -114,6 +116,7 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+            pushSettingsProvider.overrideWith(NoPushSettings.new),
             _fakeRegions,
           ],
           child: MaterialApp(
@@ -223,7 +226,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
-        overrides: [settingsProvider.overrideWith(_FakeSettingsNotifier.new)],
+        overrides: [
+          settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          pushSettingsProvider.overrideWith(NoPushSettings.new),
+        ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -253,7 +259,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
-        overrides: [settingsProvider.overrideWith(_FakeSettingsNotifier.new)],
+        overrides: [
+          settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          pushSettingsProvider.overrideWith(NoPushSettings.new),
+        ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -299,6 +308,7 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+            pushSettingsProvider.overrideWith(NoPushSettings.new),
             updatesShownProvider.overrideWithValue(true),
             if (hasUpdate) updateProvider.overrideWith(_UpdateOutNotifier.new),
           ],
@@ -346,6 +356,7 @@ void main() {
           retry: noProviderRetry,
           overrides: [
             settingsProvider.overrideWith(_BothDebridSettingsNotifier.new),
+            pushSettingsProvider.overrideWith(NoPushSettings.new),
             _fakeRegions,
           ],
           child: MaterialApp(
@@ -393,6 +404,7 @@ void main() {
         retry: noProviderRetry,
         overrides: [
           settingsProvider.overrideWith(_SavingSettingsNotifier.new),
+          pushSettingsProvider.overrideWith(NoPushSettings.new),
           _fakeRegions,
           liveTvRepositoryProvider.overrideWithValue(_EmptyLiveTvRepository()),
           cinemuseGuideUrlProvider.overrideWithValue(

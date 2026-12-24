@@ -10,6 +10,7 @@ sealed class AppWebRoute {
   RouteSettings get routeSettings => RouteSettings(name: path);
 
   static const settingsPath = '/settings';
+  static const settingsUpdatesPath = '/settings/updates';
   static const historyPath = '/history';
 
   /// Plain pages of the website, next to the Web app and outside it.
@@ -53,6 +54,9 @@ sealed class AppWebRoute {
     }
 
     if (segments.length == 2) {
+      if (first == 'settings' && segments[1].toLowerCase() == 'updates') {
+        return const SettingsUpdatesWebRoute();
+      }
       final rawId = segments[1];
       final parsedId = int.tryParse(rawId);
       if (parsedId != null && parsedId > 0) {
@@ -120,6 +124,20 @@ final class SettingsWebRoute extends AppWebRoute {
 
   @override
   int get hashCode => (SettingsWebRoute).hashCode;
+}
+
+/// Settings, open on Info & updates.
+final class SettingsUpdatesWebRoute extends AppWebRoute {
+  const SettingsUpdatesWebRoute();
+
+  @override
+  String get path => AppWebRoute.settingsUpdatesPath;
+
+  @override
+  bool operator ==(Object other) => other is SettingsUpdatesWebRoute;
+
+  @override
+  int get hashCode => (SettingsUpdatesWebRoute).hashCode;
 }
 
 final class WatchHistoryWebRoute extends AppWebRoute {

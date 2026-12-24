@@ -16,6 +16,10 @@ class SettingsToggleTile extends StatelessWidget {
   final bool showDivider;
   final int descriptionMaxLines;
 
+  /// The change is under way: a spinner takes the switch's place and taps do
+  /// nothing, but the row keeps the focus.
+  final bool isBusy;
+
   const SettingsToggleTile({
     super.key,
     required this.label,
@@ -25,6 +29,7 @@ class SettingsToggleTile extends StatelessWidget {
     required this.onChanged,
     this.showDivider = true,
     this.descriptionMaxLines = 1,
+    this.isBusy = false,
   });
 
   @override
@@ -36,8 +41,23 @@ class SettingsToggleTile extends StatelessWidget {
       descriptionMaxLines: descriptionMaxLines,
       icon: icon,
       showDivider: showDivider,
-      onTap: onChanged == null ? null : () => onChanged(!value),
-      trailing: SettingSwitch(value: value, isEnabled: onChanged != null),
+      onTap: onChanged == null
+          ? null
+          : () {
+              if (!isBusy) onChanged(!value);
+            },
+      trailing: isBusy
+          ? const SizedBox(
+              width: 44, // the switch's size
+              height: 22,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          : SettingSwitch(value: value, isEnabled: onChanged != null),
     );
   }
 }

@@ -2666,6 +2666,54 @@ abstract class AppLocalizations {
   /// **'Cinemuse opens in full screen on this computer. F11 switches it at any time.'**
   String get settingsStartFullScreenDesc;
 
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsNotifyReleases.
+  ///
+  /// In en, this message translates to:
+  /// **'New releases'**
+  String get settingsNotifyReleases;
+
+  /// No description provided for @settingsNotifyReleasesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day, what comes out that day in your agenda.'**
+  String get settingsNotifyReleasesDesc;
+
+  /// No description provided for @settingsNotifyUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'App updates'**
+  String get settingsNotifyUpdates;
+
+  /// No description provided for @settingsNotifyUpdatesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a new version of Cinemuse is out.'**
+  String get settingsNotifyUpdatesDesc;
+
+  /// No description provided for @settingsNotifyTurningOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning on… The first time can take half a minute.'**
+  String get settingsNotifyTurningOn;
+
+  /// No description provided for @settingsNotifyBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked for Cinemuse. Allow them in this device\'s settings, then try again.'**
+  String get settingsNotifyBlocked;
+
+  /// No description provided for @notificationOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get notificationOpen;
+
   /// No description provided for @settingsCloseApp.
   ///
   /// In en, this message translates to:

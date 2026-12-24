@@ -11,7 +11,7 @@ Flutter (pinned with FVM) for Android, Windows and Linux Â· Riverpod for state Â
 | Folder | What it holds |
 |---|---|
 | `lib/core/` | App-wide code: local database, network, services, errors, theme |
-| `lib/features/<name>/` | One folder per area: `auth`, `navigation`, `home`, `explore`, `search`, `media` (title and person pages, tracking, comments), `profile` (the Library page: lists, history, stats, agenda), `live_tv`, `video_player`, `streaming` (finding and ranking streams, debrid, anime mapping, subtitles), `settings`, `updates` |
+| `lib/features/<name>/` | One folder per area: `auth`, `navigation`, `home`, `explore`, `search`, `media` (title and person pages, tracking, comments), `profile` (the Library page: lists, history, stats, agenda), `live_tv`, `video_player`, `streaming` (finding and ranking streams, debrid, anime mapping, subtitles), `notifications` (push notifications on Android phones and the installed web app), `settings`, `updates` |
 | `lib/shared/widgets/` | Reusable widgets |
 | `lib/l10n/` | Translations |
 | `test/`, `integration_test/` | Tests |

@@ -1,5 +1,6 @@
 import 'package:cinemuse_app/core/error/supabase_failure.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
+import 'package:cinemuse_app/features/notifications/application/push_device_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -45,6 +46,8 @@ class AuthService extends Notifier<AsyncValue<User?>> {
 
   Future<void> signOut() async {
     state = const AsyncValue.loading();
+    // While still signed in: only its owner can take the device off the list.
+    await ref.read(pushDeviceServiceProvider).forgetBeforeSignOut();
     await _supabaseClient.auth.signOut();
   }
 

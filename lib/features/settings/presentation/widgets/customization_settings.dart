@@ -1,5 +1,6 @@
 import 'package:cinemuse_app/core/services/system/phone_orientation.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/notifications/presentation/notification_settings.dart';
 import 'package:cinemuse_app/features/settings/application/local_settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
@@ -15,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The Customization category: app language and streaming country,
-/// playback, anime, subtitles.
+/// playback, notifications, anime, subtitles.
 class CustomizationSettings extends ConsumerWidget {
   const CustomizationSettings({super.key});
 
@@ -33,6 +34,7 @@ class CustomizationSettings extends ConsumerWidget {
       children: [
         const _AppLanguageCard(),
         const _PlaybackCard(),
+        if (PlatformInfo.supportsPush) const NotificationSettings(),
         if (isAnimeSplit) const _AnimeSection(),
         if (supportsNative) const _SubtitleAppearanceSection(),
       ],

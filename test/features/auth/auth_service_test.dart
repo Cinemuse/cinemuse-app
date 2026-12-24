@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/notifications/application/push_device_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -14,11 +15,14 @@ class MockSupabaseClient extends Mock implements SupabaseClient {}
 
 class MockGoTrueClient extends Mock implements GoTrueClient {}
 
+class MockPushDeviceService extends Mock implements PushDeviceService {}
+
 void main() {
   late MockSupabaseClient mockSupabaseClient;
   late MockGoTrueClient mockGoTrueClient;
   late AuthService authService;
   late StreamController<AuthState> authStateController;
+  late MockPushDeviceService pushDevice;
 
   final testUser = User(
     id: 'test-id',
@@ -38,6 +42,8 @@ void main() {
     mockSupabaseClient = MockSupabaseClient();
     mockGoTrueClient = MockGoTrueClient();
     authStateController = StreamController<AuthState>.broadcast();
+    pushDevice = MockPushDeviceService();
+    when(() => pushDevice.forgetBeforeSignOut()).thenAnswer((_) async {});
 
     // Stub the auth property of the client
     when(() => mockSupabaseClient.auth).thenReturn(mockGoTrueClient);
@@ -56,7 +62,10 @@ void main() {
   AuthService start() {
     final container = ProviderContainer(
       retry: noProviderRetry,
-      overrides: [supabaseClientProvider.overrideWithValue(mockSupabaseClient)],
+      overrides: [
+        supabaseClientProvider.overrideWithValue(mockSupabaseClient),
+        pushDeviceServiceProvider.overrideWithValue(pushDevice),
+      ],
     );
     addTearDown(container.dispose);
     return container.read(authProvider.notifier);
@@ -189,7 +198,11 @@ void main() {
 
       await future;
 
-      verify(() => mockGoTrueClient.signOut()).called(1);
+      // The device leaves the server's list while its owner is signed in.
+      verifyInOrder([
+        () => pushDevice.forgetBeforeSignOut(),
+        () => mockGoTrueClient.signOut(),
+      ]);
     });
   });
 }

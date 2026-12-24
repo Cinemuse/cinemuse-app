@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/utils/installed_web_app.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +11,9 @@ class PlatformInfo {
   static bool _isTV = false;
   static bool? _isTvOverrideForTesting;
   static bool? _isWebOverrideForTesting;
+  static bool? _isInstalledWebAppOverrideForTesting;
+  // Read once: an installed app in full screen no longer says so.
+  static final bool _isInstalledWebApp = isInstalledWebApp();
 
   /// Call this during app initialization in [main].
   static Future<void> initialize() async {
@@ -77,6 +81,18 @@ class PlatformInfo {
 
   /// Whether Live TV and its sport schedule are available.
   static bool get supportsLiveTv => !isWeb;
+
+  /// Whether the app can get notifications: Android phones and tablets, and
+  /// the web app opened from its own icon (iPhones allow no other).
+  static bool get supportsPush => isWeb
+      ? _isInstalledWebAppOverrideForTesting ?? _isInstalledWebApp
+      : isAndroid && !isTV;
+
+  /// Allows tests to simulate the web app opened from its own icon.
+  @visibleForTesting
+  static void setInstalledWebAppForTesting(bool? value) {
+    _isInstalledWebAppOverrideForTesting = value;
+  }
 
   /// Whether third-party external reviews (outside the user's own) are enabled.
   static bool get supportsExternalReviews => !isWeb;

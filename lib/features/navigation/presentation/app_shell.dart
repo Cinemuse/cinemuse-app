@@ -19,6 +19,8 @@ import 'package:cinemuse_app/features/navigation/application/nav_providers.dart'
 import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
+import 'package:cinemuse_app/features/notifications/presentation/push_messages.dart';
+import 'package:cinemuse_app/features/settings/presentation/settings_category.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/live_tv_screen.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
@@ -137,6 +139,16 @@ class _AppShellState extends ConsumerState<AppShell> {
               builder: (_) => const SettingsScreen(),
             ),
           );
+        case SettingsUpdatesWebRoute():
+          navigator?.popUntil((r) => r.isFirst);
+          navigator?.push(
+            MaterialPageRoute(
+              settings: route.routeSettings,
+              builder: (_) => const SettingsScreen(
+                initialCategory: SettingsCategory.infoUpdates,
+              ),
+            ),
+          );
         case WatchHistoryWebRoute():
           navigator?.popUntil((r) => r.isFirst);
           navigator?.push(
@@ -173,6 +185,14 @@ class _AppShellState extends ConsumerState<AppShell> {
         pushWebPath(route.path);
       }
     }
+  }
+
+  /// A tapped notification: its page, over whatever is open (a player or a
+  /// sheet closes).
+  void _openNotificationPage(String path) {
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    _applyWebRoute(AppWebRoute.parse(path), updateHistory: true);
   }
 
   void _handleBack({required bool canExitApp}) {
@@ -332,10 +352,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       showsMessages: !isUpdateRequired,
       child: isUpdateRequired
           ? const UpdateRequiredScreen()
-          : _buildShell(
-              currentIndex: currentIndex,
-              isCompact: isCompact,
-              shellNavigatorKey: shellNavigatorKey,
+          : PushMessages(
+              onOpen: _openNotificationPage,
+              child: _buildShell(
+                currentIndex: currentIndex,
+                isCompact: isCompact,
+                shellNavigatorKey: shellNavigatorKey,
+              ),
             ),
     );
   }
