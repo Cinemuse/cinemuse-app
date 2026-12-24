@@ -1,31 +1,32 @@
 import 'dart:async';
 
+import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
+import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
+import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
+import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
+import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_gesture_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_key_handler.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_layout_mode.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_seek_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_coordinator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/buffering_indicator.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/next_episode_overlay.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/live_tv_channel_drawer.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/seek_feedback_hud.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/video_bottom_bar.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
-import 'package:cinemuse_app/core/utils/platform_info.dart';
-
-import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
-import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/video_bottom_bar.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/next_episode_overlay.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/seek_feedback_hud.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/live_tv_channel_drawer.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/player_window_coordinator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_key_handler.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_gesture_coordinator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/player_seek_coordinator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/buffering_indicator.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
-import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
-import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
-import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
-import 'package:cinemuse_app/features/live_tv/presentation/widgets/number_input_osd.dart';
 
 class CustomVideoControls extends ConsumerStatefulWidget {
   final VideoState videoState;
@@ -90,9 +91,13 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
   final FocusNode _channelListFocusNode = FocusNode(
     debugLabel: 'ChannelListTvButton',
   );
+  final FocusNode _backFocusNode = FocusNode(debugLabel: 'BackTvButton');
+  final FocusNode _castFocusNode = FocusNode(debugLabel: 'CastTvButton');
 
   bool _visible = true;
   Timer? _hideTimer;
+  Timer? _volumeHudTimer;
+  double? _volumeHudValue;
   double _lastVolume = 100.0;
   bool _isFullScreen = false;
 
@@ -102,6 +107,15 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
   final ControlsGestureCoordinator _gestureCoordinator =
       ControlsGestureCoordinator();
   final PlayerSeekCoordinator _seekCoordinator = PlayerSeekCoordinator();
+
+  bool get _canShowCast =>
+      PlatformInfo.supportsCast &&
+      (widget.playerState.currentStream?.isCastable ?? false);
+
+  bool get _supportsDesktopVolume =>
+      !widget.isMiniPlayer &&
+      !PlayerLayoutMode.isTouchPlatform &&
+      !PlatformInfo.isTV;
 
   @override
   void initState() {
@@ -136,12 +150,14 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
   void dispose() {
     FocusManager.instance.removeListener(_onGlobalFocusChanged);
     _hideTimer?.cancel();
+    _volumeHudTimer?.cancel();
     _seekCoordinator.dispose();
-    _gestureCoordinator.dispose();
     _rootFocusNode.dispose();
     _playPauseFocusNode.dispose();
     _seekbarFocusNode.dispose();
     _channelListFocusNode.dispose();
+    _backFocusNode.dispose();
+    _castFocusNode.dispose();
     super.dispose();
   }
 
@@ -155,12 +171,17 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     }
   }
 
+  FocusNode get _preferredFocusNode =>
+      (_visible && _playPauseFocusNode.context != null)
+      ? _playPauseFocusNode
+      : _rootFocusNode;
+
   void _syncFocusForVisibility() {
     if (widget.isMiniPlayer) return;
-    final targetNode = _visible ? _playPauseFocusNode : _rootFocusNode;
+    final targetNode = _preferredFocusNode;
     targetNode.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) targetNode.requestFocus();
+      if (mounted) _preferredFocusNode.requestFocus();
     });
   }
 
@@ -169,7 +190,6 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     _hideTimer = Timer(const Duration(seconds: 4), () {
       if (mounted &&
           !_seekCoordinator.dragging &&
-          _gestureCoordinator.currentDragType == DragType.none &&
           !ref.read(liveTvChannelOverlayProvider) &&
           widget.playerState.controller.player.state.playing) {
         _hideControls();
@@ -208,17 +228,45 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     _showControls();
   }
 
-  void _toggleMute() {
+  void _showVolumeHud(double normalized) {
+    setState(() => _volumeHudValue = normalized.clamp(0.0, 1.0));
+    _volumeHudTimer?.cancel();
+    _volumeHudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _volumeHudValue = null);
+    });
+  }
+
+  void _setVolume(double normalized) {
+    final clamped = normalized.clamp(0.0, 1.0);
+    final raw = clamped * 100.0;
+    if (raw > 0) _lastVolume = raw;
+    widget.playerState.controller.player.setVolume(raw);
+  }
+
+  void _stepVolume(double delta) {
+    final current = widget.playerState.controller.player.state.volume / 100.0;
+    final next = ((current + delta).clamp(0.0, 1.0) * 100).round() / 100.0;
+    _setVolume(next);
+    _showVolumeHud(next);
+  }
+
+  void _toggleMute({bool showHud = false}) {
     final player = widget.playerState.controller.player;
     final currentVolume = player.state.volume;
+    final double target;
 
     if (currentVolume > 0) {
       _lastVolume = currentVolume;
-      player.setVolume(0);
+      target = 0;
     } else {
-      player.setVolume(_lastVolume > 0 ? _lastVolume : 100);
+      target = _lastVolume > 0 ? _lastVolume : 100;
     }
-    _showControls();
+    player.setVolume(target);
+    if (showHud) {
+      _showVolumeHud(target / 100.0);
+    } else {
+      _showControls();
+    }
   }
 
   /// The player's own full screen does nothing where the app already fills
@@ -292,13 +340,14 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
       numberBuffer: ref.read(channelNumberEntryProvider),
       onTogglePlayPause: _togglePlayPause,
       onSkip: _performRealSkip,
-      onToggleMute: _toggleMute,
+      onToggleMute: () => _toggleMute(showHud: _supportsDesktopVolume),
+      onStepVolume: _supportsDesktopVolume ? _stepVolume : null,
       onToggleFullscreen: _toggleFullscreen,
       onToggleAppFullScreen: _toggleAppFullScreen,
       onBack: _handleBack,
       onShowControls: _showControls,
       onHideControls: _hideControls,
-      onFocusPlayPause: _playPauseFocusNode.requestFocus,
+      onFocusPlayPause: () => _preferredFocusNode.requestFocus(),
       onHover: _showControls,
       onNumberInput: _typeChannelDigit,
       onConfirmNumber: _confirmChannelNumber,
@@ -344,12 +393,21 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     onUpdate: () => mounted ? setState(() {}) : null,
   );
 
+  void _focusBelowTopBar() {
+    if (_seekbarFocusNode.context != null) {
+      _seekbarFocusNode.requestFocus();
+    } else {
+      _preferredFocusNode.requestFocus();
+    }
+  }
+
   Widget _buildTopBar(bool isLive) {
     final isDesktopNonFullscreen =
         !_isFullScreen &&
         !ref.watch(appFullScreenProvider) &&
         PlatformInfo.hasWindowControls;
     final canGoBack = widget.onBackPressed != null || _isFullScreen;
+    final canShowCast = _canShowCast;
 
     return Positioned(
       top: 0,
@@ -363,6 +421,14 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           channel: isLive ? widget.channel : null,
           isLive: isLive,
           onBackPressed: canGoBack ? _handleBack : null,
+          backFocusNode: _backFocusNode,
+          onCastPressed: canShowCast
+              ? () => unawaited(_openSettings(PlayerSettingsKind.cast))
+              : null,
+          isCasting: widget.playerState.isCasting,
+          castFocusNode: _castFocusNode,
+          onMoveDown: widget.isMiniPlayer ? null : _focusBelowTopBar,
+          onCastInteraction: _startHideTimer,
           isDraggable: isDesktopNonFullscreen,
           compact: widget.isMiniPlayer,
         ),
@@ -380,14 +446,12 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
   }
 
   Widget _buildBottomBar(bool isLive) {
-    final canShowCast =
-        PlatformInfo.supportsCast &&
-        (widget.playerState.currentStream?.isCastable ?? false);
     final actions = PlaybackControlActions(
       onTogglePlayPause: _togglePlayPause,
       onSkip: _performRealSkip,
       onToggleMute: _toggleMute,
-      onStopPressed: _handleBack,
+      onVolumeChanged: _setVolume,
+      controlsVisible: _visible,
       isFullscreen: _isFullScreen,
       onToggleFullscreen:
           widget.onExpand ??
@@ -398,17 +462,14 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
       onSettingsPressed: (kind) => unawaited(_openSettings(kind)),
       playPauseFocusNode: _playPauseFocusNode,
       seekbarFocusNode: _seekbarFocusNode,
+      upFallbackFocusNode: _backFocusNode,
       isLive: isLive,
       onPreviousChannel: _zapPreviousChannel,
       onNextChannel: _zapNextChannel,
-      // The mini-player has the channel list below it (REV-160).
       onOpenChannelGuide: isLive && !widget.isMiniPlayer
           ? _openChannelOverlay
           : null,
       channelListFocusNode: _channelListFocusNode,
-      onCastPressed: canShowCast
-          ? () => unawaited(_openSettings(PlayerSettingsKind.cast))
-          : null,
       onResetHideTimer: _startHideTimer,
     );
 
@@ -426,30 +487,12 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
           onChangeEnd: _onSeekEnd,
           onChanged: _onSeekChanged,
           actions: actions,
+          seekbarUpFocusNode: _backFocusNode,
           compact: widget.isMiniPlayer,
         ),
       ),
     );
   }
-
-  void _onVerticalDragStart(DragStartDetails details) =>
-      _gestureCoordinator.onVerticalDragStart(
-        details: details,
-        screenWidth: MediaQuery.of(context).size.width,
-        currentVolume: widget.playerState.controller.player.state.volume,
-        onHover: _showControls,
-        onUpdate: () => mounted ? setState(() {}) : null,
-      );
-
-  void _onVerticalDragUpdate(DragUpdateDetails details) =>
-      _gestureCoordinator.onVerticalDragUpdate(
-        details: details,
-        screenHeight: MediaQuery.of(context).size.height,
-        currentVolume: widget.playerState.controller.player.state.volume,
-        onVolumeChanged: (vol) =>
-            widget.playerState.controller.player.setVolume(vol),
-        onUpdate: () => mounted ? setState(() {}) : null,
-      );
 
   void _closeChannelOverlay() {
     ref.read(liveTvChannelOverlayProvider.notifier).set(false);
@@ -466,60 +509,58 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
     final player = widget.playerState.controller.player;
     final isOverlayOpen = ref.watch(liveTvChannelOverlayProvider);
     final isLive = widget.isLive || widget.params.type == 'livetv';
+    final isCompact = PlayerLayoutMode.isCompactControls(context);
 
     return Focus(
       focusNode: _rootFocusNode,
       autofocus: !widget.isMiniPlayer,
       canRequestFocus: !isOverlayOpen,
       onKeyEvent: (node, event) => _handleKeyEvent(event),
-      child: MouseRegion(
-        onHover: (_) => _showControls(),
-        cursor: (_visible || !_isFullScreen)
-            ? SystemMouseCursors.basic
-            : SystemMouseCursors.none,
-        child: GestureDetector(
-          onTap: () {
-            if (isOverlayOpen) return;
-            if (widget.isMiniPlayer) {
-              _visible ? _hideControls() : _showControls();
-              return;
-            }
-            _visible ? _togglePlayPause() : _showControls();
-          },
-          onDoubleTapDown: widget.isMiniPlayer
-              ? null
-              : _gestureCoordinator.onDoubleTapDown,
-          onDoubleTap: widget.isMiniPlayer
-              ? null
-              : () => _gestureCoordinator.onDoubleTap(
-                  screenWidth: MediaQuery.of(context).size.width,
-                  onSkip: _performRealSkip,
-                ),
-          onVerticalDragStart: widget.isMiniPlayer
-              ? null
-              : _onVerticalDragStart,
-          onVerticalDragUpdate: widget.isMiniPlayer
-              ? null
-              : _onVerticalDragUpdate,
-          onVerticalDragEnd: widget.isMiniPlayer
-              ? null
-              : (_) => _gestureCoordinator.onVerticalDragEnd(
-                  onComplete: () => mounted ? setState(() {}) : null,
-                  onStartHideTimer: _startHideTimer,
-                ),
-          behavior: HitTestBehavior.opaque,
+      child: Listener(
+        onPointerSignal: (signal) {
+          if (_supportsDesktopVolume &&
+              !isOverlayOpen &&
+              signal is PointerScrollEvent &&
+              signal.scrollDelta.dy != 0) {
+            _stepVolume(signal.scrollDelta.dy < 0 ? 0.05 : -0.05);
+          }
+        },
+        child: MouseRegion(
+          onHover: (_) => _showControls(),
+          cursor: (_visible || !_isFullScreen)
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.none,
           child: Stack(
             children: [
-              IgnorePointer(
-                child: Container(
-                  color: Theme.of(context).colorScheme.scrim.withValues(
-                    alpha: 1.0 - _gestureCoordinator.brightnessLevel,
-                  ),
+              // Kept behind the controls so button clicks never leak into
+              // background tap or double-tap gestures.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (isOverlayOpen) return;
+                    if (widget.isMiniPlayer || isCompact) {
+                      _visible ? _hideControls() : _showControls();
+                      return;
+                    }
+                    _visible ? _togglePlayPause() : _showControls();
+                  },
+                  onDoubleTapDown: widget.isMiniPlayer || !isCompact
+                      ? null
+                      : _gestureCoordinator.onDoubleTapDown,
+                  onDoubleTap: widget.isMiniPlayer
+                      ? null
+                      : (isCompact
+                            ? () => _gestureCoordinator.onDoubleTap(
+                                screenWidth: MediaQuery.sizeOf(context).width,
+                                onSkip: _performRealSkip,
+                              )
+                            : () => unawaited(_toggleFullscreen())),
                 ),
               ),
               ExcludeFocus(
                 excluding: isOverlayOpen,
-                // Opacity 0 still takes taps (REV-157).
+                // Opacity 0 still takes taps.
                 child: IgnorePointer(
                   ignoring: !_visible,
                   child: AnimatedOpacity(
@@ -534,6 +575,8 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
                           visible: _visible,
                           onTogglePlayPause: _togglePlayPause,
                           onSkip: _performRealSkip,
+                          onPreviousChannel: _zapPreviousChannel,
+                          onNextChannel: _zapNextChannel,
                           seekAmount: _seekCoordinator.seekAmount,
                           showSeekIndicator: _seekCoordinator.showSeekIndicator,
                           isLive: isLive,
@@ -554,18 +597,12 @@ class _CustomVideoControlsState extends ConsumerState<CustomVideoControls> {
                 },
               ),
               if (isLive) LiveTvChannelDrawer(onClose: _closeChannelOverlay),
-              // The visible touch overlay shows the count in its seek button.
+              // The visible compact overlay shows the count in its seek button.
               if (_seekCoordinator.showSeekIndicator &&
-                  !(_visible &&
-                      PlayPauseOverlay.isTouchLayout &&
-                      !isLive &&
-                      !widget.isMiniPlayer))
+                  !(_visible && isCompact && !isLive && !widget.isMiniPlayer))
                 SeekFeedbackHud(seekAmount: _seekCoordinator.seekAmount),
-              if (_gestureCoordinator.currentDragType != DragType.none)
-                VolumeBrightnessHud(
-                  dragType: _gestureCoordinator.currentDragType,
-                  indicatorValue: _gestureCoordinator.dragIndicatorValue,
-                ),
+              if (_volumeHudValue case final volume?)
+                VolumeBrightnessHud(volume: volume),
               if (_onNextEpisode case final onNextEpisode?)
                 NextEpisodeOverlay(
                   playerState: widget.playerState,

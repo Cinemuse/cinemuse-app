@@ -1,25 +1,23 @@
-import 'package:flutter/material.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_gesture_coordinator.dart';
+import 'package:flutter/material.dart';
 
-/// Floating capsule at top-center displaying volume
-/// or brightness percentage when dragging.
+/// Floating capsule at top-center displaying the current volume percentage
+/// when changed by scroll wheel, keyboard shortcut, mute key, or Cast remote.
 class VolumeBrightnessHud extends StatelessWidget {
-  final DragType dragType;
-  final double indicatorValue;
+  final double volume;
 
-  const VolumeBrightnessHud({
-    super.key,
-    required this.dragType,
-    required this.indicatorValue,
-  });
+  const VolumeBrightnessHud({super.key, required this.volume});
+
+  IconData _iconFor(double value) {
+    if (value <= 0) return Icons.volume_off_rounded;
+    if (value < 0.5) return Icons.volume_down_rounded;
+    return Icons.volume_up_rounded;
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (dragType == DragType.none) return const SizedBox.shrink();
-
-    final isBrightness = dragType == DragType.brightness;
-    final percentage = (indicatorValue.clamp(0.0, 1.0) * 100).round();
+    final clamped = volume.clamp(0.0, 1.0);
+    final percentage = (clamped * 100).round();
 
     return Align(
       alignment: Alignment.topCenter,
@@ -37,15 +35,7 @@ class VolumeBrightnessHud extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  isBrightness
-                      ? Icons.brightness_6_rounded
-                      : (indicatorValue <= 0
-                            ? Icons.volume_off_rounded
-                            : Icons.volume_up_rounded),
-                  color: AppTheme.textWhite,
-                  size: 18,
-                ),
+                Icon(_iconFor(clamped), color: AppTheme.textWhite, size: 18),
                 const SizedBox(width: 10),
                 SizedBox(
                   width: 90,
@@ -53,7 +43,7 @@ class VolumeBrightnessHud extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: AppTheme.radiusSm,
                     child: LinearProgressIndicator(
-                      value: indicatorValue.clamp(0.0, 1.0),
+                      value: clamped,
                       backgroundColor: AppTheme.borderSubtle,
                       valueColor: const AlwaysStoppedAnimation<Color>(
                         AppTheme.textWhite,

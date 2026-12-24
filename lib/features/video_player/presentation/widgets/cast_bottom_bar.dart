@@ -12,14 +12,16 @@ import 'package:flutter/material.dart';
 /// Bottom control bar for [CastRemoteView].
 ///
 /// On desktop/wide windows it reuses [VideoPlaybackControls] verbatim so the
-/// bar matches local playback identically (only the Cast icon fills in). On
-/// compact/mobile windows it omits the volume bar and stop button and places
-/// larger settings buttons centered below the transport controls.
+/// bar matches local playback identically. On compact/mobile windows it omits
+/// the volume bar and stop button and places larger settings buttons centered
+/// below the transport controls.
 class CastBottomBar extends StatefulWidget {
   final CinemaPlayerState playerState;
   final CastPlayback cast;
   final bool isLive;
   final PlaybackControlActions desktopActions;
+  final FocusNode? seekbarFocusNode;
+  final FocusNode? seekbarUpFocusNode;
   final ValueChanged<Duration> onSeek;
   final VoidCallback onTogglePlayPause;
   final VoidCallback onSkipBackward;
@@ -36,6 +38,8 @@ class CastBottomBar extends StatefulWidget {
     required this.cast,
     required this.isLive,
     required this.desktopActions,
+    this.seekbarFocusNode,
+    this.seekbarUpFocusNode,
     required this.onSeek,
     required this.onTogglePlayPause,
     required this.onSkipBackward,
@@ -105,6 +109,9 @@ class _CastBottomBarState extends State<CastBottomBar> {
             VodSeekbar(
               position: displayedPosition,
               duration: rawDuration,
+              seekbarFocusNode: widget.seekbarFocusNode,
+              playPauseFocusNode: widget.desktopActions.playPauseFocusNode,
+              upFocusNode: widget.seekbarUpFocusNode,
               onChangeStart: (_) => _isDragging = true,
               onChanged: (v) => setState(() => _shownSeconds = v),
               onChangeEnd: (v) {

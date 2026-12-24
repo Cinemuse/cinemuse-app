@@ -40,6 +40,7 @@ class VodSeekbar extends StatelessWidget {
   final Duration duration;
   final FocusNode? seekbarFocusNode;
   final FocusNode? playPauseFocusNode;
+  final FocusNode? upFocusNode;
   final ValueChanged<double> onChangeStart;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
@@ -51,6 +52,7 @@ class VodSeekbar extends StatelessWidget {
     required this.duration,
     this.seekbarFocusNode,
     this.playPauseFocusNode,
+    this.upFocusNode,
     required this.onChangeStart,
     required this.onChanged,
     required this.onChangeEnd,
@@ -69,6 +71,7 @@ class VodSeekbar extends StatelessWidget {
             formatPlaybackTime(Duration(seconds: seconds.toInt())),
         focusNode: seekbarFocusNode,
         playPauseFocusNode: playPauseFocusNode,
+        upFocusNode: upFocusNode,
         onChangeStart: onChangeStart,
         onChanged: onChanged,
         onChangeEnd: onChangeEnd,
@@ -98,6 +101,7 @@ class LiveTvSeekbar extends StatelessWidget {
   final bool dragging;
   final FocusNode? seekbarFocusNode;
   final FocusNode? playPauseFocusNode;
+  final FocusNode? upFocusNode;
   final ValueChanged<double> onChangeStart;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
@@ -110,6 +114,7 @@ class LiveTvSeekbar extends StatelessWidget {
     required this.dragging,
     this.seekbarFocusNode,
     this.playPauseFocusNode,
+    this.upFocusNode,
     required this.onChangeStart,
     required this.onChanged,
     required this.onChangeEnd,
@@ -146,6 +151,7 @@ class LiveTvSeekbar extends StatelessWidget {
             : '-${formatPlaybackTime(Duration(seconds: -behind.toInt()))}',
         focusNode: seekbarFocusNode,
         playPauseFocusNode: playPauseFocusNode,
+        upFocusNode: upFocusNode,
         onChangeStart: (v) => onChangeStart(_positionFor(v)),
         onChanged: (v) => onChanged(_positionFor(v)),
         onChangeEnd: (v) => onChangeEnd(_positionFor(v)),
@@ -222,6 +228,7 @@ class _SeekbarTrack extends StatefulWidget {
   final String Function(double value) hoverLabel;
   final FocusNode? focusNode;
   final FocusNode? playPauseFocusNode;
+  final FocusNode? upFocusNode;
   final ValueChanged<double> onChangeStart;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
@@ -234,6 +241,7 @@ class _SeekbarTrack extends StatefulWidget {
     required this.hoverLabel,
     required this.focusNode,
     required this.playPauseFocusNode,
+    required this.upFocusNode,
     required this.onChangeStart,
     required this.onChanged,
     required this.onChangeEnd,
@@ -299,6 +307,9 @@ class _SeekbarTrackState extends State<_SeekbarTrack> {
     }
 
     if (key == LogicalKeyboardKey.arrowUp) {
+      if (event is KeyDownEvent) {
+        widget.upFocusNode?.requestFocus();
+      }
       return KeyEventResult.handled;
     }
 

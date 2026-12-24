@@ -12,15 +12,14 @@ import 'package:cinemuse_app/features/video_player/application/episode_name_prov
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/cast_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
-import 'package:cinemuse_app/features/video_player/presentation/helpers/controls_gesture_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/player_channel_input_coordinator.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/cast_bottom_bar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/live_tv_channel_drawer.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_control_button.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
-import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -51,11 +50,20 @@ class CastRemoteView extends ConsumerStatefulWidget {
 class _CastRemoteViewState extends ConsumerState<CastRemoteView>
     with WidgetsBindingObserver {
   final FocusNode _rootFocusNode = FocusNode(debugLabel: 'CastRemoteViewRoot');
+  final FocusNode _playPauseFocusNode = FocusNode(
+    debugLabel: 'PlayPauseTvButton',
+  );
+  final FocusNode _seekbarFocusNode = FocusNode(
+    debugLabel: 'CastSeekbarFocusNode',
+  );
+  final FocusNode _castFocusNode = FocusNode(debugLabel: 'CastTopBarButton');
+  final FocusNode _backFocusNode = FocusNode(debugLabel: 'CastBackButton');
   final _channelCoordinator = PlayerChannelInputCoordinator();
   PlayerSettingsTab _tracksTab = PlayerSettingsTab.audio;
 
   double? _volumeHudValue;
   double? _optimisticVolume;
+  DateTime? _lastSliderChange;
   Timer? _volumeHudTimer;
   Timer? _volumeDebounceTimer;
 
@@ -72,8 +80,13 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
     super.didUpdateWidget(oldWidget);
     final oldCast = oldWidget.playerState.cast;
     final newCast = widget.playerState.cast;
+    final recentlyChangedBySlider =
+        _lastSliderChange != null &&
+        DateTime.now().difference(_lastSliderChange!) <
+            const Duration(seconds: 1);
     if (oldCast != null &&
         newCast != null &&
+        !recentlyChangedBySlider &&
         _volumeDebounceTimer == null &&
         _optimisticVolume == null &&
         (oldCast.volumeLevel != newCast.volumeLevel ||
@@ -104,7 +117,27 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
     _volumeHudTimer?.cancel();
     _volumeDebounceTimer?.cancel();
     _rootFocusNode.dispose();
+    _playPauseFocusNode.dispose();
+    _seekbarFocusNode.dispose();
+    _castFocusNode.dispose();
+    _backFocusNode.dispose();
     super.dispose();
+  }
+
+  void _setCastVolume(double level) {
+    final next = (level.clamp(0.0, 1.0) * 100).round() / 100.0;
+    _lastSliderChange = DateTime.now();
+    setState(() => _optimisticVolume = next);
+    _volumeDebounceTimer?.cancel();
+    _volumeDebounceTimer = Timer(const Duration(milliseconds: 50), () {
+      _volumeDebounceTimer = null;
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(playerControllerProvider(widget.params).notifier)
+            .setCastVolume(next),
+      );
+    });
   }
 
   void _showVolumeHud(double value) {
@@ -238,14 +271,12 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
 
     if (key == LogicalKeyboardKey.add ||
         key == LogicalKeyboardKey.equal ||
-        key == LogicalKeyboardKey.numpadAdd ||
-        (!isLive && key == LogicalKeyboardKey.arrowUp)) {
+        key == LogicalKeyboardKey.numpadAdd) {
       _stepVolume(0.05);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.minus ||
-        key == LogicalKeyboardKey.numpadSubtract ||
-        (!isLive && key == LogicalKeyboardKey.arrowDown)) {
+        key == LogicalKeyboardKey.numpadSubtract) {
       _stepVolume(-0.05);
       return KeyEventResult.handled;
     }
@@ -380,13 +411,20 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
         ),
       ),
       onToggleMute: notifier.toggleCastMute,
-      onStopPressed: widget.onBackPressed,
+      volume: _optimisticVolume ?? cast.volumeLevel,
+      isMuted: _optimisticVolume != null
+          ? _optimisticVolume! <= 0
+          : cast.isMuted,
+      onVolumeChanged: _setCastVolume,
       isFullscreen: isFullscreen,
       onToggleFullscreen: PlatformInfo.hasWindowControls
           ? () => ref.read(appFullScreenProvider.notifier).toggle()
           : null,
       onNextEpisode: widget.onNextEpisode,
       onSettingsPressed: _openSettings,
+      playPauseFocusNode: _playPauseFocusNode,
+      seekbarFocusNode: isLive ? null : _seekbarFocusNode,
+      upFallbackFocusNode: _backFocusNode,
       isLive: isLive,
       onPreviousChannel: () => _channelCoordinator.zapPreviousChannel(
         ref: ref,
@@ -397,7 +435,6 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
       onOpenChannelGuide: isLive
           ? () => ref.read(liveTvChannelOverlayProvider.notifier).set(true)
           : null,
-      onCastPressed: () => _openSettings(PlayerSettingsKind.cast),
     );
 
     final isOverlayOpen = ref.watch(liveTvChannelOverlayProvider);
@@ -430,7 +467,21 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
                       _CastTopBar(
                         isCompact: isCompact,
                         onBackPressed: widget.onBackPressed,
+                        backFocusNode: _backFocusNode,
+                        backTooltip: l10n.commonGoBack,
                         center: isCompact ? null : statusPill,
+                        onCastPressed: isCompact
+                            ? null
+                            : () => _openSettings(PlayerSettingsKind.cast),
+                        castFocusNode: _castFocusNode,
+                        onMoveDown: () {
+                          if (_seekbarFocusNode.context != null) {
+                            _seekbarFocusNode.requestFocus();
+                          } else if (_playPauseFocusNode.context != null) {
+                            _playPauseFocusNode.requestFocus();
+                          }
+                        },
+                        castTooltip: l10n.castConnectDevice,
                       ),
                       Expanded(
                         child: Center(
@@ -509,6 +560,8 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
                         cast: cast,
                         isLive: isLive,
                         desktopActions: desktopActions,
+                        seekbarFocusNode: isLive ? null : _seekbarFocusNode,
+                        seekbarUpFocusNode: isCompact ? null : _backFocusNode,
                         onSeek: notifier.seek,
                         onTogglePlayPause: () =>
                             cast.isPlaying ? notifier.pause() : notifier.play(),
@@ -552,15 +605,12 @@ class _CastRemoteViewState extends ConsumerState<CastRemoteView>
                         : NumberInputOsd(buffer: buffer);
                   },
                 ),
-              if (_volumeHudValue != null)
+              if (_volumeHudValue case final volume?)
                 Positioned(
                   top: isCompact ? 0 : 44,
                   left: 0,
                   right: 0,
-                  child: VolumeBrightnessHud(
-                    dragType: DragType.volume,
-                    indicatorValue: _volumeHudValue!,
-                  ),
+                  child: VolumeBrightnessHud(volume: volume),
                 ),
               if (isLive) LiveTvChannelDrawer(onClose: _closeChannelDrawer),
             ],
@@ -638,16 +688,29 @@ class _CastBackdrop extends StatelessWidget {
 class _CastTopBar extends StatelessWidget {
   final bool isCompact;
   final VoidCallback onBackPressed;
+  final FocusNode? backFocusNode;
+  final String? backTooltip;
   final Widget? center;
+  final VoidCallback? onCastPressed;
+  final FocusNode? castFocusNode;
+  final VoidCallback? onMoveDown;
+  final String? castTooltip;
 
   const _CastTopBar({
     required this.isCompact,
     required this.onBackPressed,
+    this.backFocusNode,
+    this.backTooltip,
     this.center,
+    this.onCastPressed,
+    this.castFocusNode,
+    this.onMoveDown,
+    this.castTooltip,
   });
 
   @override
   Widget build(BuildContext context) {
+    final onCast = onCastPressed;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isCompact ? 16 : 24,
@@ -655,11 +718,57 @@ class _CastTopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppBackButton(onTap: onBackPressed),
+          PlayerControlButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: backTooltip ?? '',
+            focusNode: backFocusNode,
+            onKeyEvent: (node, event) {
+              if (event is! KeyDownEvent) return KeyEventResult.ignored;
+              if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                onMoveDown?.call();
+                return KeyEventResult.handled;
+              }
+              if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                if (onCast != null) castFocusNode?.requestFocus();
+                return KeyEventResult.handled;
+              }
+              if (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+                  event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            onTap: onBackPressed,
+          ),
           if (center != null) ...[
             const SizedBox(width: 12),
             Expanded(child: Center(child: center)),
-            const SizedBox(width: 56),
+            if (onCast != null)
+              PlayerControlButton(
+                icon: Icons.cast_connected_rounded,
+                iconColor: AppTheme.accent,
+                tooltip: castTooltip ?? '',
+                focusNode: castFocusNode,
+                onKeyEvent: (node, event) {
+                  if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                  if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                    onMoveDown?.call();
+                    return KeyEventResult.handled;
+                  }
+                  if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                    backFocusNode?.requestFocus();
+                    return KeyEventResult.handled;
+                  }
+                  if (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+                      event.logicalKey == LogicalKeyboardKey.arrowRight) {
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                onTap: onCast,
+              )
+            else
+              const SizedBox(width: 40),
           ],
         ],
       ),

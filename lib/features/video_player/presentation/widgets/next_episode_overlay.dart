@@ -97,10 +97,11 @@ class _NextEpisodeOverlayState extends ConsumerState<NextEpisodeOverlay> {
         (pos / dur > PlaybackThresholds.completionPercentage);
     _focusWhenShown(isFinished);
 
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 600),
       curve: Curves.easeOutQuart,
-      bottom: isFinished ? 100 : -100,
+      bottom: isFinished ? 100 + bottomPadding : -100,
       right: 32,
       // DpadFocusable, not a GestureDetector: a remote must reach it
       // (REV-165). Off-screen while hidden: no focus then.

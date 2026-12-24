@@ -298,83 +298,89 @@ void main() {
     expect(controller.seeks.single, greaterThan(const Duration(minutes: 10)));
   });
 
-  testWidgets('-10 s clamps to 0 and +10 s clamps to duration', (tester) async {
-    await pumpView(
-      tester,
-      state: vodState(
-        cast: const CastPlayback(
-          device: device,
-          position: Duration(seconds: 4),
-          duration: Duration(seconds: 100),
-          isPlaying: true,
+  testWidgets(
+    '-10 s clamps to 0 and +10 s clamps to duration',
+    (tester) async {
+      await pumpView(
+        tester,
+        state: vodState(
+          cast: const CastPlayback(
+            device: device,
+            position: Duration(seconds: 4),
+            duration: Duration(seconds: 100),
+            isPlaying: true,
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.byIcon(Icons.replay_10_rounded));
-    await tester.pump();
-    expect(controller.seeks, [Duration.zero]);
+      await tester.tap(find.byIcon(Icons.replay_10_rounded));
+      await tester.pump();
+      expect(controller.seeks, [Duration.zero]);
 
-    await pumpView(
-      tester,
-      state: vodState(
-        cast: const CastPlayback(
-          device: device,
-          position: Duration(seconds: 95),
-          duration: Duration(seconds: 100),
-          isPlaying: true,
+      await pumpView(
+        tester,
+        state: vodState(
+          cast: const CastPlayback(
+            device: device,
+            position: Duration(seconds: 95),
+            duration: Duration(seconds: 100),
+            isPlaying: true,
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.tap(find.byIcon(Icons.forward_10_rounded));
-    await tester.pump();
-    expect(controller.seeks, [const Duration(seconds: 100)]);
-  });
-
-  testWidgets('pause and play reflect synced state and call controller', (
-    tester,
-  ) async {
-    await pumpView(
-      tester,
-      state: vodState(
-        cast: const CastPlayback(
-          device: device,
-          isPlaying: true,
-          position: Duration(minutes: 5),
-          duration: Duration(minutes: 60),
-        ),
-      ),
-    );
-
-    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
-    expect(find.text('5:00 / 1:00:00'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.pause_rounded));
-    await tester.pump();
-    expect(calls, contains('pause'));
-
-    await pumpView(
-      tester,
-      state: vodState(
-        cast: const CastPlayback(
-          device: device,
-          isPlaying: false,
-          position: Duration(minutes: 7),
-          duration: Duration(minutes: 60),
-        ),
-      ),
-    );
-
-    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
-    expect(find.text('7:00 / 1:00:00'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.play_arrow_rounded));
-    await tester.pump();
-    expect(calls, contains('play'));
-  });
+      await tester.tap(find.byIcon(Icons.forward_10_rounded));
+      await tester.pump();
+      expect(controller.seeks, [const Duration(seconds: 100)]);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets(
-    'desktop Live TV reuses VideoPlaybackControls with filled cast icon and '
-    'no volume slider or unlink button',
+    'pause and play reflect synced state and call controller',
+    (tester) async {
+      await pumpView(
+        tester,
+        state: vodState(
+          cast: const CastPlayback(
+            device: device,
+            isPlaying: true,
+            position: Duration(minutes: 5),
+            duration: Duration(minutes: 60),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+      expect(find.text('5:00 / 1:00:00'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.pause_rounded));
+      await tester.pump();
+      expect(calls, contains('pause'));
+
+      await pumpView(
+        tester,
+        state: vodState(
+          cast: const CastPlayback(
+            device: device,
+            isPlaying: false,
+            position: Duration(minutes: 7),
+            duration: Duration(minutes: 60),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.text('7:00 / 1:00:00'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.play_arrow_rounded));
+      await tester.pump();
+      expect(calls, contains('play'));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'desktop Live TV reuses VideoPlaybackControls, places filled cast icon '
+    'top-right, shows volume control, and has no unlink button',
     (tester) async {
       final ch1 = rai1();
       await pumpView(
@@ -392,17 +398,24 @@ void main() {
       expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
       expect(find.byIcon(Icons.view_list_rounded), findsOneWidget);
       expect(find.byIcon(Icons.link_off_rounded), findsNothing);
-      expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+      expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      // Slider lives in the floating popup until focused or hovered.
       expect(find.byType(Slider), findsNothing);
-
-      final barCastIcon = tester.widget<Icon>(
+      expect(
         find.descendant(
           of: find.byType(VideoPlaybackControls),
           matching: find.byIcon(Icons.cast_connected_rounded),
         ),
+        findsNothing,
       );
-      expect(barCastIcon.color, AppTheme.accent);
+
+      final topCastIcon = tester.widget<Icon>(
+        find.byIcon(Icons.cast_connected_rounded).last,
+      );
+      expect(topCastIcon.color, AppTheme.accent);
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   testWidgets('sources open the player settings panel with castable sources '
@@ -432,7 +445,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.changedSource?.provider, 'SourceB');
     expect(find.byType(PlayerSettingsPanel), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('tracks open the player settings panel with Audio and '
       'Subtitles tabs, no Look tab', (tester) async {
@@ -469,30 +482,29 @@ void main() {
     await tester.tap(find.text('Off / Disable'));
     await tester.pumpAndSettle();
     expect(controller.clearedSubtitle, isTrue);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('Stop and Back both exit the player; no unlink button exists', (
-    tester,
-  ) async {
-    var backCount = 0;
-    await pumpView(
-      tester,
-      onBackPressed: () => backCount++,
-      state: vodState(
-        cast: const CastPlayback(device: device, isPlaying: true),
-      ),
-    );
+  testWidgets(
+    'Back exits the player; no Stop or unlink button exists',
+    (tester) async {
+      var backCount = 0;
+      await pumpView(
+        tester,
+        onBackPressed: () => backCount++,
+        state: vodState(
+          cast: const CastPlayback(device: device, isPlaying: true),
+        ),
+      );
 
-    expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.link_off_rounded), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.stop_rounded));
-    await tester.pump();
-    expect(backCount, 1);
-
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pump();
-    expect(backCount, 2);
-  });
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pump();
+      expect(backCount, 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('status pill and PC cast icon open the shared Cast devices sheet '
       'with highlight, refresh, switching, and disconnect', (tester) async {
@@ -539,13 +551,8 @@ void main() {
     expect(controller.startedDevice, otherDevice);
     expect(find.byType(PlayerSettingsPanel), findsNothing);
 
-    // Re-open via the bottom bar's filled cast icon and disconnect.
-    await tester.tap(
-      find.descendant(
-        of: find.byType(VideoPlaybackControls),
-        matching: find.byIcon(Icons.cast_connected_rounded),
-      ),
-    );
+    // Re-open via the top-right filled cast icon and disconnect.
+    await tester.tap(find.byTooltip('Connect to device'));
     await tester.pumpAndSettle();
     expect(find.byType(CastDevicesView), findsOneWidget);
 
@@ -553,7 +560,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, contains('stopCasting'));
     expect(find.byType(PlayerSettingsPanel), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('CastDevicesView hides Disconnect when not casting', (
     tester,
@@ -950,8 +957,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('VOD volume keys (+ / - / arrows) adjust Cast volume and show '
-      'VolumeBrightnessHud', (tester) async {
+  testWidgets('VOD volume keys (+ / -) adjust Cast volume and show '
+      'VolumeBrightnessHud; Up/Down do not change volume', (tester) async {
     await pumpView(
       tester,
       state: vodState(
@@ -964,6 +971,11 @@ void main() {
     );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(find.byType(VolumeBrightnessHud), findsNothing);
+    expect(controller.volumes, isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.equal);
     await tester.pump();
     expect(find.byType(VolumeBrightnessHud), findsOneWidget);
     expect(find.text('55%'), findsOneWidget);

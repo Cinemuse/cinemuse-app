@@ -152,4 +152,41 @@ void main() {
       (behind.inSeconds + 30).toDouble(),
     ]);
   });
+
+  testWidgets('Up arrow moves focus from seekbar to upFocusNode', (
+    tester,
+  ) async {
+    final seekbarNode = FocusNode();
+    final upNode = FocusNode();
+    addTearDown(seekbarNode.dispose);
+    addTearDown(upNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Column(
+            children: [
+              Focus(focusNode: upNode, child: const SizedBox(height: 16)),
+              VodSeekbar(
+                position: Duration.zero,
+                duration: const Duration(minutes: 10),
+                seekbarFocusNode: seekbarNode,
+                upFocusNode: upNode,
+                onChangeStart: (_) {},
+                onChanged: (_) {},
+                onChangeEnd: (_) {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    seekbarNode.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(upNode.hasFocus, isTrue);
+  });
 }

@@ -53,6 +53,7 @@ class WebPlaybackSnapshot extends Equatable {
   final bool isPlaying;
   final bool isBuffering;
   final bool isMuted;
+  final double volume;
   final bool isFullscreen;
   final Duration position;
   final Duration duration;
@@ -67,6 +68,7 @@ class WebPlaybackSnapshot extends Equatable {
     this.isPlaying = false,
     this.isBuffering = false,
     this.isMuted = false,
+    this.volume = 1.0,
     this.isFullscreen = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
@@ -81,6 +83,7 @@ class WebPlaybackSnapshot extends Equatable {
     isPlaying,
     isBuffering,
     isMuted,
+    volume,
     isFullscreen,
     position,
     duration,
@@ -96,6 +99,7 @@ abstract interface class WebHlsController {
   void togglePlayPause();
   void seekTo(Duration position);
   void toggleMute();
+  void setVolume(double volume);
   void toggleFullscreen();
   void selectAudioTrack(int index);
 

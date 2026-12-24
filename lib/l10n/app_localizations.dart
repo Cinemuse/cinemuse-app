@@ -2210,6 +2210,24 @@ abstract class AppLocalizations {
   /// **'Forward 10 seconds'**
   String get playerSkipForward;
 
+  /// No description provided for @playerMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get playerMute;
+
+  /// No description provided for @playerUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get playerUnmute;
+
+  /// No description provided for @playerVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get playerVolume;
+
   /// No description provided for @playerSubtitleAppearance.
   ///
   /// In en, this message translates to:

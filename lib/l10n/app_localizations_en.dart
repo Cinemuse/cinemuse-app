@@ -1215,6 +1215,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSkipForward => 'Forward 10 seconds';
 
   @override
+  String get playerMute => 'Mute';
+
+  @override
+  String get playerUnmute => 'Unmute';
+
+  @override
+  String get playerVolume => 'Volume';
+
+  @override
   String get playerSubtitleAppearance => 'Subtitle Appearance';
 
   @override

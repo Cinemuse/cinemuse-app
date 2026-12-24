@@ -672,12 +672,19 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     );
   }
 
+  double _safeVolume() {
+    final raw = _video.volume;
+    if (raw.isNaN || raw.isInfinite) return 1.0;
+    return raw.clamp(0.0, 1.0);
+  }
+
   void _emitSnapshot() {
     if (_disposed) return;
     final snapshot = WebPlaybackSnapshot(
       isPlaying: !_video.paused && !_video.ended,
       isBuffering: _isBuffering,
       isMuted: _video.muted,
+      volume: _safeVolume(),
       isFullscreen: web.document.fullscreenElement != null || _webkitFullscreen,
       position: Duration(seconds: _safePositionSeconds()),
       duration: Duration(seconds: _safeDurationSeconds()),
@@ -715,7 +722,25 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
   @override
   void toggleMute() {
     if (_disposed) return;
-    _video.muted = !_video.muted;
+    if (_video.muted) {
+      _video.muted = false;
+      if (_safeVolume() <= 0) {
+        _video.volume = 1.0;
+      }
+    } else {
+      _video.muted = true;
+    }
+    _emitSnapshot();
+  }
+
+  @override
+  void setVolume(double volume) {
+    if (_disposed) return;
+    final clamped = volume.clamp(0.0, 1.0);
+    _video.volume = clamped;
+    if (clamped > 0 && _video.muted) {
+      _video.muted = false;
+    }
     _emitSnapshot();
   }
 

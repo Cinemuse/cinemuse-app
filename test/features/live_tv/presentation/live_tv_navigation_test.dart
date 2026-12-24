@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart' as mkv;
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/application/minute_clock_provider.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -1339,10 +1340,13 @@ void main() {
       when(() => mockState.position).thenReturn(const Duration(seconds: 100));
       when(() => mockState.duration).thenReturn(const Duration(seconds: 120));
       when(() => mockState.volume).thenReturn(100.0);
+      when(() => mockStream.volume).thenAnswer((_) => const Stream.empty());
       when(() => mockController.player).thenReturn(mockPlayer);
+      PlatformInfo.setTvForTesting(true);
     });
 
     tearDown(() {
+      PlatformInfo.setTvForTesting(null);
       playingStreamController.close();
       positionStreamController.close();
     });
@@ -1374,15 +1378,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Live TV buttons: Stop button is present to exit player
+      // Live TV buttons: Back replaces Stop.
       expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
-      // No back arrow: the Stop button replaces it
-      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
       expect(find.byIcon(Icons.close_rounded), findsNothing);
       expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
       expect(find.byIcon(Icons.high_quality_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.fullscreen_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.fullscreen_rounded), findsNothing);
       expect(find.byType(Slider), findsOneWidget);
       expect(find.text('Test Channel'), findsOneWidget);
       expect(find.text('LIVE'), findsWidgets);

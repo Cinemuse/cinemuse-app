@@ -16,6 +16,7 @@ class ControlsKeyHandler {
     required void Function() onTogglePlayPause,
     required void Function(bool forward, {bool showControls}) onSkip,
     required void Function() onToggleMute,
+    void Function(double delta)? onStepVolume,
     required void Function() onToggleFullscreen,
     required void Function() onToggleAppFullScreen,
     required void Function() onBack,
@@ -63,6 +64,20 @@ class ControlsKeyHandler {
     // Media keys (hardware remotes / keyboards)
     final mediaResult = _handleMediaKeys(event, key, onTogglePlayPause, onSkip);
     if (mediaResult != KeyEventResult.ignored) return mediaResult;
+
+    if (onStepVolume != null) {
+      if (key == LogicalKeyboardKey.add ||
+          key == LogicalKeyboardKey.equal ||
+          key == LogicalKeyboardKey.numpadAdd) {
+        onStepVolume(0.05);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.minus ||
+          key == LogicalKeyboardKey.numpadSubtract) {
+        onStepVolume(-0.05);
+        return KeyEventResult.handled;
+      }
+    }
 
     if (!isVisible) {
       return _handleHiddenControlsKeys(

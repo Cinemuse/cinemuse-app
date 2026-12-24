@@ -1225,6 +1225,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get playerSkipForward => 'Avanti 10 secondi';
 
   @override
+  String get playerMute => 'Disattiva audio';
+
+  @override
+  String get playerUnmute => 'Riattiva audio';
+
+  @override
+  String get playerVolume => 'Volume';
+
+  @override
   String get playerSubtitleAppearance => 'Aspetto Sottotitoli';
 
   @override

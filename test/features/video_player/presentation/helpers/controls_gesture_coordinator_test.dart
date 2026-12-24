@@ -8,7 +8,6 @@ void main() {
   // the app's sizes.
   test('a double tap skips by its side of the player at any screen size', () {
     final coordinator = ControlsGestureCoordinator();
-    addTearDown(coordinator.dispose);
     final skips = <bool>[];
 
     // Right half of the player: 800 of 1440, which is 533 of 960 on screen.

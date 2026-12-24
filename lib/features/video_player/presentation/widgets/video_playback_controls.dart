@@ -1,15 +1,18 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/helpers/playback_control_actions.dart';
+import 'package:cinemuse_app/features/video_player/presentation/helpers/player_layout_mode.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_control_button.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_settings_panel.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_volume_control.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Bottom-row playback controls for the VOD video player.
+/// Bottom-row playback controls for VOD, Live TV, and Cast.
 class VideoPlaybackControls extends ConsumerStatefulWidget {
   final CinemaPlayerState? playerState;
   final bool? isPlaying;
@@ -30,14 +33,13 @@ class VideoPlaybackControls extends ConsumerStatefulWidget {
 }
 
 class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
-  late final FocusNode _stopFocusNode;
   late final FocusNode _rewindFocusNode;
   late final FocusNode _forwardFocusNode;
+  late final FocusNode _muteFocusNode;
   late final FocusNode _settingsFocusNode;
   late final FocusNode _tracksFocusNode;
   late final FocusNode _nextEpisodeFocusNode;
   late final FocusNode _fullscreenFocusNode;
-  late final FocusNode _castFocusNode;
   late final FocusNode _prevChannelFocusNode;
   late final FocusNode _nextChannelFocusNode;
   FocusNode? _internalChannelGuideFocusNode;
@@ -49,7 +51,7 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
         debugLabel: 'ChannelGuideTvButton',
       ));
 
-  FocusNode get _effectivePlayPauseFocusNode =>
+  FocusNode get _playPauseFocusNode =>
       widget.actions.playPauseFocusNode ??
       (_internalPlayPauseFocusNode ??= FocusNode(
         debugLabel: 'PlayPauseTvButton',
@@ -58,28 +60,26 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
   @override
   void initState() {
     super.initState();
-    _stopFocusNode = FocusNode(debugLabel: 'StopTvButton');
     _rewindFocusNode = FocusNode(debugLabel: 'RewindTvButton');
     _forwardFocusNode = FocusNode(debugLabel: 'ForwardTvButton');
+    _muteFocusNode = FocusNode(debugLabel: 'MuteTvButton');
     _settingsFocusNode = FocusNode(debugLabel: 'SourceTvButton');
     _tracksFocusNode = FocusNode(debugLabel: 'TracksTvButton');
     _nextEpisodeFocusNode = FocusNode(debugLabel: 'NextEpisodeTvButton');
     _fullscreenFocusNode = FocusNode(debugLabel: 'FullscreenTvButton');
-    _castFocusNode = FocusNode(debugLabel: 'CastTvButton');
     _prevChannelFocusNode = FocusNode(debugLabel: 'PrevChannelTvButton');
     _nextChannelFocusNode = FocusNode(debugLabel: 'NextChannelTvButton');
   }
 
   @override
   void dispose() {
-    _stopFocusNode.dispose();
     _rewindFocusNode.dispose();
     _forwardFocusNode.dispose();
+    _muteFocusNode.dispose();
     _settingsFocusNode.dispose();
     _tracksFocusNode.dispose();
     _nextEpisodeFocusNode.dispose();
     _fullscreenFocusNode.dispose();
-    _castFocusNode.dispose();
     _prevChannelFocusNode.dispose();
     _nextChannelFocusNode.dispose();
     _internalChannelGuideFocusNode?.dispose();
@@ -90,337 +90,241 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
   @override
   Widget build(BuildContext context) {
     final l10n = ref.watch(localizationsProvider);
-    final isCasting = widget.playerState?.isCasting ?? false;
-
-    final onSettings = widget.actions.onSettingsPressed;
+    final actions = widget.actions;
+    final onSettings = actions.onSettingsPressed;
     final onTracks =
-        widget.actions.onTracksPressed ??
+        actions.onTracksPressed ??
         (onSettings != null
             ? () => onSettings(PlayerSettingsKind.tracks)
             : null);
     final hasSettings = onSettings != null;
     final hasTracks = onTracks != null;
-    final hasNext = widget.actions.onNextEpisode != null;
-    final hasGuide = widget.actions.onOpenChannelGuide != null;
-    final onCast = widget.actions.onCastPressed;
-    final hasCast = onCast != null;
-    final castNode = hasCast ? _castFocusNode : null;
-    final onFullscreen = widget.actions.onToggleFullscreen;
-    final fullscreenNode = onFullscreen != null ? _fullscreenFocusNode : null;
+    final hasNext = actions.onNextEpisode != null;
+    final hasGuide = actions.onOpenChannelGuide != null;
+    final onFullscreen = actions.onToggleFullscreen;
+    final isMiniLive = actions.isLive && widget.compact;
+    final isCompact =
+        !isMiniLive && PlayerLayoutMode.isCompactControls(context);
+    final showVolume =
+        !isMiniLive &&
+        !isCompact &&
+        PlayerLayoutMode.showsVolumeControl(context) &&
+        actions.onVolumeChanged != null;
 
-    if (widget.actions.isLive && widget.compact) {
-      final nextChannelNextNode = hasSettings
-          ? _settingsFocusNode
-          : (castNode ?? fullscreenNode);
-      final settingsNextNode = castNode ?? fullscreenNode;
-      final castPrevNode = hasSettings
-          ? _settingsFocusNode
-          : _nextChannelFocusNode;
-      final fullscreenPrevNode = hasCast
-          ? _castFocusNode
-          : (hasSettings ? _settingsFocusNode : _nextChannelFocusNode);
+    final order = <FocusNode>[
+      if (isMiniLive) ...[
+        _prevChannelFocusNode,
+        _nextChannelFocusNode,
+      ] else if (isCompact) ...[
+        if (!actions.isLive && hasNext) _nextEpisodeFocusNode,
+        if (actions.isLive && hasGuide) _channelGuideFocusNode,
+        if (hasSettings) _settingsFocusNode,
+        if (!actions.isLive && hasTracks) _tracksFocusNode,
+        if (onFullscreen != null) _fullscreenFocusNode,
+      ] else ...[
+        if (actions.isLive) _prevChannelFocusNode else _rewindFocusNode,
+        _playPauseFocusNode,
+        if (actions.isLive) _nextChannelFocusNode else _forwardFocusNode,
+        if (showVolume) _muteFocusNode,
+        if (actions.isLive && hasGuide) _channelGuideFocusNode,
+        if (hasSettings) _settingsFocusNode,
+        if (!actions.isLive && hasTracks) _tracksFocusNode,
+        if (!actions.isLive && hasNext) _nextEpisodeFocusNode,
+        if (onFullscreen != null) _fullscreenFocusNode,
+      ],
+    ];
 
-      return Row(
-        children: [
-          _buildControlButton(
+    FocusNode? prevOf(FocusNode node) {
+      final index = order.indexOf(node);
+      return index > 0 ? order[index - 1] : null;
+    }
+
+    FocusNode? nextOf(FocusNode node) {
+      final index = order.indexOf(node);
+      return index >= 0 && index < order.length - 1 ? order[index + 1] : null;
+    }
+
+    final gap = SizedBox(width: isMiniLive ? 2 : 4);
+    final buttonSize = isMiniLive ? 36.0 : 40.0;
+    final iconSize = isMiniLive ? 22.0 : 24.0;
+
+    Widget button({
+      required IconData icon,
+      required String tooltip,
+      required FocusNode focusNode,
+      required VoidCallback onTap,
+      double? size,
+      double? glyphSize,
+    }) {
+      return PlayerControlButton(
+        icon: icon,
+        tooltip: tooltip,
+        focusNode: focusNode,
+        iconSize: glyphSize ?? iconSize,
+        buttonSize: size ?? buttonSize,
+        onKeyEvent: (node, event) =>
+            _handleKey(event, prev: prevOf(focusNode), next: nextOf(focusNode)),
+        onTap: onTap,
+      );
+    }
+
+    List<Widget> spaced(List<Widget> items) {
+      if (items.isEmpty) return const [];
+      return [
+        for (var i = 0; i < items.length; i++) ...[if (i > 0) gap, items[i]],
+      ];
+    }
+
+    final left = <Widget>[
+      if (isMiniLive) ...[
+        button(
+          icon: Icons.skip_previous_rounded,
+          tooltip: l10n.playerPreviousChannel,
+          focusNode: _prevChannelFocusNode,
+          onTap: actions.onPreviousChannel ?? () {},
+        ),
+        button(
+          icon: Icons.skip_next_rounded,
+          tooltip: l10n.playerNextChannel,
+          focusNode: _nextChannelFocusNode,
+          onTap: actions.onNextChannel ?? () {},
+        ),
+      ] else if (isCompact) ...[
+        if (!actions.isLive && hasNext)
+          button(
+            icon: Icons.skip_next_rounded,
+            tooltip: l10n.playerNextEpisode,
+            focusNode: _nextEpisodeFocusNode,
+            onTap: actions.onNextEpisode!,
+          ),
+      ] else ...[
+        if (actions.isLive)
+          button(
             icon: Icons.skip_previous_rounded,
             tooltip: l10n.playerPreviousChannel,
             focusNode: _prevChannelFocusNode,
-            iconSize: 22,
-            buttonSize: 36,
-            onKeyEvent: (node, event) =>
-                _handleKey(event, prev: null, next: _nextChannelFocusNode),
-            onTap: widget.actions.onPreviousChannel ?? () {},
-          ),
-          const SizedBox(width: 2),
-          _buildControlButton(
-            icon: Icons.skip_next_rounded,
-            tooltip: l10n.playerNextChannel,
-            focusNode: _nextChannelFocusNode,
-            iconSize: 22,
-            buttonSize: 36,
-            onKeyEvent: (node, event) => _handleKey(
-              event,
-              prev: _prevChannelFocusNode,
-              next: nextChannelNextNode,
-            ),
-            onTap: widget.actions.onNextChannel ?? () {},
-          ),
-          const Spacer(),
-          if (hasSettings) ...[
-            _buildControlButton(
-              icon: Icons.high_quality_rounded,
-              tooltip: l10n.playerQuality,
-              focusNode: _settingsFocusNode,
-              iconSize: 22,
-              buttonSize: 36,
-              onKeyEvent: (node, event) => _handleKey(
-                event,
-                prev: _nextChannelFocusNode,
-                next: settingsNextNode,
-              ),
-              onTap: () => onSettings(PlayerSettingsKind.source),
-            ),
-            const SizedBox(width: 2),
-          ],
-          if (hasCast) ...[
-            _buildControlButton(
-              icon: isCasting
-                  ? Icons.cast_connected_rounded
-                  : Icons.cast_rounded,
-              iconColor: isCasting ? AppTheme.accent : null,
-              tooltip: l10n.castConnectDevice,
-              focusNode: _castFocusNode,
-              iconSize: 22,
-              buttonSize: 36,
-              onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: castPrevNode, next: fullscreenNode),
-              onTap: onCast,
-            ),
-            const SizedBox(width: 2),
-          ],
-          if (onFullscreen != null)
-            _buildFullscreenButton(
-              l10n,
-              onFullscreen,
-              fullscreenPrevNode,
-              iconSize: 24,
-              buttonSize: 36,
-            ),
-        ],
-      );
-    }
-
-    if (widget.actions.isLive) {
-      final rightStartNode = hasGuide
-          ? _channelGuideFocusNode
-          : (hasSettings ? _settingsFocusNode : (castNode ?? fullscreenNode));
-      final guideNextNode = hasSettings
-          ? _settingsFocusNode
-          : (castNode ?? fullscreenNode);
-      final settingsPrevNode = hasGuide
-          ? _channelGuideFocusNode
-          : _nextChannelFocusNode;
-      final settingsNextNode = castNode ?? fullscreenNode;
-      final castPrevNode = hasSettings
-          ? _settingsFocusNode
-          : (hasGuide ? _channelGuideFocusNode : _nextChannelFocusNode);
-      final fullscreenPrevNode = hasCast
-          ? _castFocusNode
-          : (hasSettings
-                ? _settingsFocusNode
-                : (hasGuide ? _channelGuideFocusNode : _nextChannelFocusNode));
-
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Row(
-          children: [
-            _buildControlButton(
-              icon: Icons.skip_previous_rounded,
-              tooltip: l10n.playerPreviousChannel,
-              focusNode: _prevChannelFocusNode,
-              onKeyEvent: (node, event) => _handleKey(
-                event,
-                prev: null,
-                next: _effectivePlayPauseFocusNode,
-              ),
-              onTap: widget.actions.onPreviousChannel ?? () {},
-            ),
-            const SizedBox(width: 4),
-            _buildPlayPauseButton(l10n),
-            const SizedBox(width: 4),
-            _buildControlButton(
-              icon: Icons.stop_rounded,
-              tooltip: l10n.playerStop,
-              focusNode: _stopFocusNode,
-              onKeyEvent: (node, event) => _handleKey(
-                event,
-                prev: _effectivePlayPauseFocusNode,
-                next: _nextChannelFocusNode,
-              ),
-              onTap: widget.actions.onStopPressed,
-            ),
-            const SizedBox(width: 4),
-            _buildControlButton(
-              icon: Icons.skip_next_rounded,
-              tooltip: l10n.playerNextChannel,
-              focusNode: _nextChannelFocusNode,
-              onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: _stopFocusNode, next: rightStartNode),
-              onTap: widget.actions.onNextChannel ?? () {},
-            ),
-            const Spacer(),
-            if (hasGuide) ...[
-              _buildControlButton(
-                icon: Icons.view_list_rounded,
-                tooltip: l10n.playerChannelList,
-                focusNode: _channelGuideFocusNode,
-                onKeyEvent: (node, event) => _handleKey(
-                  event,
-                  prev: _nextChannelFocusNode,
-                  next: guideNextNode,
-                ),
-                onTap: widget.actions.onOpenChannelGuide!,
-              ),
-              const SizedBox(width: 4),
-            ],
-            if (hasSettings) ...[
-              _buildControlButton(
-                icon: Icons.high_quality_rounded,
-                tooltip: l10n.playerQuality,
-                focusNode: _settingsFocusNode,
-                onKeyEvent: (node, event) => _handleKey(
-                  event,
-                  prev: settingsPrevNode,
-                  next: settingsNextNode,
-                ),
-                onTap: () => onSettings(PlayerSettingsKind.source),
-              ),
-              const SizedBox(width: 4),
-            ],
-            if (hasCast) ...[
-              _buildControlButton(
-                icon: isCasting
-                    ? Icons.cast_connected_rounded
-                    : Icons.cast_rounded,
-                iconColor: isCasting ? AppTheme.accent : null,
-                tooltip: l10n.castConnectDevice,
-                focusNode: _castFocusNode,
-                onKeyEvent: (node, event) =>
-                    _handleKey(event, prev: castPrevNode, next: fullscreenNode),
-                onTap: onCast,
-              ),
-              const SizedBox(width: 4),
-            ],
-            if (onFullscreen != null)
-              _buildFullscreenButton(l10n, onFullscreen, fullscreenPrevNode),
-          ],
-        ),
-      );
-    }
-
-    final forwardNextNode = hasSettings
-        ? _settingsFocusNode
-        : (hasTracks
-              ? _tracksFocusNode
-              : (hasNext
-                    ? _nextEpisodeFocusNode
-                    : (castNode ?? fullscreenNode)));
-    final tracksPrevNode = hasSettings ? _settingsFocusNode : _forwardFocusNode;
-    final tracksNextNode = hasNext
-        ? _nextEpisodeFocusNode
-        : (castNode ?? fullscreenNode);
-    final nextPrevNode = hasTracks
-        ? _tracksFocusNode
-        : (hasSettings ? _settingsFocusNode : _forwardFocusNode);
-    final nextNextNode = castNode ?? fullscreenNode;
-    final castPrevNode = hasNext
-        ? _nextEpisodeFocusNode
-        : (hasTracks
-              ? _tracksFocusNode
-              : (hasSettings ? _settingsFocusNode : _forwardFocusNode));
-    final fullscreenPrevNode = hasCast
-        ? _castFocusNode
-        : (hasNext
-              ? _nextEpisodeFocusNode
-              : (hasTracks
-                    ? _tracksFocusNode
-                    : (hasSettings ? _settingsFocusNode : _forwardFocusNode)));
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          _buildControlButton(
+            onTap: actions.onPreviousChannel ?? () {},
+          )
+        else
+          button(
             icon: Icons.replay_10_rounded,
             tooltip: l10n.playerSkipBackward,
             focusNode: _rewindFocusNode,
-            onKeyEvent: (node, event) => _handleKey(
-              event,
-              prev: null,
-              next: _effectivePlayPauseFocusNode,
-            ),
-            onTap: () => widget.actions.onSkip(false),
+            onTap: () => actions.onSkip(false),
           ),
-          const SizedBox(width: 4),
-          _buildPlayPauseButton(l10n),
-          const SizedBox(width: 4),
-          _buildControlButton(
-            icon: Icons.stop_rounded,
-            tooltip: l10n.playerStop,
-            focusNode: _stopFocusNode,
-            onKeyEvent: (node, event) => _handleKey(
-              event,
-              prev: _effectivePlayPauseFocusNode,
-              next: _forwardFocusNode,
-            ),
-            onTap: widget.actions.onStopPressed,
-          ),
-          const SizedBox(width: 4),
-          _buildControlButton(
+        _buildPlayPauseButton(
+          l10n,
+          prev: prevOf(_playPauseFocusNode),
+          next: nextOf(_playPauseFocusNode),
+        ),
+        if (actions.isLive)
+          button(
+            icon: Icons.skip_next_rounded,
+            tooltip: l10n.playerNextChannel,
+            focusNode: _nextChannelFocusNode,
+            onTap: actions.onNextChannel ?? () {},
+          )
+        else
+          button(
             icon: Icons.forward_10_rounded,
             tooltip: l10n.playerSkipForward,
             focusNode: _forwardFocusNode,
-            onKeyEvent: (node, event) =>
-                _handleKey(event, prev: _stopFocusNode, next: forwardNextNode),
-            onTap: () => widget.actions.onSkip(true),
+            onTap: () => actions.onSkip(true),
           ),
-          const Spacer(),
-          if (hasSettings) ...[
-            _buildControlButton(
-              icon: Icons.high_quality_rounded,
-              tooltip: l10n.playerQuality,
-              focusNode: _settingsFocusNode,
-              onKeyEvent: (node, event) => _handleKey(
-                event,
-                prev: _forwardFocusNode,
-                next: hasTracks ? _tracksFocusNode : tracksNextNode,
-              ),
-              onTap: () => onSettings(PlayerSettingsKind.source),
-            ),
-            const SizedBox(width: 4),
-          ],
-          if (hasTracks) ...[
-            _buildControlButton(
-              icon: Icons.subtitles_rounded,
-              tooltip: l10n.playerTracks,
-              focusNode: _tracksFocusNode,
-              onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: tracksPrevNode, next: tracksNextNode),
-              onTap: onTracks,
-            ),
-            const SizedBox(width: 4),
-          ],
-          if (hasNext) ...[
-            _buildControlButton(
-              icon: Icons.skip_next_rounded,
-              tooltip: l10n.playerNextEpisode,
-              focusNode: _nextEpisodeFocusNode,
-              onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: nextPrevNode, next: nextNextNode),
-              onTap: widget.actions.onNextEpisode!,
-            ),
-            const SizedBox(width: 4),
-          ],
-          if (hasCast) ...[
-            _buildControlButton(
-              icon: isCasting
-                  ? Icons.cast_connected_rounded
-                  : Icons.cast_rounded,
-              iconColor: isCasting ? AppTheme.accent : null,
-              tooltip: l10n.castConnectDevice,
-              focusNode: _castFocusNode,
-              onKeyEvent: (node, event) =>
-                  _handleKey(event, prev: castPrevNode, next: fullscreenNode),
-              onTap: onCast,
-            ),
-            const SizedBox(width: 4),
-          ],
-          if (onFullscreen != null)
-            _buildFullscreenButton(l10n, onFullscreen, fullscreenPrevNode),
-        ],
-      ),
+        if (showVolume)
+          _buildVolumeControl(
+            prev: prevOf(_muteFocusNode),
+            next: nextOf(_muteFocusNode),
+          ),
+      ],
+    ];
+
+    final right = <Widget>[
+      if (actions.isLive && !isMiniLive && hasGuide)
+        button(
+          icon: Icons.view_list_rounded,
+          tooltip: l10n.playerChannelList,
+          focusNode: _channelGuideFocusNode,
+          onTap: actions.onOpenChannelGuide!,
+        ),
+      if (hasSettings)
+        button(
+          icon: Icons.high_quality_rounded,
+          tooltip: l10n.playerQuality,
+          focusNode: _settingsFocusNode,
+          onTap: () => onSettings(PlayerSettingsKind.source),
+        ),
+      if (!actions.isLive && hasTracks)
+        button(
+          icon: Icons.subtitles_rounded,
+          tooltip: l10n.playerTracks,
+          focusNode: _tracksFocusNode,
+          onTap: onTracks,
+        ),
+      if (!isCompact && !actions.isLive && hasNext)
+        button(
+          icon: Icons.skip_next_rounded,
+          tooltip: l10n.playerNextEpisode,
+          focusNode: _nextEpisodeFocusNode,
+          onTap: actions.onNextEpisode!,
+        ),
+      if (onFullscreen != null)
+        button(
+          icon: actions.isFullscreen
+              ? Icons.fullscreen_exit_rounded
+              : Icons.fullscreen_rounded,
+          tooltip: actions.isFullscreen
+              ? l10n.playerExitFullscreen
+              : l10n.playerFullscreen,
+          focusNode: _fullscreenFocusNode,
+          glyphSize: isMiniLive ? 24 : 26,
+          onTap: onFullscreen,
+        ),
+    ];
+
+    final row = Row(
+      children: [...spaced(left), const Spacer(), ...spaced(right)],
     );
+    if (isMiniLive) return row;
+    return Padding(padding: const EdgeInsets.only(top: 4), child: row);
+  }
+
+  Widget _buildVolumeControl({FocusNode? prev, FocusNode? next}) {
+    final actions = widget.actions;
+    final state = widget.playerState;
+    Widget control(double volume, bool isMuted) => PlayerVolumeControl(
+      volume: volume,
+      isMuted: isMuted,
+      controlsVisible: actions.controlsVisible,
+      onToggleMute: actions.onToggleMute,
+      onVolumeChanged: actions.onVolumeChanged!,
+      onVolumeChangeEnd: actions.onVolumeChangeEnd,
+      focusNode: _muteFocusNode,
+      prevFocusNode: prev,
+      nextFocusNode: next,
+      onInteraction: actions.onResetHideTimer,
+    );
+
+    if (state != null && state.cast == null) {
+      final player = state.controller.player;
+      return StreamBuilder<double>(
+        stream: player.stream.volume,
+        initialData: player.state.volume,
+        builder: (context, snapshot) {
+          final raw = snapshot.data ?? player.state.volume;
+          return control((raw / 100.0).clamp(0.0, 1.0), false);
+        },
+      );
+    }
+
+    if (state?.cast case final cast?) {
+      return control(
+        actions.volume ?? cast.volumeLevel,
+        actions.volume != null ? actions.isMuted : cast.isMuted,
+      );
+    }
+
+    return control(actions.volume ?? 1.0, actions.isMuted);
   }
 
   KeyEventResult _handleKey(
@@ -451,8 +355,14 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      if (event is KeyDownEvent && widget.actions.seekbarFocusNode != null) {
-        widget.actions.seekbarFocusNode!.requestFocus();
+      if (event is KeyDownEvent) {
+        final seekbar = widget.actions.seekbarFocusNode;
+        final fallback = widget.actions.upFallbackFocusNode;
+        if (seekbar?.context != null) {
+          seekbar!.requestFocus();
+        } else if (fallback?.context != null) {
+          fallback!.requestFocus();
+        }
       }
       return KeyEventResult.handled;
     }
@@ -460,36 +370,36 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
     return KeyEventResult.ignored;
   }
 
-  Widget _buildPlayPauseButton(AppLocalizations l10n) {
-    final prevNode = widget.actions.isLive
-        ? _prevChannelFocusNode
-        : _rewindFocusNode;
-    final nextNode = _stopFocusNode;
+  Widget _buildPlayPauseButton(
+    AppLocalizations l10n, {
+    FocusNode? prev,
+    FocusNode? next,
+  }) {
+    Widget iconButton(bool isPlaying) => PlayerControlButton(
+      icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+      tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
+      focusNode: _playPauseFocusNode,
+      autofocus: true,
+      iconSize: 28,
+      buttonSize: 42,
+      onKeyEvent: (node, event) => _handleKey(event, prev: prev, next: next),
+      onTap: widget.actions.onTogglePlayPause,
+    );
+
     final fixedIsPlaying = widget.isPlaying;
-    if (fixedIsPlaying != null) {
-      return _buildControlButton(
-        icon: fixedIsPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        tooltip: fixedIsPlaying ? l10n.playerPause : l10n.playerPlay,
-        focusNode: _effectivePlayPauseFocusNode,
-        autofocus: true,
-        iconSize: 28,
-        buttonSize: 42,
-        onKeyEvent: (node, event) =>
-            _handleKey(event, prev: prevNode, next: nextNode),
-        onTap: widget.actions.onTogglePlayPause,
-      );
-    }
+    if (fixedIsPlaying != null) return iconButton(fixedIsPlaying);
+
     final cast = widget.playerState!.cast;
     if (cast != null) {
       if (cast.isConnecting) {
         return DpadFocusable(
-          focusNode: _effectivePlayPauseFocusNode,
+          focusNode: _playPauseFocusNode,
           autofocus: true,
           onKeyEvent: (node, event) =>
-              _handleKey(event, prev: prevNode, next: nextNode),
+              _handleKey(event, prev: prev, next: next),
           onTap: null,
           scale: 1.1,
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: AppTheme.radiusFull,
           builder: (context, isFocused, isHovered, _) => Tooltip(
             message: l10n.playerPause,
             child: AnimatedContainer(
@@ -519,108 +429,15 @@ class _VideoPlaybackControlsState extends ConsumerState<VideoPlaybackControls> {
           child: const SizedBox.shrink(),
         );
       }
-      return _buildControlButton(
-        icon: cast.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-        tooltip: cast.isPlaying ? l10n.playerPause : l10n.playerPlay,
-        focusNode: _effectivePlayPauseFocusNode,
-        autofocus: true,
-        iconSize: 28,
-        buttonSize: 42,
-        onKeyEvent: (node, event) =>
-            _handleKey(event, prev: prevNode, next: nextNode),
-        onTap: widget.actions.onTogglePlayPause,
-      );
+      return iconButton(cast.isPlaying);
     }
+
     final player = widget.playerState!.controller.player;
     return StreamBuilder<bool>(
       stream: player.stream.playing,
       initialData: player.state.playing,
-      builder: (context, snapshot) {
-        final isPlaying = snapshot.data ?? player.state.playing;
-        return _buildControlButton(
-          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          tooltip: isPlaying ? l10n.playerPause : l10n.playerPlay,
-          focusNode: _effectivePlayPauseFocusNode,
-          autofocus: true,
-          iconSize: 28,
-          buttonSize: 42,
-          onKeyEvent: (node, event) =>
-              _handleKey(event, prev: prevNode, next: nextNode),
-          onTap: widget.actions.onTogglePlayPause,
-        );
-      },
-    );
-  }
-
-  Widget _buildFullscreenButton(
-    AppLocalizations l10n,
-    VoidCallback onTap,
-    FocusNode? prevNode, {
-    FocusNode? nextNode,
-    double iconSize = 26,
-    double buttonSize = 40,
-  }) {
-    return _buildControlButton(
-      icon: widget.actions.isFullscreen
-          ? Icons.fullscreen_exit_rounded
-          : Icons.fullscreen_rounded,
-      tooltip: widget.actions.isFullscreen
-          ? l10n.playerExitFullscreen
-          : l10n.playerFullscreen,
-      focusNode: _fullscreenFocusNode,
-      iconSize: iconSize,
-      buttonSize: buttonSize,
-      onKeyEvent: (node, event) =>
-          _handleKey(event, prev: prevNode, next: nextNode),
-      onTap: onTap,
-    );
-  }
-
-  Widget _buildControlButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    FocusNode? focusNode,
-    FocusOnKeyEventCallback? onKeyEvent,
-    bool autofocus = false,
-    double iconSize = 24,
-    double buttonSize = 40,
-    Color? iconColor,
-  }) {
-    return DpadFocusable(
-      focusNode: focusNode,
-      onKeyEvent: onKeyEvent,
-      autofocus: autofocus,
-      onTap: onTap,
-      scale: 1.1,
-      borderRadius: BorderRadius.circular(buttonSize / 2),
-      builder: (context, isFocused, isHovered, child) {
-        final color =
-            iconColor ??
-            (isFocused || isHovered
-                ? AppTheme.textWhite
-                : AppTheme.textWhite.withValues(alpha: 0.9));
-        return Tooltip(
-          message: tooltip,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: buttonSize,
-            height: buttonSize,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isFocused || isHovered
-                  ? AppTheme.accent.withValues(alpha: 0.22)
-                  : null,
-              border: isFocused || isHovered
-                  ? Border.all(color: AppTheme.borderSubtle, width: 1.5)
-                  : null,
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, color: color, size: iconSize),
-          ),
-        );
-      },
-      child: const SizedBox.shrink(),
+      builder: (context, snapshot) =>
+          iconButton(snapshot.data ?? player.state.playing),
     );
   }
 }

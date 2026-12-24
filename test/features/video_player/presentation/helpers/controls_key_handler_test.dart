@@ -11,6 +11,7 @@ void main() {
     bool isLive = false,
     bool isFullscreen = false,
     bool isVisible = false,
+    bool withVolume = false,
   }) {
     return ControlsKeyHandler().handleKeyEvent(
       event: KeyDownEvent(
@@ -27,6 +28,9 @@ void main() {
       onSkip: (forward, {showControls = true}) =>
           calls.add(forward ? 'skip forward' : 'skip back'),
       onToggleMute: () => calls.add('mute'),
+      onStepVolume: withVolume
+          ? (delta) => calls.add(delta > 0 ? 'vol+' : 'vol-')
+          : null,
       onToggleFullscreen: () => calls.add('fullscreen'),
       onToggleAppFullScreen: () => calls.add('app full screen'),
       onBack: () => calls.add('back'),
@@ -77,5 +81,15 @@ void main() {
     press(LogicalKeyboardKey.arrowUp, isLive: true);
     press(LogicalKeyboardKey.arrowDown, isLive: true);
     expect(calls, ['skip back', 'skip forward', 'previous', 'next']);
+  });
+
+  test('+ / - step volume on desktop without using Up / Down', () {
+    press(LogicalKeyboardKey.add, withVolume: true);
+    press(LogicalKeyboardKey.minus, withVolume: true);
+    press(LogicalKeyboardKey.equal, withVolume: true, isVisible: true);
+    press(LogicalKeyboardKey.numpadSubtract, withVolume: true, isVisible: true);
+    press(LogicalKeyboardKey.arrowUp, withVolume: true);
+    press(LogicalKeyboardKey.arrowDown, withVolume: true);
+    expect(calls, ['vol+', 'vol-', 'vol+', 'vol-']);
   });
 }

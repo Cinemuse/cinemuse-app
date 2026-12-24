@@ -5,8 +5,6 @@ import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
-import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,11 +16,15 @@ class _MockVideoController extends Mock implements mkv.VideoController {}
 
 final _channel = Channel(lcn: 1, name: 'Rai 1', logo: '');
 
-/// The top bar of a live channel whose picture is [playing] pixels tall.
 Future<void> _pumpLiveBar(
   WidgetTester tester, {
   int? playing,
   VoidCallback? onBackPressed,
+  FocusNode? backFocusNode,
+  VoidCallback? onCastPressed,
+  bool isCasting = false,
+  FocusNode? castFocusNode,
+  VoidCallback? onMoveDown,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -53,19 +55,16 @@ Future<void> _pumpLiveBar(
             channel: _channel,
             isLive: true,
             onBackPressed: onBackPressed,
+            backFocusNode: backFocusNode,
+            onCastPressed: onCastPressed,
+            isCasting: isCasting,
+            castFocusNode: castFocusNode,
+            onMoveDown: onMoveDown,
           ),
         ),
       ),
     ),
   );
-}
-
-Future<void> _moveMouse(WidgetTester tester) async {
-  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-  await mouse.addPointer(location: const Offset(400, 400));
-  await mouse.moveBy(const Offset(100, 0));
-  await mouse.removePointer();
-  await tester.pump();
 }
 
 void main() {
@@ -87,31 +86,59 @@ void main() {
   testWidgets('no back button when onBackPressed is null', (tester) async {
     await _pumpLiveBar(tester);
 
-    expect(find.byType(AppBackButton), findsNothing);
+    expect(find.byTooltip('Go Back'), findsNothing);
   });
 
   testWidgets(
-    'back button shows on pointer input, calls onBackPressed, and hides on keys',
+    'back button stays visible on keys, Right reaches Cast, Left returns, '
+    'Down calls onMoveDown',
     (tester) async {
-      var calls = 0;
-      await _pumpLiveBar(tester, onBackPressed: () => calls++);
+      final backNode = FocusNode(debugLabel: 'BackNode');
+      final castNode = FocusNode(debugLabel: 'CastNode');
+      addTearDown(backNode.dispose);
+      addTearDown(castNode.dispose);
+      var backCalls = 0;
+      var castCalls = 0;
+      var downCalls = 0;
+
+      await _pumpLiveBar(
+        tester,
+        onBackPressed: () => backCalls++,
+        backFocusNode: backNode,
+        onCastPressed: () => castCalls++,
+        castFocusNode: castNode,
+        onMoveDown: () => downCalls++,
+      );
       final back = find.byTooltip('Go Back').hitTestable();
-
-      // Default test state is key input (hidden).
-      expect(back, findsNothing);
-
-      // Pointer movement reveals it and allows tapping.
-      await _moveMouse(tester);
       expect(back, findsOneWidget);
 
       await tester.tap(back);
-      await tester.pumpAndSettle();
-      expect(calls, 1);
+      await tester.pump();
+      expect(backCalls, 1);
 
-      // Arrow key hides it again.
+      await tester.tap(find.byIcon(Icons.cast_rounded));
+      await tester.pump();
+      expect(castCalls, 1);
+
+      backNode.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(castNode.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(backNode.hasFocus, isTrue);
+
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(back, findsNothing);
+      expect(downCalls, 1);
+
+      castNode.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(downCalls, 2);
     },
   );
 }

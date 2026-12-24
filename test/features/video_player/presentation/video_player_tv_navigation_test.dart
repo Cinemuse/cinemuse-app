@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
+import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
 import 'package:cinemuse_app/features/video_player/application/language_mapper.dart';
 import 'package:cinemuse_app/features/live_tv/application/live_tv_providers.dart';
 import 'package:cinemuse_app/features/live_tv/domain/channel_model.dart';
@@ -135,8 +138,10 @@ void main() {
   }
 
   group('VideoPlaybackControls TV Layout Tests', () {
+    setUp(() => PlatformInfo.setTvForTesting(true));
+    tearDown(() => PlatformInfo.setTvForTesting(null));
+
     testWidgets('Renders inline row layout', (tester) async {
-      var stopTapped = false;
       var playPauseToggled = false;
       var skipDirection = false;
       final settingsOpened = <PlayerSettingsKind>[];
@@ -150,7 +155,6 @@ void main() {
               onTogglePlayPause: () => playPauseToggled = true,
               onSkip: (forward) => skipDirection = forward,
               onToggleMute: () {},
-              onStopPressed: () => stopTapped = true,
               isFullscreen: false,
               onToggleFullscreen: () {},
               onNextEpisode: () => nextEpisodeTapped = true,
@@ -161,8 +165,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Stop button should be present
-      expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+      // Stop button is removed (Back arrow in top bar replaces it).
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
       // Play/Pause button should be present
       expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
       // Skip backward 10s icon
@@ -182,10 +186,6 @@ void main() {
         tester.binding.focusManager.primaryFocus?.context?.widget,
         isNotNull,
       );
-
-      // Test activating Stop via tap
-      await tester.tap(find.byIcon(Icons.stop_rounded));
-      expect(stopTapped, isTrue);
 
       // Test activating Play/Pause via tap
       await tester.tap(find.byIcon(Icons.play_arrow_rounded));
@@ -231,7 +231,6 @@ void main() {
                   onTogglePlayPause: () {},
                   onSkip: (_) {},
                   onToggleMute: () {},
-                  onStopPressed: () {},
                   isFullscreen: false,
                   onToggleFullscreen: () {},
                   onSettingsPressed: (_) async {},
@@ -264,14 +263,6 @@ void main() {
       expect(
         tester.binding.focusManager.primaryFocus?.debugLabel,
         equals('PlayPauseTvButton'),
-      );
-
-      // Navigate Right to Stop
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
-      expect(
-        tester.binding.focusManager.primaryFocus?.debugLabel,
-        equals('StopTvButton'),
       );
 
       // Navigate Right to Forward 10s
@@ -324,14 +315,6 @@ void main() {
       expect(
         tester.binding.focusManager.primaryFocus?.debugLabel,
         equals('ForwardTvButton'),
-      );
-
-      // Navigate Left to Stop
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pumpAndSettle();
-      expect(
-        tester.binding.focusManager.primaryFocus?.debugLabel,
-        equals('StopTvButton'),
       );
 
       // Navigate Left back to Play/Pause
@@ -404,6 +387,8 @@ void main() {
     testWidgets(
       'VideoBottomBar provides focusable Slider and wires playPauseFocusNode',
       (tester) async {
+        PlatformInfo.setTvForTesting(true);
+        addTearDown(() => PlatformInfo.setTvForTesting(null));
         final playPauseFocusNode = FocusNode(debugLabel: 'TestPlayPause');
         final seekbarFocusNode = FocusNode(debugLabel: 'TestSeekbar');
         when(
@@ -419,7 +404,6 @@ void main() {
                 onTogglePlayPause: () {},
                 onSkip: (_) {},
                 onToggleMute: () {},
-                onStopPressed: () {},
                 isFullscreen: false,
                 onToggleFullscreen: () {},
                 playPauseFocusNode: playPauseFocusNode,
@@ -454,6 +438,9 @@ void main() {
   });
 
   group('CustomVideoControls TV Navigation Tests', () {
+    setUp(() => PlatformInfo.setTvForTesting(true));
+    tearDown(() => PlatformInfo.setTvForTesting(null));
+
     testWidgets(
       'Automatically focuses Play/Pause and navigates inline controls with arrow keys',
       (tester) async {
@@ -499,14 +486,6 @@ void main() {
           equals('PlayPauseTvButton'),
         );
 
-        // Navigate Right to Stop
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-        await tester.pumpAndSettle();
-        expect(
-          tester.binding.focusManager.primaryFocus?.debugLabel,
-          equals('StopTvButton'),
-        );
-
         // Navigate Right to Forward 10s
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pumpAndSettle();
@@ -529,21 +508,15 @@ void main() {
           equals('TracksTvButton'),
         );
 
-        // Navigate Right to Fullscreen
+        // Android TV has no Fullscreen button, so Right stays on Tracks.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-        await tester.pumpAndSettle();
-        expect(
-          tester.binding.focusManager.primaryFocus?.debugLabel,
-          equals('FullscreenTvButton'),
-        );
-
-        // Navigate Left back to Tracks, then Source
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pumpAndSettle();
         expect(
           tester.binding.focusManager.primaryFocus?.debugLabel,
           equals('TracksTvButton'),
         );
+
+        // Navigate Left back to Source
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
         await tester.pumpAndSettle();
         expect(
@@ -557,14 +530,6 @@ void main() {
         expect(
           tester.binding.focusManager.primaryFocus?.debugLabel,
           equals('ForwardTvButton'),
-        );
-
-        // Navigate Left to Stop
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-        await tester.pumpAndSettle();
-        expect(
-          tester.binding.focusManager.primaryFocus?.debugLabel,
-          equals('StopTvButton'),
         );
 
         // Navigate Left back to Play/Pause
@@ -926,6 +891,131 @@ void main() {
         'CustomVideoControlsRoot',
       );
     });
+  });
+
+  group('CustomVideoControls Desktop Volume & Cast Navigation', () {
+    testWidgets(
+      'Left/Right walk through volume control and Up reaches top-right Cast',
+      (tester) async {
+        when(
+          () => mockStream.position,
+        ).thenAnswer((_) => Stream.value(Duration.zero));
+        when(() => mockState.duration).thenReturn(const Duration(minutes: 90));
+        when(() => mockState.volume).thenReturn(80.0);
+
+        final castable = StreamCandidate(
+          kind: StreamSourceKind.vod,
+          title: 'Source',
+          provider: 'SourceA',
+          url: 'https://cdn.example/1.m3u8',
+          isCastable: true,
+        );
+        final state = CinemaPlayerState(
+          controller: mockController,
+          availableStreams: [castable],
+          currentStream: ResolvedStream(
+            url: castable.url!,
+            provider: castable.provider,
+            candidate: castable,
+            isCastable: true,
+          ),
+          title: 'Test Movie',
+        );
+
+        await tester.pumpWidget(
+          buildTestableWidget(
+            CustomVideoControls(
+              videoState: FakeVideoState(),
+              playerState: state,
+              params: const PlayerParams('movie-1', 'movie'),
+              onSettingsPressed: (_) async {},
+              onBackPressed: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'PlayPauseTvButton',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Forward
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Mute
+        await tester.pumpAndSettle();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'MuteTvButton',
+        );
+        // Vertical slider popup opens while focused on Mute.
+        expect(find.byType(Slider), findsNWidgets(2));
+
+        // Up adjusts volume instead of escaping; Right escapes to Source.
+        when(() => mockPlayer.setVolume(any())).thenAnswer((_) async {});
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+        verify(() => mockPlayer.setVolume(85.0)).called(1);
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'MuteTvButton',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight); // Source
+        await tester.pumpAndSettle();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'SourceTvButton',
+        );
+        expect(find.byType(Slider), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp); // Seekbar
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'SeekbarFocusNode',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp); // Top-left Back
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'BackTvButton',
+        );
+
+        await tester.sendKeyEvent(
+          LogicalKeyboardKey.arrowRight,
+        ); // Top-right Cast
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'CastTvButton',
+        );
+
+        await tester.sendKeyEvent(
+          LogicalKeyboardKey.arrowLeft,
+        ); // Top-left Back
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'BackTvButton',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Seekbar
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'SeekbarFocusNode',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown); // Play/Pause
+        await tester.pump();
+        expect(
+          tester.binding.focusManager.primaryFocus?.debugLabel,
+          'PlayPauseTvButton',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
   });
 
   group('VideoTopBar TV Tests', () {

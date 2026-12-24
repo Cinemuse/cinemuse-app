@@ -4,12 +4,14 @@ import 'package:cinemuse_app/features/settings/application/settings_service.dart
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/video_player/application/player_provider.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
+import 'package:cinemuse_app/features/streaming/models/resolved_stream.dart';
+import 'package:cinemuse_app/features/streaming/models/stream_candidate.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/custom_video_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/seek_feedback_hud.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/overlays/volume_brightness_hud.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/play_pause_overlay.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_seekbar.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
-import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,6 +125,7 @@ void main() {
     bool withBackCallback = true,
     bool isLive = false,
     bool isMiniPlayer = false,
+    bool isCastable = false,
     VoidCallback? onExpand,
     Size surfaceSize = const Size(800, 400),
   }) async {
@@ -131,6 +134,15 @@ void main() {
     addTearDown(tester.view.reset);
     final controller = _MockVideoController();
     when(() => controller.player).thenReturn(player);
+    final candidate = isCastable
+        ? StreamCandidate(
+            kind: isLive ? StreamSourceKind.live : StreamSourceKind.vod,
+            title: 'Source',
+            provider: 'SourceA',
+            url: 'https://cdn.example/1.m3u8',
+            isCastable: true,
+          )
+        : null;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -155,8 +167,15 @@ void main() {
               takeFullscreenResume: takeFullscreenResume,
               playerState: CinemaPlayerState(
                 controller: controller,
-                availableStreams: const [],
-                currentStream: null,
+                availableStreams: candidate == null ? const [] : [candidate],
+                currentStream: candidate == null
+                    ? null
+                    : ResolvedStream(
+                        url: candidate.url!,
+                        provider: candidate.provider,
+                        candidate: candidate,
+                        isCastable: true,
+                      ),
                 title: isLive ? 'Rai 1' : 'Test Movie',
                 isLive: isLive,
               ),
@@ -184,7 +203,7 @@ void main() {
   }
 
   // Taps on the controls only work while they show.
-  final stop = find.byTooltip('Stop').hitTestable();
+  final source = find.byTooltip('Source').hitTestable();
 
   group('touch layout (REV-157)', () {
     testWidgets('controls faded out: a tap where the seekbar was brings them '
@@ -193,39 +212,186 @@ void main() {
       final seekbar = tester.getCenter(find.byType(VodSeekbar));
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      expect(stop, findsNothing);
+      expect(source, findsNothing);
 
       await tapAndSettle(tester, seekbar);
 
       expect(seeks, isEmpty);
-      expect(stop, findsOneWidget);
+      expect(source, findsOneWidget);
     }, variant: touchLayout);
 
-    testWidgets('controls faded out: a tap where Stop was brings them back '
-        'and the player stays open', (tester) async {
-      await pumpControls(tester);
-      final stopButton = tester.getCenter(stop);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(stop, findsNothing);
+    testWidgets(
+      'controls showing: no Stop or volume, background tap hides without pausing',
+      (tester) async {
+        await pumpControls(tester);
+        expect(find.byTooltip('Stop'), findsNothing);
+        expect(find.byTooltip('Mute'), findsNothing);
+        expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
 
-      await tapAndSettle(tester, stopButton);
+        await tapAndSettle(tester, tester.getCenter(find.byType(VodSeekbar)));
+        expect(seeks, isNotEmpty);
 
-      expect(backPresses, 0);
-      expect(stop, findsOneWidget);
-    }, variant: touchLayout);
+        // Background tap hides controls without pausing playback.
+        await tapAndSettle(tester, const Offset(100, 200));
+        expect(source, findsNothing);
+        verifyNever(() => player.pause());
 
-    testWidgets('controls showing: the seekbar seeks and Stop closes', (
+        // Tapping again brings controls back.
+        await tapAndSettle(tester, const Offset(100, 200));
+        expect(source, findsOneWidget);
+      },
+      variant: touchLayout,
+    );
+
+    testWidgets(
+      'rapid clicks on +10s button do not leak into background double-tap seek',
+      (tester) async {
+        await pumpControls(tester);
+        final forward10 = find.descendant(
+          of: find.byType(PlayPauseOverlay),
+          matching: find.byIcon(Icons.forward_10_rounded),
+        );
+        final center = tester.getCenter(forward10);
+
+        await tester.tapAt(center);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(center);
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(seeks, [
+          const Duration(seconds: 10),
+          const Duration(seconds: 20),
+        ]);
+      },
+      variant: touchLayout,
+    );
+
+    testWidgets(
+      'upright 360x800 phone VOD and Live TV fit cleanly with Cast top-right',
+      (tester) async {
+        await pumpControls(
+          tester,
+          surfaceSize: const Size(360, 800),
+          isCastable: true,
+          onNextEpisode: (_) {},
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.cast_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.stop_rounded), findsNothing);
+        expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+        expect(find.byTooltip('Fullscreen'), findsOneWidget);
+
+        // Mobile VOD: Next Episode alone on the left; Source, Tracks, Fullscreen on the right.
+        final nextDx = tester.getCenter(find.byTooltip('Next Episode')).dx;
+        final sourceDx = tester.getCenter(find.byTooltip('Source')).dx;
+        final tracksDx = tester
+            .getCenter(find.byTooltip('Audio & subtitles'))
+            .dx;
+        final fullscreenDx = tester.getCenter(find.byTooltip('Fullscreen')).dx;
+        expect(nextDx, lessThan(180));
+        expect(sourceDx, greaterThan(180));
+        expect(sourceDx, lessThan(tracksDx));
+        expect(tracksDx, lessThan(fullscreenDx));
+
+        await pumpControls(
+          tester,
+          isLive: true,
+          isCastable: true,
+          surfaceSize: const Size(360, 800),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.cast_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.stop_rounded), findsNothing);
+        expect(find.byTooltip('Channel List'), findsOneWidget);
+        // Mobile Live TV: Channel List and Source grouped on the right near Fullscreen.
+        final listDx = tester.getCenter(find.byTooltip('Channel List')).dx;
+        final liveSourceDx = tester.getCenter(find.byTooltip('Source')).dx;
+        final liveFullscreenDx = tester
+            .getCenter(find.byTooltip('Fullscreen'))
+            .dx;
+        expect(listDx, greaterThan(180));
+        expect(listDx, lessThan(liveSourceDx));
+        expect(liveSourceDx, lessThan(liveFullscreenDx));
+        expect(
+          find.descendant(
+            of: find.byType(PlayPauseOverlay),
+            matching: find.byIcon(Icons.skip_previous_rounded),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(PlayPauseOverlay),
+            matching: find.byIcon(Icons.skip_next_rounded),
+          ),
+          findsOneWidget,
+        );
+      },
+      variant: touchLayout,
+    );
+  });
+
+  group('desktop gestures and volume', () {
+    final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    testWidgets(
+      'double-click toggles fullscreen and vertical drag is ignored',
+      (tester) async {
+        final video = _WindowedVideoState();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(const MethodChannel('window_manager'), (
+              call,
+            ) async {
+              if (call.method == 'isMaximized') return true;
+              return null;
+            });
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('window_manager'),
+                null,
+              ),
+        );
+        await pumpControls(tester, videoState: video);
+
+        await tester.dragFrom(const Offset(600, 120), const Offset(0, 150));
+        await tester.pump();
+        verifyNever(() => player.setVolume(any()));
+        expect(find.byType(VolumeBrightnessHud), findsNothing);
+
+        await tester.tapAt(const Offset(400, 200));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(const Offset(400, 200));
+        await tester.pumpAndSettle();
+        expect(video.fullscreenEntries, 1);
+      },
+      variant: windows,
+    );
+
+    testWidgets('mouse wheel and + / - / M adjust volume with HUD', (
       tester,
     ) async {
+      when(() => player.setVolume(any())).thenAnswer((_) async {});
       await pumpControls(tester);
 
-      await tapAndSettle(tester, tester.getCenter(find.byType(VodSeekbar)));
-      expect(seeks, isNotEmpty);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(const Offset(400, 200)));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+      await tester.pump();
+      expect(find.byType(VolumeBrightnessHud), findsOneWidget);
+      expect(find.text('95%'), findsOneWidget);
+      verify(() => player.setVolume(95.0)).called(1);
 
-      await tapAndSettle(tester, tester.getCenter(stop));
-      expect(backPresses, 1);
-    }, variant: touchLayout);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pump();
+      verify(() => player.setVolume(0.0)).called(1);
+      expect(find.text('0%'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 950));
+      expect(find.byType(VolumeBrightnessHud), findsNothing);
+    }, variant: windows);
   });
 
   group('seek count (REV-163)', () {
@@ -239,7 +405,7 @@ void main() {
     Future<void> hideControls(WidgetTester tester) async {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      expect(stop, findsNothing);
+      expect(source, findsNothing);
     }
 
     testWidgets('touch, controls showing: a double-tap on the right shows '
@@ -429,44 +595,47 @@ void main() {
     }
 
     testWidgets(
-      'pointer input shows back button alongside Stop and tapping back leaves',
+      'pointer input shows back button with no Stop and tapping back leaves',
       (tester) async {
         await pumpControls(tester);
         await moveMouse(tester);
 
         expect(back, findsOneWidget);
-        expect(stop, findsOneWidget);
+        expect(find.byTooltip('Stop'), findsNothing);
 
         await tapAndSettle(tester, tester.getCenter(back));
         expect(backPresses, 1);
       },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
-    testWidgets('navigation key hides back button while Stop stays usable', (
-      tester,
-    ) async {
-      await pumpControls(tester);
-      await moveMouse(tester);
-      expect(back, findsOneWidget);
+    testWidgets(
+      'navigation keys reach top-left back button (no Stop) and Enter leaves',
+      (tester) async {
+        await pumpControls(tester);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
+        expect(back, findsOneWidget);
+        expect(find.byTooltip('Stop'), findsNothing);
 
-      expect(back, findsNothing);
-      expect(stop, findsOneWidget);
-      expect(isFocused(find.byTooltip('Stop')), isTrue);
-      expect(isFocused(find.byTooltip('Go Back')), isFalse);
+        // Play/Pause -> Up (Seekbar) -> Up (Back) -> Enter leaves.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(backPresses, 1);
-    });
+        expect(isFocused(find.byTooltip('Go Back')), isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(backPresses, 1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('mini-player without onBackPressed omits back button', (
       tester,
     ) async {
       await pumpControls(tester, withBackCallback: false);
-      expect(find.byType(AppBackButton), findsNothing);
+      expect(find.byTooltip('Go Back'), findsNothing);
     });
 
     testWidgets(
@@ -479,12 +648,12 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
         expect(back, findsNothing);
-        expect(stop, findsNothing);
+        expect(source, findsNothing);
 
         await tapAndSettle(tester, backCenter);
 
         expect(backPresses, 0);
-        expect(stop, findsOneWidget);
+        expect(source, findsOneWidget);
       },
       variant: touchLayout,
     );

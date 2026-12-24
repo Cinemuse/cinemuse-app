@@ -20,6 +20,7 @@ import 'package:cinemuse_app/features/video_player/presentation/widgets/video_to
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -57,6 +58,7 @@ class _FakeWebHlsController implements WebHlsController {
   int? selectedSubtitle;
   Duration? lastSeek;
   int toggleMuteCalls = 0;
+  final List<double> volumes = [];
   int toggleFullscreenCalls = 0;
 
   @override
@@ -73,6 +75,9 @@ class _FakeWebHlsController implements WebHlsController {
 
   @override
   void toggleMute() => toggleMuteCalls++;
+
+  @override
+  void setVolume(double volume) => volumes.add(volume);
 
   @override
   void togglePlayPause() => togglePlayPauseCalls++;
@@ -131,6 +136,9 @@ void main() {
   testWidgets(
     'renders shared player controls, switches tracks, and saves on pagehide',
     (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final tmdb = _MockTmdbService();
       final historyRepo = _MockWatchHistoryRepository();
       final progressRepo = _MockWatchProgressRepository();
@@ -300,6 +308,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(fakeController.togglePlayPauseCalls, 1);
 
+      // Desktop Web shows inline volume control and supports + / -.
+      expect(find.byTooltip(l10n.playerMute), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.pump();
+      expect(fakeController.volumes, [0.95]);
+      await tester.pump(const Duration(milliseconds: 950));
+
       // Open Audio & Subtitles sheet and switch audio + subtitle.
       await tester.tap(find.byTooltip(l10n.playerTracks));
       await tester.pumpAndSettle();
@@ -365,5 +380,122 @@ void main() {
       );
       await tester.pump();
     },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'mobile Web uses touch layout with no Stop or volume at 390x844',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final tmdb = _MockTmdbService();
+      final historyRepo = _MockWatchHistoryRepository();
+      final progressRepo = _MockWatchProgressRepository();
+      final mediaRepo = _MockMediaRepository();
+      final resolver = _MockWebManifestResolver();
+      final fakeController = _FakeWebHlsController();
+      final l10n = AppLocalizationsEn();
+
+      when(() => mediaRepo.saveMediaItem(any())).thenAnswer((_) async {});
+      when(
+        () => historyRepo.getHistoryItem(any(), any(), any()),
+      ).thenAnswer((_) async => null);
+      when(
+        () => tmdb.getMediaDetails('1399', 'tv'),
+      ).thenAnswer((_) async => sampleSeries);
+      when(() => tmdb.getSeasonEpisodes(1399, 1)).thenAnswer(
+        (_) async => EpisodeItem.listFromTmdbSeason({
+          'episodes': [
+            {'episode_number': 1, 'name': 'Pilot'},
+            {'episode_number': 2, 'name': 'Second'},
+          ],
+        }, 1),
+      );
+      when(
+        () => resolver.resolve(
+          baseUrl: any(named: 'baseUrl'),
+          type: any(named: 'type'),
+          tmdbId: any(named: 'tmdbId'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          lang: any(named: 'lang'),
+        ),
+      ).thenAnswer(
+        (_) async => ResolvedWebManifest(
+          manifestUrl: Uri.parse('https://proxy.example/s/abc/master.m3u8'),
+        ),
+      );
+
+      final container = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          authProvider.overrideWith(() => _SignedInAuthService(fakeUser)),
+          tmdbServiceProvider.overrideWithValue(tmdb),
+          watchHistoryRepositoryProvider.overrideWithValue(historyRepo),
+          watchProgressRepositoryProvider.overrideWithValue(progressRepo),
+          mediaRepositoryProvider.overrideWithValue(mediaRepo),
+          webManifestResolverProvider.overrideWithValue(resolver),
+          serverAddressesProvider.overrideWith(
+            (ref) async => ServerAddresses.fromRows([
+              {
+                'key': ServerAddress.webManifestProxy.key,
+                'address': 'https://proxy.example',
+              },
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: WebVideoPlayerView(
+              queryId: '1399',
+              type: 'tv',
+              season: 1,
+              episode: 1,
+              episodeTitle: 'Pilot',
+              hlsViewBuilder:
+                  (_, state, onControllerReady, onSnapshotChanged, _, _, _) {
+                    onControllerReady(fakeController);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      onSnapshotChanged(
+                        const WebPlaybackSnapshot(
+                          isPlaying: false,
+                          position: Duration(seconds: 120),
+                          duration: Duration(seconds: 1800),
+                        ),
+                      );
+                    });
+                    return const ColoredBox(color: Colors.black);
+                  },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip(l10n.playerStop), findsNothing);
+      expect(find.byTooltip(l10n.playerMute), findsNothing);
+      expect(find.byTooltip(l10n.playerTracks), findsOneWidget);
+      expect(find.byTooltip(l10n.playerNextEpisode), findsOneWidget);
+      expect(find.byTooltip(l10n.playerFullscreen), findsOneWidget);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SizedBox.shrink(),
+        ),
+      );
+      await tester.pump();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 }
