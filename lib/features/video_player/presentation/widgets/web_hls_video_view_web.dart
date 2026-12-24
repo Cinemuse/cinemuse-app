@@ -206,6 +206,7 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
       'MANIFEST_PARSED',
       ((JSAny? _, JSAny? _) {
         if (_disposed) return;
+        _playBestQuality(hls);
         _syncHlsTracks();
         _tryPlay();
       }).toJS,
@@ -266,6 +267,19 @@ class _WebHlsVideoViewState extends State<WebHlsVideoView>
     _video.pause();
     _video.removeAttribute('src');
     _video.load();
+  }
+
+  /// Stays on the best quality. The automatic choice measures the download
+  /// speed, but the stream's host sends each quality at a fixed speed: once
+  /// on a lower one, the speed always looks too slow to go back up.
+  void _playBestQuality(JSObject hls) {
+    final levels = hls.getProperty<JSArray<JSObject>>('levels'.toJS).toDart;
+    if (levels.isEmpty) return;
+    // hls.js sorts them from the lowest to the best.
+    final best = (levels.length - 1).toJS;
+    hls
+      ..setProperty('startLevel'.toJS, best)
+      ..setProperty('loadLevel'.toJS, best);
   }
 
   void _tryPlay() {
