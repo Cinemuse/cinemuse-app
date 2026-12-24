@@ -38,6 +38,9 @@ class UserSettings {
   /// [liveTvRewindChoices]). The player keeps less when memory is short.
   final int liveTvRewindMinutes;
 
+  /// Whether the Sport Schedule row is shown on Home.
+  final bool showSportSchedule;
+
   static const liveTvRewindChoices = [2, 5, 15, 30, 60];
 
   const UserSettings({
@@ -64,6 +67,7 @@ class UserSettings {
     this.autoDownloadMissingSubtitles = false,
     this.installedAddons = const [],
     this.liveTvRewindMinutes = 5,
+    this.showSportSchedule = false,
   });
 
   /// A debrid service is switched on and has a key.
@@ -157,6 +161,7 @@ class UserSettings {
           rewindMinutes is int && liveTvRewindChoices.contains(rewindMinutes)
           ? rewindMinutes
           : d.liveTvRewindMinutes,
+      showSportSchedule: readBool('showSportSchedule', d.showSportSchedule),
     );
   }
 
@@ -218,6 +223,7 @@ class UserSettings {
     bool? autoDownloadMissingSubtitles,
     List<StremioAddon>? installedAddons,
     int? liveTvRewindMinutes,
+    bool? showSportSchedule,
   }) {
     return UserSettings(
       displayName: displayName ?? this.displayName,
@@ -249,6 +255,7 @@ class UserSettings {
           autoDownloadMissingSubtitles ?? this.autoDownloadMissingSubtitles,
       installedAddons: installedAddons ?? this.installedAddons,
       liveTvRewindMinutes: liveTvRewindMinutes ?? this.liveTvRewindMinutes,
+      showSportSchedule: showSportSchedule ?? this.showSportSchedule,
     );
   }
 
@@ -293,6 +300,7 @@ class UserSettings {
       'preferredDebridProvider': preferredDebridProvider,
       'autoDownloadMissingSubtitles': autoDownloadMissingSubtitles,
       'liveTvRewindMinutes': liveTvRewindMinutes,
+      'showSportSchedule': showSportSchedule,
     };
   }
 

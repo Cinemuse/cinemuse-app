@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/services/system/connectivity_service.dart';
 import 'package:cinemuse_app/features/home/application/home_providers.dart';
+import 'package:cinemuse_app/features/home/domain/sport_tv_event.dart';
 import 'package:cinemuse_app/features/home/presentation/home_screen.dart';
 import 'package:cinemuse_app/features/media/application/details_provider.dart';
 import 'package:cinemuse_app/features/media/application/own_reviews_provider.dart';
@@ -23,8 +24,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeSettingsNotifier extends SettingsNotifier {
+  _FakeSettingsNotifier([this._initial = const UserSettings()]);
+  final UserSettings _initial;
+
   @override
-  UserSettings build() => const UserSettings();
+  UserSettings build() => _initial;
 }
 
 class _FakeUserListsNotifier extends UserListsNotifier {
@@ -92,6 +96,8 @@ void main() {
     WidgetTester tester, {
     Map<FutureProvider<List<MediaItem>>, List<MediaItem>>? tmdbRows,
     Map<MediaKind, List<MediaItem>> lovedSuggestions = const {},
+    UserSettings settings = const UserSettings(),
+    Future<List<SportTvEvent>> Function(Ref ref)? onFetchSportSchedule,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -107,7 +113,9 @@ void main() {
           if (tmdbRows != null) ...[
             for (final MapEntry(key: row, value: titles) in tmdbRows.entries)
               row.overrideWith((ref) async => titles),
-            sportScheduleProvider.overrideWith((ref) async => []),
+            sportScheduleProvider.overrideWith(
+              onFetchSportSchedule ?? (ref) async => [],
+            ),
             shownWatchHistoryProvider.overrideWithValue(const AsyncData({})),
             allOwnReviewsProvider.overrideWith((ref) async => const {}),
             lovedSuggestionsProvider.overrideWith(
@@ -115,7 +123,7 @@ void main() {
             ),
           ],
           continueWatchingProvider.overrideWithValue(const AsyncData([])),
-          settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+          settingsProvider.overrideWith(() => _FakeSettingsNotifier(settings)),
           profileStreamProvider.overrideWith((ref) => profile.stream),
           userIdProvider.overrideWithValue('user-a'),
           userListsProvider.overrideWith(
@@ -354,5 +362,61 @@ void main() {
     expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('Arrival'), findsOneWidget);
     expect(find.text('Silo'), findsOneWidget);
+  });
+
+  testWidgets('sport schedule row is hidden and not fetched when disabled', (
+    tester,
+  ) async {
+    var fetched = false;
+    await pumpHome(
+      tester,
+      tmdbRows: {
+        trendingProvider: [_movie(1, 'Hero one'), _movie(2, 'Trending two')],
+      },
+      settings: const UserSettings(showSportSchedule: false),
+      onFetchSportSchedule: (ref) async {
+        fetched = true;
+        return [
+          SportTvEvent(
+            dateTime: DateTime.now().add(const Duration(hours: 2)),
+            sportName: 'Football',
+            description: 'Big Match',
+            channels: const ['Channel 1'],
+          ),
+        ];
+      },
+    );
+    await tester.pumpAndSettle();
+
+    expect(fetched, isFalse);
+    expect(find.text('Sport Schedule'), findsNothing);
+    expect(find.textContaining('Big Match'), findsNothing);
+  });
+
+  testWidgets('sport schedule row renders when enabled online', (tester) async {
+    var fetched = false;
+    await pumpHome(
+      tester,
+      tmdbRows: {
+        trendingProvider: [_movie(1, 'Hero one'), _movie(2, 'Trending two')],
+      },
+      settings: const UserSettings(showSportSchedule: true),
+      onFetchSportSchedule: (ref) async {
+        fetched = true;
+        return [
+          SportTvEvent(
+            dateTime: DateTime.now().add(const Duration(hours: 2)),
+            sportName: 'Football',
+            description: 'Big Match',
+            channels: const ['Channel 1'],
+          ),
+        ];
+      },
+    );
+    await tester.pumpAndSettle();
+
+    expect(fetched, isTrue);
+    expect(find.text('Sport Schedule'), findsOneWidget);
+    expect(find.textContaining('Big Match'), findsOneWidget);
   });
 }

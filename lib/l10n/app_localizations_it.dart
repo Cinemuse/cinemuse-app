@@ -1683,6 +1683,14 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get settingsShowSportSchedule =>
+      'Mostra Sport in programma nella Home';
+
+  @override
+  String get settingsShowSportScheduleDesc =>
+      'Mostra gli eventi sportivi in TV sotto Continua a guardare.';
+
+  @override
   String get settingsNone => 'Nessuna';
 
   @override

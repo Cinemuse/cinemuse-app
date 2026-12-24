@@ -3038,6 +3038,18 @@ abstract class AppLocalizations {
   /// **'{minutes} min'**
   String settingsLiveTvRewindMinutes(int minutes);
 
+  /// No description provided for @settingsShowSportSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Sport Schedule on Home'**
+  String get settingsShowSportSchedule;
+
+  /// No description provided for @settingsShowSportScheduleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show upcoming televised sports below Continue Watching.'**
+  String get settingsShowSportScheduleDesc;
+
   /// No description provided for @settingsNone.
   ///
   /// In en, this message translates to:

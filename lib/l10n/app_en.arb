@@ -678,6 +678,8 @@
       "minutes": { "type": "int" }
     }
   },
+  "settingsShowSportSchedule": "Show Sport Schedule on Home",
+  "settingsShowSportScheduleDesc": "Show upcoming televised sports below Continue Watching.",
   "settingsNone": "None",
   "liveTvCategories": "Categories",
   "liveTvProviders": "Providers",

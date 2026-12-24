@@ -43,7 +43,9 @@ List<SportTvEvent> upcomingSportEvents(
   return upcoming;
 }
 
-final sportScheduleProvider = FutureProvider<List<SportTvEvent>>((ref) async {
+final sportScheduleProvider = FutureProvider.autoDispose<List<SportTvEvent>>((
+  ref,
+) async {
   final timer = Timer(_sportScheduleRefreshEvery, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 

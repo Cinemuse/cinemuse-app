@@ -204,6 +204,27 @@ void main() {
       );
     });
 
+    test('the sport schedule row is off by default, saved when switched, and '
+        'ignores values of the wrong type', () {
+      final stored = UserSettings.fromProfile(_profile(const {}));
+      expect(stored.showSportSchedule, isFalse);
+
+      final enabled = stored.copyWith(showSportSchedule: true);
+      final patch = enabled.preferencesChangedSince(stored);
+      expect(patch, {'showSportSchedule': true});
+      expect(
+        UserSettings.fromProfile(_profile(patch)).showSportSchedule,
+        isTrue,
+      );
+
+      expect(
+        UserSettings.fromProfile(
+          _profile({'showSportSchedule': 'true'}),
+        ).showSportSchedule,
+        isFalse,
+      );
+    });
+
     test('UserSettings handles TorBox preferences and serialization', () {
       final profile = Profile(
         id: 'user_tb',

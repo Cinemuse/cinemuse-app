@@ -161,7 +161,7 @@ UnifiedStreamResolver _streamResolver() {
 
 class _DefaultSettings extends SettingsNotifier {
   @override
-  UserSettings build() => const UserSettings();
+  UserSettings build() => const UserSettings(showSportSchedule: true);
 }
 
 class _NoUpdateCheck extends UpdateNotifier {

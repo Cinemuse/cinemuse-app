@@ -85,4 +85,19 @@ void main() {
 
     expect(container.read(settingsProvider).liveTvRewindMinutes, 15);
   });
+
+  testWidgets('toggling the sport schedule row saves it', (tester) async {
+    final container = await pumpPage(tester);
+
+    expect(container.read(settingsProvider).showSportSchedule, isFalse);
+    expect(find.text('Show Sport Schedule on Home'), findsOneWidget);
+
+    await tester.tap(find.text('Show Sport Schedule on Home'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).showSportSchedule, isTrue);
+
+    await tester.tap(find.text('Show Sport Schedule on Home'));
+    await tester.pumpAndSettle();
+    expect(container.read(settingsProvider).showSportSchedule, isFalse);
+  });
 }

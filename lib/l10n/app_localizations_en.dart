@@ -1666,6 +1666,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsShowSportSchedule => 'Show Sport Schedule on Home';
+
+  @override
+  String get settingsShowSportScheduleDesc =>
+      'Show upcoming televised sports below Continue Watching.';
+
+  @override
   String get settingsNone => 'None';
 
   @override

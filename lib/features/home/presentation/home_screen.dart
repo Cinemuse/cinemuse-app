@@ -92,6 +92,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isOffline = ref.watch(
       connectivityProvider.select((c) => c.value == ConnectivityResult.none),
     );
+    final showSportSchedule = ref.watch(
+      settingsProvider.select((s) => s.showSportSchedule),
+    );
     final isMobile = Breakpoints.isCompact(context);
     final theme = Theme.of(context);
 
@@ -103,7 +106,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onRefresh: () async {
           await refreshUserData(context, ref);
 
-          if (PlatformInfo.supportsLiveTv) {
+          if (PlatformInfo.supportsLiveTv &&
+              ref.read(settingsProvider).showSportSchedule) {
             ref.invalidate(sportScheduleProvider);
           }
           ref.invalidate(trendingProvider);
@@ -150,7 +154,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const RepaintBoundary(child: ContinueWatchingRow()),
 
                     // Sports Schedule (online only, like the TMDB rows)
-                    if (!isOffline && PlatformInfo.supportsLiveTv)
+                    if (!isOffline &&
+                        PlatformInfo.supportsLiveTv &&
+                        showSportSchedule)
                       const RepaintBoundary(child: SportScheduleRow()),
 
                     // Pinned Lists & Collections

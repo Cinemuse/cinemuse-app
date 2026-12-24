@@ -549,6 +549,8 @@
   "settingsLiveTvRewind": "Durata del riavvolgimento",
   "settingsLiveTvRewindDesc": "Quanto puoi tornare indietro in un canale live. Un dispositivo con poca memoria libera ne tiene meno.",
   "settingsLiveTvRewindMinutes": "{minutes} min",
+  "settingsShowSportSchedule": "Mostra Sport in programma nella Home",
+  "settingsShowSportScheduleDesc": "Mostra gli eventi sportivi in TV sotto Continua a guardare.",
   "settingsNone": "Nessuna",
   "liveTvCategories": "Categorie",
   "liveTvProviders": "Provider",

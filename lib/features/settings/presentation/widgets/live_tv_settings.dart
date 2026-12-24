@@ -3,12 +3,13 @@ import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/save_settings.dart';
+import 'package:cinemuse_app/features/settings/presentation/widgets/setting_toggle.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The Live TV category: the rewind length and the playlists.
+/// The Live TV category: rewind length, sport schedule, and playlists.
 class LiveTvSettings extends ConsumerWidget {
   const LiveTvSettings({super.key});
 
@@ -30,7 +31,6 @@ class LiveTvSettings extends ConsumerWidget {
                   label: l10n.settingsLiveTvRewind,
                   description: l10n.settingsLiveTvRewindDesc,
                   icon: Icons.history,
-                  showDivider: false,
                   value: userSettings.liveTvRewindMinutes,
                   choices: [
                     for (final minutes in UserSettings.liveTvRewindChoices)
@@ -41,6 +41,15 @@ class LiveTvSettings extends ConsumerWidget {
                   ],
                   onChanged: (val) =>
                       save((s) => s.copyWith(liveTvRewindMinutes: val)),
+                ),
+                SettingsToggleTile(
+                  label: l10n.settingsShowSportSchedule,
+                  description: l10n.settingsShowSportScheduleDesc,
+                  icon: Icons.sports,
+                  showDivider: false,
+                  value: userSettings.showSportSchedule,
+                  onChanged: (val) =>
+                      save((s) => s.copyWith(showSportSchedule: val)),
                 ),
               ],
             ),
