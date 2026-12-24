@@ -171,6 +171,7 @@ class CinemuseApp extends ConsumerWidget {
             navigatorKey: navigatorKey,
             title: 'Cinemuse',
             debugShowCheckedModeBanner: false,
+            shortcuts: withArrowNavigation(WidgetsApp.defaultShortcuts),
             theme: AppTheme.darkTheme,
             scrollBehavior: const AppScrollBehavior(),
             locale: currentLocale,

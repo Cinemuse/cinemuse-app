@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/presentation/intents.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
@@ -19,6 +20,47 @@ import '../../helpers/focus_helpers.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 
 void main() {
+  testWidgets('arrows move the focus where the defaults scroll (browsers)', (
+    tester,
+  ) async {
+    final nodes = [FocusNode(), FocusNode()];
+    for (final node in nodes) {
+      addTearDown(node.dispose);
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        // What Flutter's own defaults are in a browser.
+        shortcuts: withArrowNavigation({
+          ...WidgetsApp.defaultShortcuts,
+          const SingleActivator(LogicalKeyboardKey.arrowRight):
+              const ScrollIntent(direction: AxisDirection.right),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft):
+              const ScrollIntent(direction: AxisDirection.left),
+        }),
+        home: Row(
+          children: [
+            for (final node in nodes)
+              DpadFocusable(
+                focusNode: node,
+                onTap: _noop,
+                child: const SizedBox(width: 100, height: 100),
+              ),
+          ],
+        ),
+      ),
+    );
+    nodes.first.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(nodes.last.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(nodes.first.hasFocus, isTrue);
+  });
+
   testWidgets('Pressing arrowLeft on the first card keeps focus there', (
     tester,
   ) async {
