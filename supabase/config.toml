@@ -394,6 +394,10 @@ verify_jwt = false
 [functions.refresh-agenda]
 verify_jwt = false
 
+# Called by the database's cron job; takes no input (only messages still to send).
+[functions.send-notifications]
+verify_jwt = false
+
 # Serves a public playlist and guide; its POST only refreshes a guide source that is due.
 [functions.live-tv]
 verify_jwt = false
