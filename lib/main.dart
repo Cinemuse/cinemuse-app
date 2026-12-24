@@ -80,6 +80,7 @@ void main() {
 
       final startsFullScreen = await configureDesktopWindow();
       registerLinuxDesktopEntry();
+      final savedLanguage = await LocaleNotifier.readSavedLanguage();
 
       // Custom error handling for Flutter errors to use terse stack traces
       FlutterError.onError = (details) {
@@ -96,6 +97,10 @@ void main() {
             if (initialWebRoute != null)
               pendingWebRouteProvider.overrideWith(
                 () => SettableNotifier<AppWebRoute?>(initialWebRoute),
+              ),
+            if (savedLanguage != null)
+              localeProvider.overrideWith(
+                () => LocaleNotifier(startsWith: savedLanguage),
               ),
             if (startsFullScreen)
               appFullScreenProvider.overrideWith(

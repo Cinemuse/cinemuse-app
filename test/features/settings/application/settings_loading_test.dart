@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cinemuse_app/core/application/locale_service.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/features/profile/data/profile_repository.dart';
@@ -9,6 +10,7 @@ import 'package:cinemuse_app/features/settings/data/user_secrets_repository.dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 
@@ -42,6 +44,8 @@ void main() {
   late ProviderContainer container;
 
   setUp(() {
+    // The app language is also saved on the device.
+    SharedPreferences.setMockInitialValues({});
     profileRepo = MockProfileRepository();
     authEvents = StreamController<AuthState>.broadcast();
     when(
@@ -73,6 +77,28 @@ void main() {
   tearDown(() {
     container.dispose();
     authEvents.close();
+  });
+
+  test('the next start opens in the language the settings loaded', () async {
+    when(
+      () => profileRepo.getProfile('user-a'),
+    ).thenAnswer((_) async => _profile('user-a', {'appLanguage': 'it'}));
+    expect(await LocaleNotifier.readSavedLanguage(), isNull);
+    expect(container.read(localeProvider).languageCode, 'en');
+
+    await container.read(settingsProvider.notifier).initSettings();
+    await pumpEventQueue();
+
+    final saved = await LocaleNotifier.readSavedLanguage();
+    expect(saved, 'it');
+    final nextStart = ProviderContainer(
+      retry: noProviderRetry,
+      overrides: [
+        localeProvider.overrideWith(() => LocaleNotifier(startsWith: saved!)),
+      ],
+    );
+    addTearDown(nextStart.dispose);
+    expect(nextStart.read(localeProvider).languageCode, 'it');
   });
 
   test('does not save when loading the settings failed', () async {
