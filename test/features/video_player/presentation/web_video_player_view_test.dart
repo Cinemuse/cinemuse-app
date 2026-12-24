@@ -19,6 +19,7 @@ import 'package:cinemuse_app/features/video_player/presentation/widgets/video_pl
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -487,6 +488,29 @@ void main() {
       expect(find.byTooltip(l10n.playerTracks), findsOneWidget);
       expect(find.byTooltip(l10n.playerNextEpisode), findsOneWidget);
       expect(find.byTooltip(l10n.playerFullscreen), findsOneWidget);
+
+      // A tap hides the controls and the next one brings them back to stay.
+      final tracksButton = find.byTooltip(l10n.playerTracks).hitTestable();
+      Future<void> tapLikeABrowser() async {
+        const position = Offset(60, 250);
+        await tester.tapAt(position);
+        // Browsers send this when the finger leaves the screen.
+        tester.binding.handlePointerEvent(
+          const PointerHoverEvent(
+            position: position,
+            kind: PointerDeviceKind.touch,
+          ),
+        );
+        // Long enough for the tap not to become a double tap.
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      expect(tracksButton, findsOneWidget);
+      await tapLikeABrowser();
+      expect(tracksButton, findsNothing);
+      await tapLikeABrowser();
+      expect(tracksButton, findsOneWidget);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(

@@ -314,7 +314,11 @@ class _WebPlayerControlsState extends State<WebPlayerControls> {
               }
             },
             child: MouseRegion(
-              onHover: (_) => _showControls(),
+              // A finger leaving the screen also arrives as a hover: it would
+              // show the controls just before the tap, which then hides them.
+              onHover: (event) {
+                if (event.kind == PointerDeviceKind.mouse) _showControls();
+              },
               cursor: (_visible || !snapshot.isFullscreen)
                   ? SystemMouseCursors.basic
                   : SystemMouseCursors.none,
