@@ -123,6 +123,9 @@
   "authInvalidEmail": "Inserisci un'email valida",
   "authPasswordTooShort": "La password deve avere almeno 6 caratteri",
   "authSignIn": "Accedi",
+  "authCreateAccount": "Crea un account",
+  "webDownloadApp": "Scarica l'app",
+  "webDownloadAppDesc": "Per Android, Windows e Linux.",
   "settingsErrorSaving": "Errore salvataggio: {error}",
   
   "detailsEpisodes": "Episodi",

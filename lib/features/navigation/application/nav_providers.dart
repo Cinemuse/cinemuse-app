@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/application/settable_notifier.dart';
+import 'package:cinemuse_app/features/navigation/application/web_url_bridge.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 
 /// Tab indexes of the shell, in navbar order (REV-12).
@@ -23,6 +24,11 @@ final pendingWebRouteProvider =
     NotifierProvider<SettableNotifier<AppWebRoute?>, AppWebRoute?>(
       () => SettableNotifier(null),
     );
+
+/// Opens a plain page of the website (sign-up, downloads). Web only.
+final leaveToWebPageProvider = Provider.autoDispose<void Function(String path)>(
+  (ref) => leaveToWebPage,
+);
 
 /// The navigator inside the shell (pages opened from a tab). Lives for the
 /// whole session: the shell and the Back handling share the same key.

@@ -41,6 +41,10 @@ void replaceWebPath(String path) {
   }
 }
 
+/// Leaves the app for another page of the website, in the same tab: the
+/// browser's Back comes back to the app.
+void leaveToWebPage(String path) => web.window.location.assign(path);
+
 VoidCallback listenWebPopState(void Function(String path) onPath) {
   final listener = ((web.Event _) {
     onPath(web.window.location.pathname);

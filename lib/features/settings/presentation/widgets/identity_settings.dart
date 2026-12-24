@@ -1,5 +1,8 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/setting_input.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
@@ -7,7 +10,8 @@ import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The Identity category: the display name and Log out.
+/// The Identity category: the display name, Log out and, on the Web, the way
+/// to the app downloads.
 class IdentitySettings extends ConsumerWidget {
   const IdentitySettings({super.key});
 
@@ -34,6 +38,15 @@ class IdentitySettings extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 16),
+            if (PlatformInfo.isWeb)
+              SettingsTile(
+                label: l10n.webDownloadApp,
+                description: l10n.webDownloadAppDesc,
+                icon: Icons.download_rounded,
+                onTap: () => ref.read(leaveToWebPageProvider)(
+                  AppWebRoute.downloadPagePath,
+                ),
+              ),
             SettingsTile(
               label: l10n.settingsLogout,
               icon: Icons.logout_rounded,

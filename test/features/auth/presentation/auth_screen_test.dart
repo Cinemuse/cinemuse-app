@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/auth/presentation/auth_screen.dart';
+import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,8 +54,9 @@ void main() {
   /// The sign-in screen; signing in waits for [answer].
   Future<void> pumpScreen(
     WidgetTester tester,
-    Completer<AuthResponse> answer,
-  ) async {
+    Completer<AuthResponse> answer, {
+    void Function(String path)? onLeave,
+  }) async {
     final client = MockSupabaseClient();
     when(() => client.auth).thenReturn(goTrue);
     when(
@@ -68,6 +71,8 @@ void main() {
         retry: noProviderRetry,
         overrides: [
           supabaseClientProvider.overrideWithValue(client),
+          if (onLeave != null)
+            leaveToWebPageProvider.overrideWithValue(onLeave),
           localizationsProvider.overrideWithValue(
             lookupAppLocalizations(const Locale('en')),
           ),
@@ -100,6 +105,28 @@ void main() {
 
     expect(find.text('me@test.com'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('on the Web, links under Sign In open the sign-up and download '
+      'pages', (tester) async {
+    PlatformInfo.setWebForTesting(true);
+    addTearDown(() => PlatformInfo.setWebForTesting(null));
+    final opened = <String>[];
+    await pumpScreen(tester, Completer(), onLeave: opened.add);
+
+    await tester.tap(find.text('Create an account'));
+    await tester.ensureVisible(find.text('Download the app'));
+    await tester.tap(find.text('Download the app'));
+
+    expect(opened, ['/signup/', '/download/']);
+  });
+
+  testWidgets('outside the Web, there are no website links', (tester) async {
+    await pumpScreen(tester, Completer());
+
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Create an account'), findsNothing);
+    expect(find.text('Download the app'), findsNothing);
   });
 
   testWidgets('with the remote the boxes wait for OK; the keyboard Next '

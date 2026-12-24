@@ -740,6 +740,24 @@ abstract class AppLocalizations {
   /// **'Sign In'**
   String get authSignIn;
 
+  /// No description provided for @authCreateAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account'**
+  String get authCreateAccount;
+
+  /// No description provided for @webDownloadApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the app'**
+  String get webDownloadApp;
+
+  /// No description provided for @webDownloadAppDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For Android, Windows and Linux.'**
+  String get webDownloadAppDesc;
+
   /// No description provided for @settingsErrorSaving.
   ///
   /// In en, this message translates to:

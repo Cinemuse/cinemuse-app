@@ -1,6 +1,9 @@
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
+import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -228,6 +231,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ),
                   ),
 
+                  if (PlatformInfo.isWeb) ...[
+                    const SizedBox(height: 16),
+                    _WebPageLink(
+                      label: l10n.authCreateAccount,
+                      path: AppWebRoute.signUpPagePath,
+                    ),
+                    _WebPageLink(
+                      label: l10n.webDownloadApp,
+                      path: AppWebRoute.downloadPagePath,
+                    ),
+                  ],
+
                   if (_hasDevLogin) ...[
                     const SizedBox(height: 16),
                     SizedBox(
@@ -252,6 +267,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A quiet link under Sign In to another page of the website.
+class _WebPageLink extends ConsumerWidget {
+  final String label;
+  final String path;
+
+  const _WebPageLink({required this.label, required this.path});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return TextButton(
+      style: TextButton.styleFrom(foregroundColor: AppTheme.textMuted),
+      onPressed: () => ref.read(leaveToWebPageProvider)(path),
+      child: Text(label),
     );
   }
 }

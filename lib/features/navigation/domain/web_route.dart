@@ -12,6 +12,10 @@ sealed class AppWebRoute {
   static const settingsPath = '/settings';
   static const historyPath = '/history';
 
+  /// Plain pages of the website, next to the Web app and outside it.
+  static const signUpPagePath = '/signup/';
+  static const downloadPagePath = '/download/';
+
   static String mediaDetailsPath(String mediaId, String mediaType) {
     final normalizedType = mediaType.toLowerCase() == 'movie' ? 'movie' : 'tv';
     return '/$normalizedType/$mediaId';

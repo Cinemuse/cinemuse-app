@@ -1,7 +1,9 @@
 import 'package:cinemuse_app/core/application/locale_service.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
+import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/features/profile/data/profile_repository.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
@@ -79,6 +81,41 @@ void main() {
       await tester.pump();
 
       expect(auth.signOuts, 1);
+    });
+  }
+
+  for (final (isWeb, opened) in [
+    (true, ['/download/']),
+    (false, <String>[]),
+  ]) {
+    testWidgets('Download the app is ${isWeb ? '' : 'not '}shown '
+        '${isWeb ? 'on' : 'outside'} the Web', (tester) async {
+      PlatformInfo.setWebForTesting(isWeb);
+      addTearDown(() => PlatformInfo.setWebForTesting(null));
+      final paths = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: noProviderRetry,
+          overrides: [
+            settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+            leaveToWebPageProvider.overrideWithValue(paths.add),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: IdentitySettings()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final row = find.text('Download the app');
+      expect(row, isWeb ? findsOneWidget : findsNothing);
+      if (isWeb) await tester.tap(row);
+
+      expect(paths, opened);
     });
   }
 

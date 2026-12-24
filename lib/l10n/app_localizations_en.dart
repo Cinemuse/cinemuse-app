@@ -370,6 +370,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSignIn => 'Sign In';
 
   @override
+  String get authCreateAccount => 'Create an account';
+
+  @override
+  String get webDownloadApp => 'Download the app';
+
+  @override
+  String get webDownloadAppDesc => 'For Android, Windows and Linux.';
+
+  @override
   String settingsErrorSaving(Object error) {
     return 'Error saving: $error';
   }
