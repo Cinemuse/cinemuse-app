@@ -61,6 +61,9 @@ void main() {
           overlays: SystemUiOverlay.values,
         ),
         initializeDesktopWindowManager(),
+        // The browser's right-click menu would open over the app's own menus.
+        // Text fields then show Flutter's cut, copy and paste menu instead.
+        if (kIsWeb) BrowserContextMenu.disableContextMenu(),
       ]);
 
       // System configurations
