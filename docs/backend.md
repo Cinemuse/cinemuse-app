@@ -32,6 +32,7 @@ Public sign-up is off: new users are added in the dashboard (Authentication → 
 
 - `profiles`, `watch_history` and `watch_logs` are live: a change on one device reaches the others at once. A table the app streams must be added to the `supabase_realtime` publication.
 - The public `livetv` storage folder (the default playlist, its guide and the channel logos) is data, not schema, so it isn't in the migrations.
+- The private `status` storage folder holds one file, `status.json`, for the website's status page: what works today. Signed-in users read it; only an account with `status_writer` in its app metadata writes it.
 
 ## Migrations
 
