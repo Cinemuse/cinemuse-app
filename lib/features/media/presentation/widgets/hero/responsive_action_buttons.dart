@@ -261,7 +261,7 @@ class _SplitPlayButtonState extends State<_SplitPlayButton> {
     final divider = Container(
       width: 1,
       height: 28,
-      color: theme.colorScheme.onPrimary.withValues(alpha: 0.3),
+      color: AppTheme.textWhite.withValues(alpha: 0.3),
     );
 
     final chevronButton = PopupMenuButton<int>(
@@ -314,7 +314,7 @@ class _SplitPlayButtonState extends State<_SplitPlayButton> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
               child: Icon(
                 Icons.keyboard_arrow_down,
-                color: theme.colorScheme.onPrimary,
+                color: AppTheme.textWhite,
                 size: 22,
               ),
             ),
@@ -334,7 +334,9 @@ class _SplitPlayButtonState extends State<_SplitPlayButton> {
       builder: (context, isFocused, isHovered, child) {
         return Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
+            color: isFocused || isHovered
+                ? AppTheme.mainButtonHover
+                : AppTheme.mainButton,
             borderRadius: AppTheme.radius12,
             boxShadow: isFocused || isHovered
                 ? AppTheme.shadowAccentGlow
@@ -421,8 +423,6 @@ class _PlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return DpadFocusable(
       autofocus: true,
       autoScroll: false,
@@ -435,7 +435,9 @@ class _PlayButton extends StatelessWidget {
           width: isFullWidth ? double.infinity : null,
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 15),
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary,
+            color: isFocused || isHovered
+                ? AppTheme.mainButtonHover
+                : AppTheme.mainButton,
             borderRadius: AppTheme.radius12,
             boxShadow: isFocused || isHovered
                 ? AppTheme.shadowAccentGlow

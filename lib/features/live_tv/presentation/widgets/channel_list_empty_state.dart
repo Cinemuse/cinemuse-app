@@ -61,21 +61,6 @@ class ChannelListEmptyState extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.playlist_add_rounded, size: 20),
                 label: Text(l10n.liveTvManagePlaylists),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.08),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.1),
-                    ),
-                  ),
-                  elevation: 0,
-                ),
               ),
             ],
           ],

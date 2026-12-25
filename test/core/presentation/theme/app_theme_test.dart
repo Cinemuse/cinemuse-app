@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/search/presentation/widgets/search_hover_button.dart';
 import 'package:flutter/gestures.dart';
@@ -68,6 +70,103 @@ void main() {
       expect(material.textStyle?.color, AppTheme.textMuted);
     });
   }
+
+  group('main and second button', () {
+    Material materialOf(WidgetTester tester, Finder button) =>
+        tester.widget<Material>(
+          find.descendant(of: button, matching: find.byType(Material)),
+        );
+
+    double contrast(Color a, Color b) {
+      final (la, lb) = (a.computeLuminance(), b.computeLuminance());
+      return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
+    }
+
+    test('the main button: its text reads in every state', () {
+      final style = AppTheme.darkTheme.elevatedButtonTheme.style!;
+      for (final states in [
+        <WidgetState>{},
+        {WidgetState.hovered},
+        {WidgetState.focused},
+        {WidgetState.hovered, WidgetState.pressed},
+      ]) {
+        expect(
+          contrast(
+            style.foregroundColor!.resolve(states)!,
+            style.backgroundColor!.resolve(states)!,
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason: '$states',
+        );
+      }
+    });
+
+    test('the main button: darker under the mouse, darker still pressed', () {
+      final background =
+          AppTheme.darkTheme.elevatedButtonTheme.style!.backgroundColor!;
+      final normal = background.resolve({})!.computeLuminance();
+      final hovered = background.resolve({
+        WidgetState.hovered,
+      })!.computeLuminance();
+      final pressed = background.resolve({
+        WidgetState.hovered,
+        WidgetState.pressed,
+      })!.computeLuminance();
+      expect(hovered, lessThan(normal));
+      expect(pressed, lessThan(hovered));
+    });
+
+    testWidgets('a switched-off second button looks switched off', (
+      tester,
+    ) async {
+      await pumpThemed(
+        tester,
+        Column(
+          children: [
+            OutlinedButton(onPressed: () {}, child: const Text('On')),
+            const OutlinedButton(onPressed: null, child: Text('Off')),
+          ],
+        ),
+      );
+      final on = materialOf(tester, find.widgetWithText(OutlinedButton, 'On'));
+      final off = materialOf(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Off'),
+      );
+      expect(on.textStyle?.color, AppTheme.textWhite);
+      expect(off.textStyle?.color, isNot(on.textStyle?.color));
+      expect(
+        (off.shape! as OutlinedBorder).side.color,
+        isNot((on.shape! as OutlinedBorder).side.color),
+      );
+    });
+
+    // Flutter makes buttons shorter on a PC by default.
+    testWidgets(
+      'the same size and corners on a PC and a phone',
+      (tester) async {
+        await pumpThemed(
+          tester,
+          Column(
+            children: [
+              ElevatedButton(onPressed: () {}, child: const Text('Main')),
+              OutlinedButton(onPressed: () {}, child: const Text('Second')),
+            ],
+          ),
+        );
+        for (final type in [ElevatedButton, OutlinedButton]) {
+          final button = find.byType(type);
+          expect(tester.getSize(button).height, 48);
+          expect(
+            (materialOf(tester, button).shape! as RoundedRectangleBorder)
+                .borderRadius,
+            AppTheme.radius12,
+          );
+        }
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
+  });
 
   group('hover colour', () {
     /// What the button under [finder] paints in [states].

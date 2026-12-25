@@ -190,22 +190,19 @@ class _SourceList<T extends LiveTvSource> extends ConsumerWidget {
           ),
         if (PlatformInfo.supportsOwnPlaylists) ...[
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _showAddLinkDialog(context, ref),
-                  icon: const Icon(LucideIcons.link, size: 16),
-                  label: Text(l10n.liveTvAddUrl),
-                ),
+              ElevatedButton.icon(
+                onPressed: () => _showAddLinkDialog(context, ref),
+                icon: const Icon(LucideIcons.link, size: 18),
+                label: Text(l10n.liveTvAddUrl),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () => _pickAndAddLocalFile(context, ref),
-                  icon: const Icon(LucideIcons.folderInput, size: 16),
-                  label: Text(l10n.liveTvAddFile),
-                ),
+              OutlinedButton.icon(
+                onPressed: () => _pickAndAddLocalFile(context, ref),
+                icon: const Icon(LucideIcons.folderInput, size: 18),
+                label: Text(l10n.liveTvAddFile),
               ),
             ],
           ),
@@ -285,9 +282,9 @@ class _RefreshButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final isRefreshing = ref.watch(liveTvRefreshProvider);
-    return FilledButton.tonalIcon(
+    return OutlinedButton.icon(
       onPressed: isRefreshing ? null : () => _refresh(context, ref, l10n),
-      icon: const Icon(LucideIcons.refreshCw, size: 16),
+      icon: const Icon(LucideIcons.refreshCw, size: 18),
       label: Text(l10n.liveTvRefreshAll),
     );
   }

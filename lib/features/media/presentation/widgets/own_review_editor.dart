@@ -344,38 +344,25 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    // Filled like the sheet's "Edit review": bare text on the sheet's colour
-    // didn't read as a button.
-    final cancel = _EditorButton(
-      label: l10n.commonCancel,
-      color: AppTheme.textWhite,
-      background: AppTheme.textWhite.withValues(alpha: 0.08),
-      border: AppTheme.textWhite.withValues(alpha: 0.1),
-      onTap: onCancel,
+    final cancel = OutlinedButton(
+      onPressed: onCancel,
+      child: Text(l10n.commonCancel),
     );
-    final save = _EditorButton(
-      label: l10n.ownReviewSave,
-      color: AppTheme.textWhite,
-      background: AppTheme.accent,
+    final save = ElevatedButton(
       focusNode: saveFocusNode,
-      onTap: onSave,
+      onPressed: onSave,
+      child: Text(l10n.ownReviewSave),
     );
-    final remove = onRemove == null
-        ? null
-        : _EditorButton(
-            label: l10n.ownReviewRemove,
-            color: AppTheme.error,
-            onTap: onRemove!,
-          );
+    final remove = onRemove == null ? null : _RemoveButton(onTap: onRemove!);
 
     if (isInOneRow) {
       return Row(
         children: [
           ?remove,
           const Spacer(),
-          SizedBox(width: 110, child: cancel),
-          const SizedBox(width: 10),
-          SizedBox(width: 110, child: save),
+          cancel,
+          const SizedBox(width: 12),
+          save,
         ],
       );
     }
@@ -395,43 +382,26 @@ class _Buttons extends StatelessWidget {
   }
 }
 
-class _EditorButton extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color? background;
-  final Color? border;
-  final FocusNode? focusNode;
+/// "Remove review": red words alone, away from Save and Cancel.
+class _RemoveButton extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _EditorButton({
-    required this.label,
-    required this.color,
-    this.background,
-    this.border,
-    this.focusNode,
-    required this.onTap,
-  });
+  const _RemoveButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
-      focusNode: focusNode,
       onTap: onTap,
       borderRadius: AppTheme.radius12,
       child: Container(
-        height: 46,
+        height: 48,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: AppTheme.radius12,
-          border: border == null ? null : Border.all(color: border!),
-        ),
         child: Text(
-          label,
+          AppLocalizations.of(context)!.ownReviewRemove,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: color,
+          style: const TextStyle(
+            color: AppTheme.error,
             fontSize: 15,
             fontWeight: FontWeight.bold,
           ),

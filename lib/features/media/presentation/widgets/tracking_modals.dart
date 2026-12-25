@@ -458,18 +458,7 @@ class MarkPrecedingModal {
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => Navigator.pop(modalContext, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.accent,
-                  foregroundColor: AppTheme.textWhite,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppTheme.radius12,
-                  ),
-                ),
-                child: Text(
-                  l10n.detailsMarkAll,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                child: Text(l10n.detailsMarkAll),
               ),
               const SizedBox(height: 12),
               TextButton(

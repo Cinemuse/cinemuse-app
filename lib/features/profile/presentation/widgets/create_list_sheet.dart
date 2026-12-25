@@ -137,18 +137,7 @@ class _CreateListSheetState extends State<CreateListSheet> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: _canCreate ? _handleCreate : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.accent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: Text(
-                      l10n.commonCreate,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+                    child: Text(l10n.commonCreate),
                   ),
                 ),
               ],

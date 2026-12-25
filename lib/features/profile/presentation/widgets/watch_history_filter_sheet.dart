@@ -199,23 +199,9 @@ class _WatchHistoryFilterSheetState extends State<WatchHistoryFilterSheet> {
   }
 
   Widget _buildApplyButton(AppLocalizations l10n) {
-    return SizedBox(
-      height: 46,
-      child: ElevatedButton(
-        onPressed: () => Navigator.of(context).pop(_filter),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppTheme.accent,
-          foregroundColor: AppTheme.primary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          elevation: 0,
-        ),
-        child: Text(
-          l10n.watchHistoryApplyFilters,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-      ),
+    return ElevatedButton(
+      onPressed: () => Navigator.of(context).pop(_filter),
+      child: Text(l10n.watchHistoryApplyFilters),
     );
   }
 }

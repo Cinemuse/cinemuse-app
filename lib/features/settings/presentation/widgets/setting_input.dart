@@ -151,16 +151,6 @@ class _SettingInputState extends ConsumerState<SettingInput> {
           height: 48,
           child: ElevatedButton.icon(
             onPressed: (_isDirty && !_isSaving) ? _handleSave : null,
-            // Enabled colours only: the disabled look is the theme's.
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              elevation: 0,
-            ),
             icon: _isSaving
                 ? const SizedBox(
                     width: 16,

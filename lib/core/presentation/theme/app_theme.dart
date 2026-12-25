@@ -17,6 +17,12 @@ class AppTheme {
   static Color get accentSelectedBg => accent.withValues(alpha: 0.25);
   static Color get accentSelectedBorder => accent.withValues(alpha: 0.5);
 
+  // The main button: a deeper pink than the accent, so its white text reads
+  // (4.7:1, against 3.5:1 on the accent).
+  static const Color mainButton = Color(0xFFc026d3);
+  static const Color mainButtonHover = Color(0xFFa21caf);
+  static const Color mainButtonPressed = Color(0xFF86198f);
+
   static const Color favorites = Color(0xFFef4444); // Red 500
   static const Color watchlist = Color(0xFFeab308); // Yellow 500
 
@@ -132,6 +138,94 @@ class AppTheme {
         return states.contains(WidgetState.hovered) ? accentHoverBg : null;
       });
 
+  // The size and text of the main and the second button. The standard density
+  // keeps them as tall on a PC as on a phone.
+  static const _buttonBase = ButtonStyle(
+    mouseCursor: clickCursor,
+    backgroundBuilder: ButtonFocusRing.builder,
+    visualDensity: VisualDensity.standard,
+    minimumSize: WidgetStatePropertyAll(Size(64, 48)),
+    padding: WidgetStatePropertyAll(
+      EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+    ),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: radius12),
+    ),
+    textStyle: WidgetStatePropertyAll(
+      TextStyle(
+        fontFamily: 'Outfit',
+        fontWeight: FontWeight.bold,
+        fontSize: 16,
+      ),
+    ),
+    // The background and the line show every state.
+    overlayColor: WidgetStatePropertyAll(Colors.transparent),
+  );
+
+  /// The main button (`ElevatedButton`): the one action a screen is for.
+  static final _mainButtonStyle = _buttonBase.copyWith(
+    // Disabled first: a greyed button must not look pressable (REV-313).
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return Colors.white.withValues(alpha: 0.08);
+      }
+      if (states.contains(WidgetState.pressed)) return mainButtonPressed;
+      if (states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused)) {
+        return mainButtonHover;
+      }
+      return mainButton;
+    }),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? textMuted : textWhite,
+    ),
+    elevation: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return 0;
+      if (states.contains(WidgetState.focused)) return 4;
+      if (states.contains(WidgetState.hovered)) return 4;
+      return 2;
+    }),
+    shadowColor: const WidgetStatePropertyAll(accentGlow),
+  );
+
+  /// The quieter second button (`OutlinedButton`), beside a main one.
+  static final _secondButtonStyle = _buttonBase.copyWith(
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return Colors.transparent;
+      if (states.contains(WidgetState.pressed)) {
+        return accent.withValues(alpha: 0.2);
+      }
+      if (states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused)) {
+        return accentHoverBg;
+      }
+      return Colors.transparent;
+    }),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? textMuted.withValues(alpha: 0.6)
+          : textWhite,
+    ),
+    side: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return BorderSide(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 1.5,
+        );
+      }
+      final isHighlighted =
+          states.contains(WidgetState.focused) ||
+          states.contains(WidgetState.hovered);
+      return BorderSide(
+        color: isHighlighted
+            ? accentSelectedBorder
+            : Colors.white.withValues(alpha: 0.2),
+        width: 1.5,
+      );
+    }),
+    elevation: const WidgetStatePropertyAll(0),
+  );
+
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
@@ -186,109 +280,9 @@ class AppTheme {
       focusColor: accentHoverBg,
       hoverColor: accentHoverBg,
 
-      // ElevatedButton Theme
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(
-          mouseCursor: clickCursor,
-          backgroundBuilder: ButtonFocusRing.builder,
-          // Disabled first: a greyed button must not look pressable
-          // (REV-313). Buttons with their own `styleFrom` colours fall back
-          // here when disabled, as `styleFrom` only sets the enabled ones.
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.disabled)) {
-              return Colors.white.withValues(alpha: 0.08);
-            }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.focused)) {
-              return accentHover;
-            }
-            return accent;
-          }),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.disabled) ? textMuted : textWhite,
-          ),
-          side: const WidgetStatePropertyAll(BorderSide.none),
-          elevation: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.disabled)) return 0;
-            if (states.contains(WidgetState.focused)) return 4;
-            if (states.contains(WidgetState.hovered)) return 4;
-            return 2;
-          }),
-          shadowColor: const WidgetStatePropertyAll(accentGlow),
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.focused)) {
-              return accent.withValues(alpha: 0.12);
-            }
-            return null;
-          }),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontFamily: 'Outfit',
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-        ),
-      ),
-
-      // OutlinedButton Theme
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: ButtonStyle(
-          mouseCursor: clickCursor,
-          backgroundBuilder: ButtonFocusRing.builder,
-          foregroundColor: const WidgetStatePropertyAll(textWhite),
-          side: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.focused) ||
-                states.contains(WidgetState.hovered)) {
-              return BorderSide(
-                color: accent.withValues(alpha: 0.5),
-                width: 1.5,
-              );
-            }
-            return BorderSide(
-              color: Colors.white.withValues(alpha: 0.2),
-              width: 1.5,
-            );
-          }),
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.focused)) {
-              return accentHoverBg;
-            }
-            if (states.contains(WidgetState.hovered)) {
-              return accent.withValues(alpha: 0.08);
-            }
-            return Colors.transparent;
-          }),
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.focused)) {
-              return accent.withValues(alpha: 0.12);
-            }
-            return null;
-          }),
-          elevation: const WidgetStatePropertyAll(0),
-          shadowColor: const WidgetStatePropertyAll(accentGlow),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          ),
-          textStyle: const WidgetStatePropertyAll(
-            TextStyle(
-              fontFamily: 'Outfit',
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
-          ),
-        ),
-      ),
+      // The main button and the quieter second one
+      elevatedButtonTheme: ElevatedButtonThemeData(style: _mainButtonStyle),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: _secondButtonStyle),
 
       // TextButton Theme
       textButtonTheme: TextButtonThemeData(

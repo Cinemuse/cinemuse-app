@@ -27,18 +27,6 @@ class HeroActionButtons extends StatelessWidget {
             onPressed: onPlay,
             icon: const Icon(Icons.play_arrow_rounded, size: 24),
             label: Text(l10n.detailsPlayNow),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
-              foregroundColor: AppTheme.textWhite,
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-              textStyle: theme.textTheme.bodyMedium!.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-              shape: const StadiumBorder(),
-              elevation: 6,
-              shadowColor: primary.withValues(alpha: 0.35),
-            ),
           ),
           const SizedBox(width: 14),
 

@@ -153,7 +153,7 @@ class _AddRemotePlaylistDialogState extends State<AddRemotePlaylistDialog> {
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.commonCancel),
         ),
-        FilledButton(
+        ElevatedButton(
           onPressed: _canSubmit ? _create : null,
           child: Text(l10n.commonCreate),
         ),
