@@ -1511,6 +1511,59 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsCloseAppDesc => 'Chiude l\'app su questo computer.';
 
   @override
+  String get reportProblem => 'Segnala un problema';
+
+  @override
+  String get reportProblemDesc => 'Qualcosa non va? Raccontacelo da qui.';
+
+  @override
+  String reportEpisode(String title, int season, int episode) {
+    return '$title, stagione $season, episodio $episode';
+  }
+
+  @override
+  String get reportMessageHint => 'Cosa succede?';
+
+  @override
+  String get reportMessageOptionalHint =>
+      'Vuoi aggiungere qualcosa? (facoltativo)';
+
+  @override
+  String get reportMessageMissing =>
+      'Raccontaci cosa succede, bastano due parole.';
+
+  @override
+  String get reportAddScreenshot => 'Aggiungi uno screenshot';
+
+  @override
+  String get reportScreenshotAdded => 'Screenshot aggiunto';
+
+  @override
+  String get reportRemoveScreenshot => 'Togli lo screenshot';
+
+  @override
+  String get reportScreenshotRefused =>
+      'Questa immagine non si può inviare. Scegli un PNG o un JPG da 5 MB al massimo.';
+
+  @override
+  String get reportScreenshotFailed =>
+      'Non siamo riusciti ad aprire l\'immagine. Provane un\'altra.';
+
+  @override
+  String get reportWhatIsSent =>
+      'Insieme alla segnalazione inviamo il tuo account, la versione dell\'app, il dispositivo e le ultime attività registrate dall\'app.';
+
+  @override
+  String get reportSend => 'Invia';
+
+  @override
+  String get reportSent => 'Segnalazione inviata. Grazie!';
+
+  @override
+  String get reportNotSent =>
+      'Non siamo riusciti a inviare la segnalazione. Controlla la connessione e riprova.';
+
+  @override
   String get settingsAudioLanguage => 'Lingua Audio';
 
   @override

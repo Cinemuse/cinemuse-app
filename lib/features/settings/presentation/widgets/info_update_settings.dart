@@ -1,6 +1,7 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/problem_report/presentation/problem_report_sheet.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/release_notes.dart';
@@ -15,7 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The Info & updates category: the installed version, a new one with
-/// Update now (then the download) and its notes, and Check for updates.
+/// Update now (then the download) and its notes, Check for updates, and
+/// Report a problem.
 class InfoUpdateSettings extends ConsumerWidget {
   const InfoUpdateSettings({super.key});
 
@@ -48,6 +50,19 @@ class InfoUpdateSettings extends ConsumerWidget {
             _UpdateActions(state: state, hasUpdate: hasUpdate),
           ],
         ),
+        if (PlatformInfo.supportsProblemReports)
+          SettingsCard(
+            children: [
+              SettingsTile(
+                label: l10n.reportProblem,
+                description: l10n.reportProblemDesc,
+                descriptionMaxLines: 2,
+                icon: Icons.feedback_outlined,
+                showDivider: false,
+                onTap: () => ProblemReportSheet.show(context),
+              ),
+            ],
+          ),
         if (hasUpdate && notes.isNotEmpty) _ReleaseNotesCard(notes: notes),
         // In full screen, or on a TV with a remote, there's no window
         // button to close it with.

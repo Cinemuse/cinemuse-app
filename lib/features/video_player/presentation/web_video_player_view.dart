@@ -332,6 +332,7 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
 
   Widget _buildErrorView(PlayerParams params, Object err, VoidCallback leave) {
     return PlayerErrorView(
+      params: params,
       message: err is StreamingFailure
           ? null
           : ref.read(errorMapperProvider).map(err).message,

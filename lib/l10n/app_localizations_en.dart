@@ -1499,6 +1499,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCloseAppDesc => 'Closes the app on this computer.';
 
   @override
+  String get reportProblem => 'Report a problem';
+
+  @override
+  String get reportProblemDesc => 'Something not working? Tell us from here.';
+
+  @override
+  String reportEpisode(String title, int season, int episode) {
+    return '$title, season $season, episode $episode';
+  }
+
+  @override
+  String get reportMessageHint => 'What\'s happening?';
+
+  @override
+  String get reportMessageOptionalHint => 'Anything to add? (optional)';
+
+  @override
+  String get reportMessageMissing =>
+      'Tell us what\'s happening, even in a few words.';
+
+  @override
+  String get reportAddScreenshot => 'Add a screenshot';
+
+  @override
+  String get reportScreenshotAdded => 'Screenshot added';
+
+  @override
+  String get reportRemoveScreenshot => 'Remove the screenshot';
+
+  @override
+  String get reportScreenshotRefused =>
+      'This picture can\'t be sent. Pick a PNG or JPG of 5 MB at most.';
+
+  @override
+  String get reportScreenshotFailed =>
+      'The picture couldn\'t be opened. Try another one.';
+
+  @override
+  String get reportWhatIsSent =>
+      'Your account, the app version, your device and the app\'s recent activity are sent with the report.';
+
+  @override
+  String get reportSend => 'Send';
+
+  @override
+  String get reportSent => 'Report sent. Thank you!';
+
+  @override
+  String get reportNotSent =>
+      'The report couldn\'t be sent. Check your connection and try again.';
+
+  @override
   String get settingsAudioLanguage => 'Audio Language';
 
   @override

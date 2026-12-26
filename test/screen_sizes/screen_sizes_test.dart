@@ -26,6 +26,7 @@ import 'package:cinemuse_app/features/navigation/application/nav_providers.dart'
 import 'package:cinemuse_app/features/navigation/presentation/app_shell.dart';
 import 'package:cinemuse_app/features/profile/presentation/watch_history_screen.dart';
 import 'package:cinemuse_app/features/search/presentation/search_overlay.dart';
+import 'package:cinemuse_app/features/problem_report/presentation/problem_report_sheet.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_category.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
 import 'package:cinemuse_app/main.dart';
@@ -163,6 +164,17 @@ Future<void> _openPlayer(WidgetTester tester, {required bool isLive}) async {
   await _settle(tester);
 }
 
+/// Opens the report panel as the player's error screen does.
+Future<void> _openReport(WidgetTester tester) async {
+  // Not awaited: the panel's Future ends only when it closes.
+  ProblemReportSheet.show(
+    tester.element(find.byType(AppShell)),
+    title: '$filmTitle, stagione 1, episodio 3',
+    error: 'Al momento non riusciamo a riprodurre questo titolo.',
+  ).ignore();
+  await _settle(tester);
+}
+
 /// Opens the intro at its page number [step], the first being 0.
 Future<void> _openIntro(WidgetTester tester, int step) async {
   // Not awaited: the page's Future ends only when it closes.
@@ -254,6 +266,11 @@ final _screens = [
         (w) => w.runtimeType == section.content.runtimeType,
       ),
     ),
+  _Screen(
+    'Report a problem',
+    _openReport,
+    () => find.text('Segnala un problema'),
+  ),
   for (final (step, title) in const [
     'Ti diamo il benvenuto su Cinemuse',
     'In che lingua guardi film e serie?',

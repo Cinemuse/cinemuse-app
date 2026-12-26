@@ -29,10 +29,12 @@ Public sign-up is off: new users are added in the dashboard (Authentication → 
 | `reviews` | One row per film or series a user rated: the score from 1 to 10 and the review, seen only by that user |
 | `user_stats` | A view, not a table: each user's watch totals for the profile page, worked out from `watch_logs` and the runtimes in `media_cache` |
 | `push_devices` | The phones and installed web apps that asked for notifications: address, language, what each wants, and the last day and version it was told about |
+| `problem_reports` | What users send with "Report a problem": their words, what the player's error screen said, the app version, the device, the app's last log lines and the screenshot's path. Users only send: they are read in the dashboard |
 
 - `profiles`, `watch_history` and `watch_logs` are live: a change on one device reaches the others at once. A table the app streams must be added to the `supabase_realtime` publication.
 - The public `livetv` storage folder (the default playlist, its guide and the channel logos) is data, not schema, so it isn't in the migrations.
 - The private `status` storage folder holds one file, `status.json`, for the website's status page: what works today. Signed-in users read it; only an account with `status_writer` in its app metadata writes it.
+- The private `problem-reports` storage folder holds the reports' screenshots, one folder per user. Users only add to it.
 
 ## Migrations
 

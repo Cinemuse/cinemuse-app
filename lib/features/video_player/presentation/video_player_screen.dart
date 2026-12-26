@@ -487,6 +487,7 @@ class _NativeVideoPlayerScreenState
           );
         },
         error: (err, stack) => PlayerErrorView(
+          params: params,
           // StreamingFailure = every source failed: the view's own text.
           message: err is StreamingFailure
               ? null

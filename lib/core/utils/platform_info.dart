@@ -105,6 +105,10 @@ class PlatformInfo {
     _isInstalledWebAppOverrideForTesting = value;
   }
 
+  /// Whether problems can be reported from the app: a TV has no easy way to
+  /// type or to pick a picture.
+  static bool get supportsProblemReports => !isTV;
+
   /// Whether third-party external reviews (outside the user's own) are enabled.
   static bool get supportsExternalReviews => !isWeb;
 }

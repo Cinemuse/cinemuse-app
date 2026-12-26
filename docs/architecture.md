@@ -11,7 +11,7 @@ Flutter (pinned with FVM) for Android, Windows and Linux Â· Riverpod for state Â
 | Folder | What it holds |
 |---|---|
 | `lib/core/` | App-wide code: local database, network, services, errors, theme |
-| `lib/features/<name>/` | One folder per area: `auth`, `intro` (what a new account sees at its first sign-in), `navigation`, `home`, `explore`, `search`, `media` (title and person pages, tracking, comments), `profile` (the Library page: lists, history, stats, agenda), `live_tv`, `video_player`, `streaming` (finding and ranking streams, debrid, anime mapping, subtitles), `notifications` (push notifications on Android phones and the installed web app), `settings`, `updates` |
+| `lib/features/<name>/` | One folder per area: `auth`, `intro` (what a new account sees at its first sign-in), `navigation`, `home`, `explore`, `search`, `media` (title and person pages, tracking, comments), `profile` (the Library page: lists, history, stats, agenda), `live_tv`, `video_player`, `streaming` (finding and ranking streams, debrid, anime mapping, subtitles), `notifications` (push notifications on Android phones and the installed web app), `problem_report` (Report a problem, in Settings and on the player's error screen), `settings`, `updates` |
 | `lib/shared/widgets/` | Reusable widgets |
 | `lib/l10n/` | Translations |
 | `test/`, `integration_test/` | Tests |
@@ -48,7 +48,7 @@ Native streams and non-raw-TS live channels can also cast directly to Chromecast
 
 ## Errors
 
-Services and repositories throw an `AppFailure` (`core/error/app_failure.dart`). The UI turns it into translated text through `errorMapperProvider`.
+Services and repositories throw an `AppFailure` (`core/error/app_failure.dart`). The UI turns it into translated text through `errorMapperProvider`. A problem report carries the last lines of `AppLogger`, with every link cut to its site (`reportLog`), because an add-on's link can hold a debrid key.
 
 ## Data
 

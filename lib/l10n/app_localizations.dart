@@ -2726,6 +2726,96 @@ abstract class AppLocalizations {
   /// **'Closes the app on this computer.'**
   String get settingsCloseAppDesc;
 
+  /// No description provided for @reportProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportProblem;
+
+  /// No description provided for @reportProblemDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Something not working? Tell us from here.'**
+  String get reportProblemDesc;
+
+  /// No description provided for @reportEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, season {season}, episode {episode}'**
+  String reportEpisode(String title, int season, int episode);
+
+  /// No description provided for @reportMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s happening?'**
+  String get reportMessageHint;
+
+  /// No description provided for @reportMessageOptionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything to add? (optional)'**
+  String get reportMessageOptionalHint;
+
+  /// No description provided for @reportMessageMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what\'s happening, even in a few words.'**
+  String get reportMessageMissing;
+
+  /// No description provided for @reportAddScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a screenshot'**
+  String get reportAddScreenshot;
+
+  /// No description provided for @reportScreenshotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot added'**
+  String get reportScreenshotAdded;
+
+  /// No description provided for @reportRemoveScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the screenshot'**
+  String get reportRemoveScreenshot;
+
+  /// No description provided for @reportScreenshotRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'This picture can\'t be sent. Pick a PNG or JPG of 5 MB at most.'**
+  String get reportScreenshotRefused;
+
+  /// No description provided for @reportScreenshotFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The picture couldn\'t be opened. Try another one.'**
+  String get reportScreenshotFailed;
+
+  /// No description provided for @reportWhatIsSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, the app version, your device and the app\'s recent activity are sent with the report.'**
+  String get reportWhatIsSent;
+
+  /// No description provided for @reportSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get reportSend;
+
+  /// No description provided for @reportSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent. Thank you!'**
+  String get reportSent;
+
+  /// No description provided for @reportNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The report couldn\'t be sent. Check your connection and try again.'**
+  String get reportNotSent;
+
   /// No description provided for @settingsAudioLanguage.
   ///
   /// In en, this message translates to:

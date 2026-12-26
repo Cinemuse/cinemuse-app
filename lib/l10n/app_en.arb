@@ -618,6 +618,28 @@
   "notificationOpen": "Open",
   "settingsCloseApp": "Close Cinemuse",
   "settingsCloseAppDesc": "Closes the app on this computer.",
+  "reportProblem": "Report a problem",
+  "reportProblemDesc": "Something not working? Tell us from here.",
+  "reportEpisode": "{title}, season {season}, episode {episode}",
+  "@reportEpisode": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "season": { "type": "int" },
+      "episode": { "type": "int" }
+    }
+  },
+  "reportMessageHint": "What's happening?",
+  "reportMessageOptionalHint": "Anything to add? (optional)",
+  "reportMessageMissing": "Tell us what's happening, even in a few words.",
+  "reportAddScreenshot": "Add a screenshot",
+  "reportScreenshotAdded": "Screenshot added",
+  "reportRemoveScreenshot": "Remove the screenshot",
+  "reportScreenshotRefused": "This picture can't be sent. Pick a PNG or JPG of 5 MB at most.",
+  "reportScreenshotFailed": "The picture couldn't be opened. Try another one.",
+  "reportWhatIsSent": "Your account, the app version, your device and the app's recent activity are sent with the report.",
+  "reportSend": "Send",
+  "reportSent": "Report sent. Thank you!",
+  "reportNotSent": "The report couldn't be sent. Check your connection and try again.",
   "settingsAudioLanguage": "Audio Language",
   "settingsAudioLanguageDesc": "Preferred audio language for movies and series.",
   "settingsSubtitleLanguage": "Subtitle Language",

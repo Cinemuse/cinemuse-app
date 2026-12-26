@@ -43,6 +43,8 @@ class MainActivity: FlutterActivity() {
                 val memory = ActivityManager.MemoryInfo()
                 (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
                 result.success(memory.availMem)
+            } else if (call.method == "deviceName") {
+                result.success("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
             } else {
                 result.notImplemented()
             }

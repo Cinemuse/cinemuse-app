@@ -1,6 +1,8 @@
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
+import 'package:cinemuse_app/core/utils/platform_info.dart';
+import 'package:cinemuse_app/features/problem_report/presentation/problem_report_sheet.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/info_update_settings.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
@@ -122,6 +124,25 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
+
+  testWidgets('Report a problem opens its panel', (tester) async {
+    await pumpPage(tester, _state(UpdateStatus.upToDate));
+
+    await tester.tap(find.text(en.reportProblem));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProblemReportSheet), findsOneWidget);
+    expect(find.text(en.reportMessageHint), findsOneWidget);
+  });
+
+  testWidgets('a TV has no Report a problem', (tester) async {
+    PlatformInfo.setTvForTesting(true);
+    addTearDown(() => PlatformInfo.setTvForTesting(null));
+    await pumpPage(tester, _state(UpdateStatus.upToDate));
+
+    expect(find.text(en.updateCheck), findsOneWidget);
+    expect(find.text(en.reportProblem), findsNothing);
+  });
 
   testWidgets('up to date: the version, "up to date" and Check for updates', (
     tester,
@@ -257,6 +278,8 @@ void main() {
 
   testWidgets('the remote reaches Update now, Check for updates and the '
       'notes', (tester) async {
+    PlatformInfo.setTvForTesting(true);
+    addTearDown(() => PlatformInfo.setTvForTesting(null));
     await pumpPage(
       tester,
       _state(UpdateStatus.available, latest: 'v1.9.3', notes: [_notes193]),
