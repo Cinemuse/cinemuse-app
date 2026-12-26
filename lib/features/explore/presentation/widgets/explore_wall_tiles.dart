@@ -196,7 +196,11 @@ class ExploreTextTile extends StatelessWidget {
       scale: grows ? 1.05 : 1,
       borderRadius: AppTheme.radius12,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        // The tick takes its room from the sides, so a long name stays whole.
+        padding: EdgeInsets.symmetric(
+          horizontal: isPicked ? 6 : 16,
+          vertical: 12,
+        ),
         decoration: _tileDecoration(
           isPicked: isPicked,
           border: AppTheme.border,

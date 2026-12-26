@@ -154,7 +154,7 @@ class _When extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        grid(4, 4, [
+        grid(4, 2, [
           for (final decade in [null, ...ExploreChoices.decades])
             ExploreTextTile(
               grows: false,

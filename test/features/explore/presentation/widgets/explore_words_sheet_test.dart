@@ -3,7 +3,9 @@ import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
+import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
+import 'package:cinemuse_app/features/explore/presentation/widgets/explore_wall_tiles.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
@@ -15,6 +17,7 @@ import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:cinemuse_app/l10n/app_localizations_it.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -267,6 +270,39 @@ void main() {
     expect(tester.getRect(find.text('90s')).bottom, lessThan(800));
     expect(find.text('Show 1,240 movies'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('phone: the decades two a row, their Italian names whole, '
+      'picked or not', (tester) async {
+    _window(tester, const Size(360, 800));
+    await _open(
+      tester,
+      container,
+      ExploreWord.when,
+      locale: const Locale('it'),
+    );
+
+    Finder tileOf(String label) => find.ancestor(
+      of: find.text(label, skipOffstage: false),
+      matching: find.byType(ExploreTextTile, skipOffstage: false),
+    );
+    final first = tester.getRect(tileOf('Prima del 1960'));
+    expect(tester.getRect(tileOf("Anni '60")).top, first.top);
+    expect(tester.getRect(tileOf("Anni '70")).top, greaterThan(first.bottom));
+    expect(tester.getRect(tileOf("Anni '70")).left, first.left);
+
+    for (final decade in [null, ...ExploreChoices.decades]) {
+      final label = decade == null
+          ? 'Prima del 1960'
+          : AppLocalizationsIt().exploreDecadeName('$decade');
+      bool isCut() => tester
+          .renderObject<RenderParagraph>(find.text(label, skipOffstage: false))
+          .didExceedMaxLines;
+      expect(isCut(), isFalse, reason: label);
+      container.read(exploreFiltersProvider.notifier).toggleDecade(decade);
+      await _settle(tester);
+      expect(isCut(), isFalse, reason: '$label, picked');
+    }
   });
 
   testWidgets('a pick from the phone sheet updates the sentence', (
