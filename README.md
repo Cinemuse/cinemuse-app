@@ -2,7 +2,7 @@
 
 A personal cinema guide: keep track of every movie, series and anime you watch, play them, and watch live TV, all in one app.
 
-It runs on **Android phones, Android TV, Windows and Linux**, with one layout that adapts to the screen. Every screen works with a mouse, a keyboard, touch or a TV remote.
+It runs on **Android phones, Android TV, Windows and Linux**, and **in the browser** at [cinemuse.github.io](https://cinemuse.github.io/), with one layout that adapts to the screen. Every screen works with a mouse, a keyboard, touch or a TV remote.
 
 ## What you can do
 
@@ -11,7 +11,7 @@ It runs on **Android phones, Android TV, Windows and Linux**, with one layout th
 - **Track it.** Tick movies and episodes as watched, log rewatches, drop a show you gave up on. Continue Watching always points at the next episode. The Library page has your stats, your full watch history, your lists, and an agenda of upcoming episodes and releases. Everything is saved on your account and shows on every device. Android phones and the installed web app can also notify you of what comes out each day, and of new versions of the app.
 - **Play it.** Cinemuse searches your Stremio add-ons (with Real-Debrid or TorBox) and its built-in sources, puts the best stream for your language and quality first, and moves to the next one by itself if a stream fails. Pick the audio track and the subtitles (also from OpenSubtitles), change how subtitles look, and pick up where you left off.
 - **Watch live TV.** The built-in "Cinemuse IPTV" playlist has the Italian free-to-air channels with a TV guide. Add your own M3U playlists and guides, keep favourites, filter by category, type a channel number on the remote. On a phone the channel plays in a small player above the list.
-- **Stay up to date.** The app updates itself from this repository's releases.
+- **Stay up to date.** The app updates itself from this repository's releases; the web version is always the latest one.
 
 ## How it behaves
 
@@ -28,7 +28,9 @@ It runs on **Android phones, Android TV, Windows and Linux**, with one layout th
 
 ## Install
 
-Download the latest release from the Releases page: the `.apk` for Android (phone and TV), the `.zip` for Windows, the `.tar.gz` for Linux. Accounts are created by the owner: there is no public sign-up.
+Nothing to install for the web version: open [cinemuse.github.io](https://cinemuse.github.io/) and sign in; from the browser's menu it can be added to the Home Screen like an app. It leaves out debrid services, reviews from other sites and your own live TV playlists.
+
+For the apps, download the latest release from the Releases page: the `.apk` for Android (phone and TV), the `.zip` for Windows, the `.tar.gz` for Linux. Accounts are created by the owner: there is no public sign-up.
 
 On Windows and Linux, unpack it into a folder of your own and open the app from there; it updates itself in that folder, with no admin password. On Linux it adds itself to your applications menu, and it needs the system's video engine, installed once (on Debian and Ubuntu: `sudo apt install libmpv2`).
 
