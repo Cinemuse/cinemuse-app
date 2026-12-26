@@ -174,6 +174,7 @@ class ExploreTextTile extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool isPicked;
+  final bool autofocus;
 
   /// See [ExploreServiceTile.grows].
   final bool grows;
@@ -183,6 +184,7 @@ class ExploreTextTile extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.isPicked = false,
+    this.autofocus = false,
     this.grows = true,
   });
 
@@ -190,6 +192,7 @@ class ExploreTextTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return DpadFocusable(
       onTap: onTap,
+      autofocus: autofocus,
       scale: grows ? 1.05 : 1,
       borderRadius: AppTheme.radius12,
       child: Container(

@@ -3179,4 +3179,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSourcesRefreshed => 'Sources refreshed';
+
+  @override
+  String get introSkip => 'Skip intro';
+
+  @override
+  String get introContinue => 'Continue';
+
+  @override
+  String get introBack => 'Back';
+
+  @override
+  String get introStart => 'Start';
+
+  @override
+  String get introWelcomeTitle => 'Welcome to Cinemuse';
+
+  @override
+  String get introWelcomeQuestion => 'Which language should the app speak?';
+
+  @override
+  String get introWatchTitle => 'How do you like to watch?';
+
+  @override
+  String get introAudio => 'Audio';
+
+  @override
+  String get introSubtitles => 'Subtitles';
+
+  @override
+  String get introSubtitlesOff => 'Off';
+
+  @override
+  String get introChangeLater => 'You can change these in Settings.';
+
+  @override
+  String get introTitlesTitle => 'Pick a few you love';
+
+  @override
+  String get introTitlesDesc =>
+      'They go in your Favorites, and Home suggests more like them.';
+
+  @override
+  String get introSearchHint => 'Search for a title you love';
+
+  @override
+  String get introBasicsTitle => 'The basics';
+
+  @override
+  String get introFindTitle => 'Find a title';
+
+  @override
+  String get introFindDesc => 'Search by name, or browse Explore.';
+
+  @override
+  String get introWatchedTitle => 'Mark it as watched';
+
+  @override
+  String get introWatchedDesc =>
+      'Open a title and press the tick. What you play here is saved by itself.';
+
+  @override
+  String get introNextTitle => 'See what\'s next';
+
+  @override
+  String get introNextDesc =>
+      'Home keeps your place. New episodes are in Library, under Agenda.';
+
+  @override
+  String get introRemoteHint =>
+      'On the remote: Up reaches the menu, Back goes back.';
 }

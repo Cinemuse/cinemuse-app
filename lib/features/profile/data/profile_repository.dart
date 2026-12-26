@@ -84,6 +84,27 @@ class ProfileRepository {
     return null;
   }
 
+  /// Whether the user has any title in the watch history or in a list, read
+  /// from the server. Throws an `AppFailure` when it can't be read.
+  Future<bool> hasTitles(String userId) async {
+    final found = await Future.wait([
+      _client
+          .from('watch_history')
+          .select('tmdb_id')
+          .eq('user_id', userId)
+          .limit(1)
+          .withAppFailure(),
+      // Only lists with a title in them.
+      _client
+          .from('lists')
+          .select('id, list_items!inner(list_id)')
+          .eq('user_id', userId)
+          .limit(1)
+          .withAppFailure(),
+    ]);
+    return found.any((rows) => rows.isNotEmpty);
+  }
+
   /// Saves a new display name as the profile's `username`.
   Future<void> updateUsername(String userId, String username) async {
     await _client

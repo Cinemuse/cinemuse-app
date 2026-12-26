@@ -19,6 +19,7 @@ import 'package:cinemuse_app/features/explore/application/explore_sentence.dart'
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
+import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
@@ -162,6 +163,17 @@ Future<void> _openPlayer(WidgetTester tester, {required bool isLive}) async {
   await _settle(tester);
 }
 
+/// Opens the intro at its page number [step], the first being 0.
+Future<void> _openIntro(WidgetTester tester, int step) async {
+  // Not awaited: the page's Future ends only when it closes.
+  CinemuseApp.navigatorKey.currentState!.push(IntroScreen.route()).ignore();
+  await _settle(tester);
+  for (var i = 0; i < step; i++) {
+    await tester.tap(find.text('Continua'));
+    await _settle(tester);
+  }
+}
+
 final _screens = [
   _Screen('Home', (t) => _openTab(t, NavTab.home), () => find.text(filmTitle)),
   _Screen(
@@ -241,6 +253,17 @@ final _screens = [
       () => find.byWidgetPredicate(
         (w) => w.runtimeType == section.content.runtimeType,
       ),
+    ),
+  for (final (step, title) in const [
+    'Ti diamo il benvenuto su Cinemuse',
+    'Come preferisci guardare?',
+    'Scegli qualche titolo che ami',
+    'Le basi',
+  ].indexed)
+    _Screen(
+      'Intro: page ${step + 1}',
+      (t) => _openIntro(t, step),
+      () => find.text(title),
     ),
   _Screen(
     'Player: film',

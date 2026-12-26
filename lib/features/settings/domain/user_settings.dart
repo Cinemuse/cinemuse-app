@@ -41,6 +41,9 @@ class UserSettings {
   /// Whether the Sport Schedule row is shown on Home.
   final bool showSportSchedule;
 
+  /// A new account that hasn't been through the intro yet.
+  final bool introPending;
+
   static const liveTvRewindChoices = [2, 5, 15, 30, 60];
 
   const UserSettings({
@@ -68,6 +71,7 @@ class UserSettings {
     this.installedAddons = const [],
     this.liveTvRewindMinutes = 5,
     this.showSportSchedule = false,
+    this.introPending = false,
   });
 
   /// A debrid service is switched on and has a key.
@@ -162,6 +166,7 @@ class UserSettings {
           ? rewindMinutes
           : d.liveTvRewindMinutes,
       showSportSchedule: readBool('showSportSchedule', d.showSportSchedule),
+      introPending: readBool('introPending', d.introPending),
     );
   }
 
@@ -224,6 +229,7 @@ class UserSettings {
     List<StremioAddon>? installedAddons,
     int? liveTvRewindMinutes,
     bool? showSportSchedule,
+    bool? introPending,
   }) {
     return UserSettings(
       displayName: displayName ?? this.displayName,
@@ -256,8 +262,18 @@ class UserSettings {
       installedAddons: installedAddons ?? this.installedAddons,
       liveTvRewindMinutes: liveTvRewindMinutes ?? this.liveTvRewindMinutes,
       showSportSchedule: showSportSchedule ?? this.showSportSchedule,
+      introPending: introPending ?? this.introPending,
     );
   }
+
+  /// A copy with the app, the audio and the subtitles all in [language].
+  UserSettings inLanguage(String language) => copyWith(
+    appLanguage: language,
+    playerLanguage: language,
+    subtitleLanguage: language,
+    animeAudioLanguage: language,
+    animeSubtitleLanguage: language,
+  );
 
   /// The preferences whose value differs from [previous], for a save that
   /// writes only what changed (DATA-02b).
@@ -301,6 +317,7 @@ class UserSettings {
       'autoDownloadMissingSubtitles': autoDownloadMissingSubtitles,
       'liveTvRewindMinutes': liveTvRewindMinutes,
       'showSportSchedule': showSportSchedule,
+      'introPending': introPending,
     };
   }
 

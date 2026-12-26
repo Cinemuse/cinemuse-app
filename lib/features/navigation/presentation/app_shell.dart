@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/home/presentation/home_screen.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
+import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/presentation/navbar.dart';
@@ -21,8 +22,10 @@ import 'package:cinemuse_app/features/navigation/application/web_address_sync.da
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
 import 'package:cinemuse_app/features/notifications/presentation/push_messages.dart';
+import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_category.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
+import 'package:cinemuse_app/features/settings/presentation/widgets/save_settings.dart';
 import 'package:cinemuse_app/features/live_tv/presentation/live_tv_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
@@ -47,6 +50,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   VoidCallback? _stopListening;
+  bool _isIntroShown = false;
   late final _address = ref.read(webAddressSyncProvider);
 
   // In NavTab order.
@@ -65,6 +69,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (PlatformInfo.isWeb) {
       _stopListening = ref.read(webHistoryProvider).listen(_onBrowserMoved);
     }
+    // After the frame: a page can't be opened while this one is built.
+    ref.listenManual(settingsProvider.select((s) => s.introPending), (
+      _,
+      isPending,
+    ) {
+      if (!isPending) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_showIntro()); // shows its own error
+      });
+    }, fireImmediately: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (PlatformInfo.supportsNativePlayer) {
@@ -85,6 +99,23 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _stopListening?.call();
     super.dispose();
+  }
+
+  /// A new account's intro, once per start until it is finished or skipped.
+  Future<void> _showIntro() async {
+    if (!mounted || _isIntroShown) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    // Opened from a link to a video: the intro waits for the next start.
+    if (navigator.canPop()) return;
+    _isIntroShown = true;
+    final isDone = await navigator.push(IntroScreen.route()) ?? false;
+    if (!isDone || !mounted) return;
+    await runSettingsSave(
+      context,
+      ref,
+      (settings) =>
+          settings.updateSettings((s) => s.copyWith(introPending: false)),
+    );
   }
 
   /// The address the app was opened at: a link, or a refreshed page.

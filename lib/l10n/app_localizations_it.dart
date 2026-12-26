@@ -3246,4 +3246,75 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settingsSourcesRefreshed => 'Sorgenti aggiornate';
+
+  @override
+  String get introSkip => 'Salta l\'introduzione';
+
+  @override
+  String get introContinue => 'Continua';
+
+  @override
+  String get introBack => 'Indietro';
+
+  @override
+  String get introStart => 'Inizia';
+
+  @override
+  String get introWelcomeTitle => 'Ti diamo il benvenuto su Cinemuse';
+
+  @override
+  String get introWelcomeQuestion => 'In che lingua vuoi usare l\'app?';
+
+  @override
+  String get introWatchTitle => 'Come preferisci guardare?';
+
+  @override
+  String get introAudio => 'Audio';
+
+  @override
+  String get introSubtitles => 'Sottotitoli';
+
+  @override
+  String get introSubtitlesOff => 'No';
+
+  @override
+  String get introChangeLater =>
+      'Puoi cambiare idea quando vuoi nelle Impostazioni.';
+
+  @override
+  String get introTitlesTitle => 'Scegli qualche titolo che ami';
+
+  @override
+  String get introTitlesDesc =>
+      'Li trovi nei Preferiti, e la Home te ne propone di simili.';
+
+  @override
+  String get introSearchHint => 'Cerca un titolo che ami';
+
+  @override
+  String get introBasicsTitle => 'Le basi';
+
+  @override
+  String get introFindTitle => 'Trova un titolo';
+
+  @override
+  String get introFindDesc => 'Cercalo per nome, o fai un giro in Esplora.';
+
+  @override
+  String get introWatchedTitle => 'Segnalo come visto';
+
+  @override
+  String get introWatchedDesc =>
+      'Apri un titolo e premi la spunta. Quello che guardi qui si salva da solo.';
+
+  @override
+  String get introNextTitle => 'Scopri cosa viene dopo';
+
+  @override
+  String get introNextDesc =>
+      'La Home tiene il segno. I nuovi episodi sono in Libreria, nell\'Agenda.';
+
+  @override
+  String get introRemoteHint =>
+      'Con il telecomando: Su porta al menu, Indietro torna indietro.';
 }

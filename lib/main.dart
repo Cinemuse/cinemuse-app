@@ -102,10 +102,13 @@ void main() {
               pendingWebRouteProvider.overrideWith(
                 () => SettableNotifier<AppWebRoute?>(initialWebRoute),
               ),
-            if (savedLanguage != null)
-              localeProvider.overrideWith(
-                () => LocaleNotifier(startsWith: savedLanguage),
+            // Nobody signed in on this device yet: the sign-in page speaks
+            // the device's language.
+            localeProvider.overrideWith(
+              () => LocaleNotifier(
+                startsWith: savedLanguage ?? LocaleNotifier.deviceLanguage(),
               ),
+            ),
             if (startsFullScreen)
               appFullScreenProvider.overrideWith(
                 () => AppFullScreenNotifier(startsOn: true),

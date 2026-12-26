@@ -5219,6 +5219,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sources refreshed'**
   String get settingsSourcesRefreshed;
+
+  /// No description provided for @introSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip intro'**
+  String get introSkip;
+
+  /// No description provided for @introContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get introContinue;
+
+  /// No description provided for @introBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get introBack;
+
+  /// A new user's intro: the last page's button, which closes it and shows Home
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get introStart;
+
+  /// No description provided for @introWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Cinemuse'**
+  String get introWelcomeTitle;
+
+  /// No description provided for @introWelcomeQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Which language should the app speak?'**
+  String get introWelcomeQuestion;
+
+  /// No description provided for @introWatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you like to watch?'**
+  String get introWatchTitle;
+
+  /// No description provided for @introAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get introAudio;
+
+  /// No description provided for @introSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get introSubtitles;
+
+  /// No description provided for @introSubtitlesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get introSubtitlesOff;
+
+  /// No description provided for @introChangeLater.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change these in Settings.'**
+  String get introChangeLater;
+
+  /// No description provided for @introTitlesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a few you love'**
+  String get introTitlesTitle;
+
+  /// No description provided for @introTitlesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'They go in your Favorites, and Home suggests more like them.'**
+  String get introTitlesDesc;
+
+  /// No description provided for @introSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a title you love'**
+  String get introSearchHint;
+
+  /// No description provided for @introBasicsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The basics'**
+  String get introBasicsTitle;
+
+  /// No description provided for @introFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a title'**
+  String get introFindTitle;
+
+  /// No description provided for @introFindDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name, or browse Explore.'**
+  String get introFindDesc;
+
+  /// No description provided for @introWatchedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark it as watched'**
+  String get introWatchedTitle;
+
+  /// No description provided for @introWatchedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a title and press the tick. What you play here is saved by itself.'**
+  String get introWatchedDesc;
+
+  /// No description provided for @introNextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See what\'s next'**
+  String get introNextTitle;
+
+  /// No description provided for @introNextDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Home keeps your place. New episodes are in Library, under Agenda.'**
+  String get introNextDesc;
+
+  /// No description provided for @introRemoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On the remote: Up reaches the menu, Back goes back.'**
+  String get introRemoteHint;
 }
 
 class _AppLocalizationsDelegate

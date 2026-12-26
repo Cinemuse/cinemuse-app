@@ -70,7 +70,18 @@ class SettingsNotifier extends Notifier<UserSettings> {
       if (ref.read(authProvider).value?.id != user.id) return;
 
       if (profile != null) {
-        state = UserSettings.fromProfile(profile, secrets: secrets ?? const {});
+        var loaded = UserSettings.fromProfile(
+          profile,
+          secrets: secrets ?? const {},
+        );
+        if (secrets == null) {
+          // Nothing can be saved now: the intro waits for the next start.
+          loaded = loaded.copyWith(introPending: false);
+        } else if (profile.preferences.isEmpty) {
+          loaded = await _withIntroIfNew(user.id, loaded);
+          if (ref.read(authProvider).value?.id != user.id) return;
+        }
+        state = loaded;
         if (secrets != null) _loadedUserId = user.id;
         // Sync initial app language to localeProvider
         ref.read(localeProvider.notifier).setLocale(state.appLanguage);
@@ -84,6 +95,35 @@ class SettingsNotifier extends Notifier<UserSettings> {
         error: e,
         stackTrace: st,
       );
+    }
+  }
+
+  /// [loaded] as it is for an account already in use; a new one starts in the
+  /// device's language, with the intro to go through.
+  Future<UserSettings> _withIntroIfNew(
+    String userId,
+    UserSettings loaded,
+  ) async {
+    final profiles = ref.read(profileRepositoryProvider);
+    try {
+      if (await profiles.hasTitles(userId)) return loaded;
+      final started = loaded
+          .inLanguage(ref.read(deviceLanguageProvider))
+          .copyWith(introPending: true);
+      await profiles.patchPreferences(
+        userId,
+        started.preferencesChangedSince(loaded),
+      );
+      return started;
+    } catch (e, st) {
+      // Safe to continue: nothing was saved, so the next start asks again.
+      AppLogger.warn(
+        _tag,
+        'Could not tell if the account is new',
+        error: e,
+        stackTrace: st,
+      );
+      return loaded;
     }
   }
 

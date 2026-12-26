@@ -7,6 +7,7 @@ import 'package:cinemuse_app/features/profile/data/profile_repository.dart';
 import 'package:cinemuse_app/features/profile/domain/profile.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/data/user_secrets_repository.dart';
+import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -42,6 +43,7 @@ void main() {
   late MockUserSecretsRepository secretsRepo;
   late StreamController<AuthState> authEvents;
   late ProviderContainer container;
+  late MockSupabaseClient client;
 
   setUp(() {
     // The app language is also saved on the device.
@@ -61,7 +63,7 @@ void main() {
     final auth = MockGoTrueClient();
     when(() => auth.currentSession).thenReturn(_session('user-a'));
     when(() => auth.onAuthStateChange).thenAnswer((_) => authEvents.stream);
-    final client = MockSupabaseClient();
+    client = MockSupabaseClient();
     when(() => client.auth).thenReturn(auth);
 
     container = ProviderContainer(
@@ -70,6 +72,7 @@ void main() {
         supabaseClientProvider.overrideWithValue(client),
         profileRepositoryProvider.overrideWithValue(profileRepo),
         userSecretsRepositoryProvider.overrideWithValue(secretsRepo),
+        deviceLanguageProvider.overrideWithValue('en'),
       ],
     );
   });
@@ -99,6 +102,105 @@ void main() {
     );
     addTearDown(nextStart.dispose);
     expect(nextStart.read(localeProvider).languageCode, 'it');
+  });
+
+  group('a new account', () {
+    const italian = {
+      'appLanguage': 'it',
+      'playerLanguage': 'it',
+      'subtitleLanguage': 'it',
+      'animeAudioLanguage': 'it',
+      'animeSubtitleLanguage': 'it',
+    };
+
+    /// An account with [preferences], on a device in [language].
+    Future<UserSettings> load(
+      Map<String, dynamic> preferences, {
+      required String language,
+      bool? hasTitles = false,
+    }) async {
+      container.updateOverrides([
+        supabaseClientProvider.overrideWithValue(client),
+        profileRepositoryProvider.overrideWithValue(profileRepo),
+        userSecretsRepositoryProvider.overrideWithValue(secretsRepo),
+        deviceLanguageProvider.overrideWithValue(language),
+      ]);
+      when(
+        () => profileRepo.getProfile('user-a'),
+      ).thenAnswer((_) async => _profile('user-a', preferences));
+      when(() => profileRepo.hasTitles('user-a')).thenAnswer(
+        (_) async => hasTitles ?? (throw const NetworkFailure('offline')),
+      );
+      await container.read(settingsProvider.notifier).initSettings();
+      await pumpEventQueue();
+      return container.read(settingsProvider);
+    }
+
+    test('starts in the device language, with the intro', () async {
+      final settings = await load({}, language: 'it');
+
+      expect(settings.introPending, isTrue);
+      expect(container.read(localeProvider).languageCode, 'it');
+      verify(
+        () => profileRepo.patchPreferences('user-a', {
+          ...italian,
+          'introPending': true,
+        }),
+      ).called(greaterThan(0));
+    });
+
+    test('on an English device only the intro is saved', () async {
+      final settings = await load({}, language: 'en');
+
+      expect(settings.introPending, isTrue);
+      expect(settings.appLanguage, 'en');
+      verify(
+        () => profileRepo.patchPreferences('user-a', {'introPending': true}),
+      ).called(greaterThan(0));
+    });
+
+    test('an intro left halfway comes back with its choices', () async {
+      final settings = await load({
+        ...italian,
+        'playerLanguage': 'en',
+        'introPending': true,
+      }, language: 'en');
+
+      expect(settings.introPending, isTrue);
+      expect(settings.appLanguage, 'it');
+      expect(settings.playerLanguage, 'en');
+      verifyNever(() => profileRepo.patchPreferences(any(), any()));
+    });
+
+    test('offline, the intro waits for the next start', () async {
+      when(
+        () => secretsRepo.getSecrets(any()),
+      ).thenThrow(const NetworkFailure('offline'));
+
+      final settings = await load({'introPending': true}, language: 'it');
+
+      expect(settings.introPending, isFalse);
+    });
+
+    // Accounts already in use keep what they have: no intro, no new language.
+    for (final (name, preferences, hasTitles) in [
+      ('saved settings', <String, dynamic>{'showSubtitles': false}, false),
+      ('titles but no saved settings', <String, dynamic>{}, true),
+      ('titles that can\'t be read', <String, dynamic>{}, null),
+    ]) {
+      test('is not one with $name', () async {
+        final settings = await load(
+          preferences,
+          language: 'it',
+          hasTitles: hasTitles,
+        );
+
+        expect(settings.introPending, isFalse);
+        expect(settings.appLanguage, 'en');
+        expect(settings.playerLanguage, 'en');
+        verifyNever(() => profileRepo.patchPreferences(any(), any()));
+      });
+    }
   });
 
   test('does not save when loading the settings failed', () async {
