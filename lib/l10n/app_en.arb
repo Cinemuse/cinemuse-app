@@ -1421,6 +1421,12 @@
   "introWatchedDesc": "Open a title and press the tick. What you play here is saved by itself.",
   "introNextTitle": "See what's next",
   "introNextDesc": "Home keeps your place. New episodes are in Library, under Agenda.",
+  "introMoreTitle": "More options",
+  "introMoreDesc": "{how, select, remote{Hold OK} touch{Press and hold} other{Right-click}} on a poster, an episode or a list to open a menu with more options, all over the app.",
+  "@introMoreDesc": {
+    "description": "how: remote on a TV, touch on a phone or tablet, anything else with a mouse",
+    "placeholders": { "how": { "type": "String" } }
+  },
   "introRemoteHint": "On the remote: Up reaches the menu, Back goes back."
 }
 

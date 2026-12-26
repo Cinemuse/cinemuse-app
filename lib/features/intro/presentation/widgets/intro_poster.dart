@@ -59,34 +59,44 @@ class IntroPoster extends StatelessWidget {
                   fit: BoxFit.cover,
                   errorWidget: (_, _, _) => name,
                 ),
-              if (isLoved) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppTheme.radiusMd,
-                    border: Border.all(color: AppTheme.accent, width: 3),
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: const BoxDecoration(
-                      color: AppTheme.pictureScrim,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.favorite,
-                      size: 18,
-                      color: AppTheme.favorites,
-                      semanticLabel: AppLocalizations.of(
-                        context,
-                      )!.cardInFavorites,
-                    ),
-                  ),
-                ),
-              ],
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: isLoved ? const _LovedCover() : const SizedBox.expand(),
+              ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cards' heart, large, over a darkened poster: plain red alone gets
+/// lost on a bright or red one.
+class _LovedCover extends StatelessWidget {
+  const _LovedCover();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.expand(
+      child: ColoredBox(
+        color: AppTheme.primary.withValues(alpha: 0.5),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.6, end: 1),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutBack,
+          builder: (context, scale, heart) =>
+              Transform.scale(scale: scale, child: heart),
+          child: FractionallySizedBox(
+            widthFactor: 0.4,
+            child: FittedBox(
+              child: Icon(
+                Icons.favorite,
+                color: AppTheme.favorites,
+                shadows: const [Shadow(color: Colors.black54, blurRadius: 4)],
+                semanticLabel: AppLocalizations.of(context)!.cardInFavorites,
+              ),
+            ),
           ),
         ),
       ),

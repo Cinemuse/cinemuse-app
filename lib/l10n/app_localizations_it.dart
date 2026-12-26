@@ -3266,7 +3266,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get introWelcomeQuestion => 'In che lingua vuoi usare l\'app?';
 
   @override
-  String get introWatchTitle => 'Come preferisci guardare?';
+  String get introWatchTitle => 'In che lingua guardi film e serie?';
 
   @override
   String get introAudio => 'Audio';
@@ -3282,17 +3282,17 @@ class AppLocalizationsIt extends AppLocalizations {
       'Puoi cambiare idea quando vuoi nelle Impostazioni.';
 
   @override
-  String get introTitlesTitle => 'Scegli qualche titolo che ami';
+  String get introTitlesTitle => 'Quali sono i tuoi preferiti?';
 
   @override
   String get introTitlesDesc =>
-      'Li trovi nei Preferiti, e la Home te ne propone di simili.';
+      'Li salviamo nei Preferiti e in Home ne trovi altri simili.';
 
   @override
-  String get introSearchHint => 'Cerca un titolo che ami';
+  String get introSearchHint => 'Cerca un film o una serie';
 
   @override
-  String get introBasicsTitle => 'Le basi';
+  String get introBasicsTitle => 'Quattro cose da sapere';
 
   @override
   String get introFindTitle => 'Trova un titolo';
@@ -3308,13 +3308,26 @@ class AppLocalizationsIt extends AppLocalizations {
       'Apri un titolo e premi la spunta. Quello che guardi qui si salva da solo.';
 
   @override
-  String get introNextTitle => 'Scopri cosa viene dopo';
+  String get introNextTitle => 'Riprendi quando vuoi';
 
   @override
   String get introNextDesc =>
-      'La Home tiene il segno. I nuovi episodi sono in Libreria, nell\'Agenda.';
+      'In Home ritrovi quello che stavi guardando. I nuovi episodi sono in Libreria, nell\'Agenda.';
+
+  @override
+  String get introMoreTitle => 'Altre opzioni';
+
+  @override
+  String introMoreDesc(String how) {
+    String _temp0 = intl.Intl.selectLogic(how, {
+      'remote': 'Tieni premuto OK',
+      'touch': 'Tieni premuto',
+      'other': 'Fai clic destro',
+    });
+    return '$_temp0 su una locandina, un episodio o una lista: si apre un menu con altre opzioni, in tutta l\'app.';
+  }
 
   @override
   String get introRemoteHint =>
-      'Con il telecomando: Su porta al menu, Indietro torna indietro.';
+      'Con il telecomando: premi Su per aprire il menu, Indietro per tornare alla pagina prima.';
 }

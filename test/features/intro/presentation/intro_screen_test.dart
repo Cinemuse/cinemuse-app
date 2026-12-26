@@ -201,6 +201,7 @@ void main() {
     expect(find.text('Pick a few you love'), findsOneWidget);
     await press(tester, 'Continue');
     expect(find.text('The basics'), findsOneWidget);
+    expect(find.textContaining('Press and hold on a poster'), findsOneWidget);
     // The remote's line is for the TV only.
     expect(find.textContaining('On the remote'), findsNothing);
     await press(tester, 'Start');
@@ -396,6 +397,7 @@ void main() {
     await settle(tester);
 
     // Page 4: on Start.
+    expect(find.textContaining('Hold OK on a poster'), findsOneWidget);
     expect(find.textContaining('On the remote'), findsOneWidget);
     expect(isFocused(find.text('Start')), isTrue);
     await key(tester, ok);

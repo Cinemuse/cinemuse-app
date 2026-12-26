@@ -3248,6 +3248,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Home keeps your place. New episodes are in Library, under Agenda.';
 
   @override
+  String get introMoreTitle => 'More options';
+
+  @override
+  String introMoreDesc(String how) {
+    String _temp0 = intl.Intl.selectLogic(how, {
+      'remote': 'Hold OK',
+      'touch': 'Press and hold',
+      'other': 'Right-click',
+    });
+    return '$_temp0 on a poster, an episode or a list to open a menu with more options, all over the app.';
+  }
+
+  @override
   String get introRemoteHint =>
       'On the remote: Up reaches the menu, Back goes back.';
 }

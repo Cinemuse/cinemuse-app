@@ -256,9 +256,9 @@ final _screens = [
     ),
   for (final (step, title) in const [
     'Ti diamo il benvenuto su Cinemuse',
-    'Come preferisci guardare?',
-    'Scegli qualche titolo che ami',
-    'Le basi',
+    'In che lingua guardi film e serie?',
+    'Quali sono i tuoi preferiti?',
+    'Quattro cose da sapere',
   ].indexed)
     _Screen(
       'Intro: page ${step + 1}',

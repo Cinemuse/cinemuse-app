@@ -1,5 +1,6 @@
 import 'package:cinemuse_app/core/presentation/intents.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
@@ -146,7 +147,11 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                   Expanded(child: _steps[_step]),
                   IntroSideMargins(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      // A TV may cut the picture's last 5%: 27 of its 540.
+                      padding: EdgeInsets.only(
+                        top: 12,
+                        bottom: Breakpoints.isCompact(context) ? 20 : 28,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [

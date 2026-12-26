@@ -56,6 +56,13 @@ class PlatformInfo {
     _isTvOverrideForTesting = value;
   }
 
+  /// Whether fingers are the main way to use it: a phone or a tablet, in the
+  /// browser too.
+  static bool get isTouch =>
+      !isTV &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   /// Whether running natively on a desktop platform (Windows, Linux).
   /// Always false on Web, even when opened in a desktop browser.
   static bool get isDesktop =>

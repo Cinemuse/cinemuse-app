@@ -5346,6 +5346,18 @@ abstract class AppLocalizations {
   /// **'Home keeps your place. New episodes are in Library, under Agenda.'**
   String get introNextDesc;
 
+  /// No description provided for @introMoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get introMoreTitle;
+
+  /// how: remote on a TV, touch on a phone or tablet, anything else with a mouse
+  ///
+  /// In en, this message translates to:
+  /// **'{how, select, remote{Hold OK} touch{Press and hold} other{Right-click}} on a poster, an episode or a list to open a menu with more options, all over the app.'**
+  String introMoreDesc(String how);
+
   /// No description provided for @introRemoteHint.
   ///
   /// In en, this message translates to:

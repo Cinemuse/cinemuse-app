@@ -5,7 +5,8 @@ import 'package:cinemuse_app/features/intro/presentation/widgets/intro_step_layo
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
-/// The intro's last page: how to find a title, mark it and go on.
+/// The intro's last page: how to find a title, mark it, go on, and open the
+/// menu with everything else.
 class IntroBasicsStep extends StatelessWidget {
   const IntroBasicsStep({super.key});
 
@@ -28,6 +29,17 @@ class IntroBasicsStep extends StatelessWidget {
         title: l10n.introNextTitle,
         description: l10n.introNextDesc,
       ),
+      _BasicCard(
+        icon: Icons.more_horiz,
+        title: l10n.introMoreTitle,
+        description: l10n.introMoreDesc(
+          PlatformInfo.isTV
+              ? 'remote'
+              : PlatformInfo.isTouch
+              ? 'touch'
+              : 'mouse',
+        ),
+      ),
     ];
     return IntroStepLayout(
       children: [
@@ -36,13 +48,20 @@ class IntroBasicsStep extends StatelessWidget {
         if (Breakpoints.isCompact(context))
           Column(spacing: 12, children: cards)
         else
-          IntrinsicHeight(
-            child: Row(
-              spacing: 12,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [for (final card in cards) Expanded(child: card)],
+          // Two by two: a remote can't scroll here, so all must fit on a TV.
+          for (var i = 0; i < cards.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                spacing: 12,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final card in cards.sublist(i, i + 2))
+                    Expanded(child: card),
+                ],
+              ),
             ),
-          ),
+          ],
         if (PlatformInfo.isTV) ...[
           const SizedBox(height: 16),
           IntroNote(l10n.introRemoteHint),
@@ -73,14 +92,21 @@ class _BasicCard extends StatelessWidget {
         borderRadius: AppTheme.radius12,
         border: Border.all(color: AppTheme.border),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: AppTheme.accent, size: 28),
-          const SizedBox(height: 10),
-          Text(title, style: DesktopTypography.exploreTileLabel),
-          const SizedBox(height: 4),
-          IntroNote(description),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: DesktopTypography.exploreTileLabel),
+                const SizedBox(height: 4),
+                IntroNote(description),
+              ],
+            ),
+          ),
         ],
       ),
     );
