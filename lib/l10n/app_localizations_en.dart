@@ -1157,7 +1157,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'No streaming addons are enabled. Please check your settings.';
 
   @override
-  String get streamingErrorNoResults => 'No results found across addons.';
+  String get streamingErrorNoResults =>
+      'We couldn\'t find a way to play this title right now. Try again later.';
 
   @override
   String get streamingErrorResolutionFailed =>

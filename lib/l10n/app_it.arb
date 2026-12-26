@@ -388,7 +388,7 @@
   "languageFilipino": "Filippino",
   "languageBengali": "Bengalese",
   "streamingErrorNoProviders": "Nessun addon di streaming abilitato. Controlla le impostazioni.",
-  "streamingErrorNoResults": "Nessun risultato trovato tra gli addon.",
+  "streamingErrorNoResults": "Al momento non riusciamo a riprodurre questo titolo. Riprova più tardi.",
   "streamingErrorResolutionFailed": "Impossibile risolvere lo stream selezionato. Il link potrebbe non essere disponibile in cache.",
   "streamingErrorMediaDetails": "Impossibile recuperare i dettagli multimediali.",
   "playerFiles": "File",

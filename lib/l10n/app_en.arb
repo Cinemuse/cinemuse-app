@@ -473,7 +473,7 @@
   "languageFilipino": "Filipino",
   "languageBengali": "Bengali",
   "streamingErrorNoProviders": "No streaming addons are enabled. Please check your settings.",
-  "streamingErrorNoResults": "No results found across addons.",
+  "streamingErrorNoResults": "We couldn't find a way to play this title right now. Try again later.",
   "streamingErrorResolutionFailed": "Failed to resolve the selected stream. Link might not be available in cache.",
   "streamingErrorMediaDetails": "Could not fetch media details.",
   "playerFiles": "Files",

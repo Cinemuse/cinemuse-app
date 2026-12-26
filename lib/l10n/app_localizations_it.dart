@@ -1166,7 +1166,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get streamingErrorNoResults =>
-      'Nessun risultato trovato tra gli addon.';
+      'Al momento non riusciamo a riprodurre questo titolo. Riprova più tardi.';
 
   @override
   String get streamingErrorResolutionFailed =>

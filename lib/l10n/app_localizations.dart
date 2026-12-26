@@ -2111,7 +2111,7 @@ abstract class AppLocalizations {
   /// No description provided for @streamingErrorNoResults.
   ///
   /// In en, this message translates to:
-  /// **'No results found across addons.'**
+  /// **'We couldn\'t find a way to play this title right now. Try again later.'**
   String get streamingErrorNoResults;
 
   /// No description provided for @streamingErrorResolutionFailed.
