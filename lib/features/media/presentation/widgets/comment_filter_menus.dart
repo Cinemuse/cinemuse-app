@@ -36,7 +36,6 @@ class CommentSourceFilterMenu extends ConsumerWidget {
       CommentSourceFilter.all => l10n.commentsFilterAllSources,
       CommentSourceFilter.seriesReviews => seriesSite,
       CommentSourceFilter.letterboxd => l10n.commentsSourceLetterboxd,
-      CommentSourceFilter.imdb => l10n.commentsSourceImdb,
     };
 
     // The menu button is an InkWell with no ring of its own.
@@ -86,11 +85,6 @@ class CommentSourceFilterMenu extends ConsumerWidget {
                 l10n.commentsSourceLetterboxd,
                 state.sourceFilter,
               ),
-            _menuItem(
-              CommentSourceFilter.imdb,
-              l10n.commentsSourceImdb,
-              state.sourceFilter,
-            ),
           ];
         },
         child: _FilterChip(

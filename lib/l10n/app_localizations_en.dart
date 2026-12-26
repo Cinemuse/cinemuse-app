@@ -2135,9 +2135,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentsSourceLetterboxd => 'Letterboxd';
 
   @override
-  String get commentsSourceImdb => 'IMDb';
-
-  @override
   String get ownReviewAdd => 'Add a review';
 
   @override

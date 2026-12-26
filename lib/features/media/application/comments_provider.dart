@@ -6,7 +6,7 @@ import 'package:cinemuse_app/features/media/domain/comments_repository.dart';
 
 enum CommentSortType { mostLiked, recent, highestRating }
 
-enum CommentSourceFilter { all, seriesReviews, letterboxd, imdb }
+enum CommentSourceFilter { all, seriesReviews, letterboxd }
 
 class CommentsState {
   final bool isLoading;
@@ -105,8 +105,7 @@ class CommentsNotifier extends Notifier<CommentsState> {
       state = state.copyWith(isLoading: false, error: e);
       return;
     }
-    // Page 1 shows at once; page 2 is added below it (user, REV-201). Not
-    // both at once: IMDb's page 2 needs the cursor page 1 returns.
+    // Page 1 shows at once; page 2 is added below it (user, REV-201).
     await loadNextPage();
   }
 
@@ -203,8 +202,6 @@ class CommentsNotifier extends Notifier<CommentsState> {
             return c.source == CommentSource.seriesReviews;
           case CommentSourceFilter.letterboxd:
             return c.source == CommentSource.letterboxd;
-          case CommentSourceFilter.imdb:
-            return c.source == CommentSource.imdb;
           case CommentSourceFilter.all:
             return true;
         }

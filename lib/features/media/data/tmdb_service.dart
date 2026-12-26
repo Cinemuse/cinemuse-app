@@ -212,17 +212,6 @@ class TmdbService {
     return data?['imdb_id'] as String?;
   }
 
-  Future<String?> getEpisodeImdbId(
-    int showId,
-    int seasonNumber,
-    int episodeNumber,
-  ) async {
-    final data = await _getOrNull(
-      '/tv/$showId/season/$seasonNumber/episode/$episodeNumber/external_ids',
-    );
-    return data?['imdb_id'] as String?;
-  }
-
   // Home's rows. Each asks for two pages: Home hides the titles already
   // finished or dropped, and the row should stay full.
 

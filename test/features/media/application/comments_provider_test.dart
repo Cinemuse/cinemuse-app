@@ -180,7 +180,7 @@ void main() {
       sub.close();
     });
 
-    test('filters comments by source correctly including IMDb', () async {
+    test('filters comments by source correctly', () async {
       final letterboxdComment = Comment(
         id: 'lb_1',
         author: const CommentAuthor(id: 'u3', username: 'carol'),
@@ -189,21 +189,11 @@ void main() {
         source: CommentSource.letterboxd,
       );
 
-      final imdbComment = Comment(
-        id: 'imdb_1',
-        author: const CommentAuthor(id: 'u4', username: 'dave'),
-        text: 'IMDb review',
-        likeCount: 20,
-        source: CommentSource.imdb,
-      );
-
       when(
         () => mockRepo.fetchComments(testRequest, page: any(named: 'page')),
       ).thenAnswer((invocation) async {
         final page = invocation.namedArguments[#page] as int? ?? 1;
-        return page == 1
-            ? [sampleComment1, letterboxdComment, imdbComment]
-            : [];
+        return page == 1 ? [sampleComment1, letterboxdComment] : [];
       });
 
       final sub = container.listen(commentsProvider(testRequest), (_, _) {});
@@ -213,11 +203,10 @@ void main() {
       }
 
       final notifier = container.read(commentsProvider(testRequest).notifier);
-      expect(container.read(commentsProvider(testRequest)).comments.length, 3);
+      expect(container.read(commentsProvider(testRequest)).comments.length, 2);
       expect(container.read(commentsProvider(testRequest)).availableSources, {
         CommentSource.seriesReviews,
         CommentSource.letterboxd,
-        CommentSource.imdb,
       });
 
       // Filter for Letterboxd only
@@ -232,16 +221,10 @@ void main() {
       expect(state.comments.length, 1);
       expect(state.comments.first.id, '1');
 
-      // Filter for IMDb only
-      await notifier.setSourceFilter(CommentSourceFilter.imdb);
-      state = container.read(commentsProvider(testRequest));
-      expect(state.comments.length, 1);
-      expect(state.comments.first.id, 'imdb_1');
-
       // Reset to all
       await notifier.setSourceFilter(CommentSourceFilter.all);
       state = container.read(commentsProvider(testRequest));
-      expect(state.comments.length, 3);
+      expect(state.comments.length, 2);
       sub.close();
     });
 
@@ -265,10 +248,10 @@ void main() {
             comment('s$i', CommentSource.seriesReviews),
         ],
         3: [
-          comment('i1', CommentSource.imdb),
-          comment('i2', CommentSource.imdb),
+          comment('l1', CommentSource.letterboxd),
+          comment('l2', CommentSource.letterboxd),
         ],
-        4: [comment('i3', CommentSource.imdb)],
+        4: [comment('l3', CommentSource.letterboxd)],
       };
       when(
         () => mockRepo.fetchComments(testRequest, page: any(named: 'page')),
@@ -288,10 +271,10 @@ void main() {
         hasLength(12),
       );
 
-      await notifier.setSourceFilter(CommentSourceFilter.imdb);
+      await notifier.setSourceFilter(CommentSourceFilter.letterboxd);
 
       final state = container.read(commentsProvider(testRequest));
-      expect(state.comments.map((c) => c.id), containsAll(['i1', 'i2', 'i3']));
+      expect(state.comments.map((c) => c.id), containsAll(['l1', 'l2', 'l3']));
       expect(state.comments, hasLength(3));
       expect(state.hasMore, isFalse);
       sub.close();
@@ -321,7 +304,7 @@ void main() {
           author: const CommentAuthor(id: 'u3', username: 'carol'),
           text: 'Page 2 item with 100 likes',
           likeCount: 100, // higher than page 1 items!
-          source: CommentSource.imdb,
+          source: CommentSource.letterboxd,
         );
 
         when(

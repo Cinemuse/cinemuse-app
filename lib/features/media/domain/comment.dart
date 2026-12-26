@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Identifies the upstream source/platform of a comment or review.
-enum CommentSource { seriesReviews, letterboxd, tmdb, imdb, cinemuse }
+enum CommentSource { seriesReviews, letterboxd, tmdb, cinemuse }
 
 /// Represents the author of a comment or review.
 class CommentAuthor extends Equatable {
@@ -21,7 +21,7 @@ class CommentAuthor extends Equatable {
 
 /// Unified domain entity for all community feedback:
 /// - Series and episode reviews & replies
-/// - Media-level reviews (IMDb / TMDB)
+/// - Media-level reviews (Letterboxd / TMDB)
 /// - Native Cinemuse user reviews & comments
 class Comment extends Equatable {
   final String id;

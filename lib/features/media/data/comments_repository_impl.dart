@@ -1,6 +1,4 @@
 import 'dart:developer' as developer;
-import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
-import 'package:cinemuse_app/features/media/data/imdb_service.dart';
 import 'package:cinemuse_app/features/media/data/letterboxd_service.dart';
 import 'package:cinemuse_app/features/media/data/series_reviews_service.dart';
 import 'package:cinemuse_app/features/media/domain/comment.dart';
@@ -12,15 +10,8 @@ import 'package:cinemuse_app/features/media/data/review_json_fields.dart';
 class CommentsRepositoryImpl implements CommentsRepository {
   final SeriesReviewsService _seriesReviewsService;
   final LetterboxdService _letterboxdService;
-  final ImdbService _imdbService;
-  final TmdbService _tmdbService;
 
-  CommentsRepositoryImpl(
-    this._seriesReviewsService,
-    this._letterboxdService,
-    this._imdbService,
-    this._tmdbService,
-  );
+  CommentsRepositoryImpl(this._seriesReviewsService, this._letterboxdService);
 
   @override
   Future<List<Comment>> fetchComments(
@@ -28,7 +19,7 @@ class CommentsRepositoryImpl implements CommentsRepository {
     int page = 1,
   }) async {
     if (request is EpisodeCommentsRequest) {
-      return _fetchEpisodeComments(request, page: page);
+      return _safeFetch(() => _fetchSeriesEpisodeReviews(request, page: page));
     } else if (request is MediaReviewsRequest) {
       return _fetchMediaReviews(request, page: page);
     }
@@ -39,63 +30,21 @@ class CommentsRepositoryImpl implements CommentsRepository {
     MediaReviewsRequest request, {
     int page = 1,
   }) async {
-    final futures = <Future<List<Comment>>>[];
-
-    if (request.mediaType == MediaKind.tv) {
-      futures.add(
-        _safeFetch(() => _fetchSeriesShowReviews(request.tmdbId, page: page)),
-      );
-    } else if (request.mediaType == MediaKind.movie) {
-      futures.add(
-        _safeFetch(
-          () => _letterboxdService.fetchMovieReviews(
-            tmdbId: request.tmdbId,
-            imdbId: request.imdbId,
-            title: request.title,
-            year: request.year,
-            page: page,
-          ),
+    return switch (request.mediaType) {
+      MediaKind.tv => _safeFetch(
+        () => _fetchSeriesShowReviews(request.tmdbId, page: page),
+      ),
+      MediaKind.movie => _safeFetch(
+        () => _letterboxdService.fetchMovieReviews(
+          tmdbId: request.tmdbId,
+          imdbId: request.imdbId,
+          title: request.title,
+          year: request.year,
+          page: page,
         ),
-      );
-    }
-
-    // Fetch IMDb reviews for top-level media
-    futures.add(
-      _safeFetch(() => _fetchTopLevelImdbReviews(request, page: page)),
-    );
-
-    final results = await Future.wait(futures);
-    return _interleaveComments(results);
-  }
-
-  Future<List<Comment>> _fetchTopLevelImdbReviews(
-    MediaReviewsRequest request, {
-    int page = 1,
-  }) async {
-    // Only fetch first batch or paginated from IMDb
-    final imdbId =
-        request.imdbId ??
-        await _tmdbService.getImdbId(
-          request.tmdbId,
-          request.mediaType == MediaKind.movie ? 'movie' : 'tv',
-        );
-
-    if (imdbId == null || imdbId.isEmpty) return const [];
-
-    return _imdbService.fetchReviews(imdbId: imdbId, limit: 10, page: page);
-  }
-
-  Future<List<Comment>> _fetchEpisodeComments(
-    EpisodeCommentsRequest request, {
-    int page = 1,
-  }) async {
-    final futures = <Future<List<Comment>>>[
-      _safeFetch(() => _fetchSeriesEpisodeReviews(request, page: page)),
-      _safeFetch(() => _fetchEpisodeImdbReviews(request, page: page)),
-    ];
-
-    final results = await Future.wait(futures);
-    return _interleaveComments(results);
+      ),
+      _ => const [],
+    };
   }
 
   Future<List<Comment>> _fetchSeriesEpisodeReviews(
@@ -117,50 +66,6 @@ class CommentsRepositoryImpl implements CommentsRepository {
         .whereType<Map<String, dynamic>>()
         .map(_mapSeriesReviewToComment)
         .toList();
-  }
-
-  Future<List<Comment>> _fetchEpisodeImdbReviews(
-    EpisodeCommentsRequest request, {
-    int page = 1,
-  }) async {
-    final episodeImdbId =
-        request.imdbId ??
-        await _tmdbService.getEpisodeImdbId(
-          request.tmdbShowId,
-          request.seasonNumber,
-          request.episodeNumber,
-        );
-
-    if (episodeImdbId == null || episodeImdbId.isEmpty) return const [];
-
-    return _imdbService.fetchReviews(
-      imdbId: episodeImdbId,
-      limit: 10,
-      page: page,
-    );
-  }
-
-  List<Comment> _interleaveComments(List<List<Comment>> lists) {
-    final activeLists = lists.where((l) => l.isNotEmpty).toList();
-    if (activeLists.isEmpty) return const [];
-    if (activeLists.length == 1) return activeLists.first;
-
-    final result = <Comment>[];
-    int index = 0;
-    bool hasMore = true;
-
-    while (hasMore) {
-      hasMore = false;
-      for (final list in activeLists) {
-        if (index < list.length) {
-          result.add(list[index]);
-          hasMore = true;
-        }
-      }
-      index++;
-    }
-
-    return result;
   }
 
   Future<List<Comment>> _fetchSeriesShowReviews(

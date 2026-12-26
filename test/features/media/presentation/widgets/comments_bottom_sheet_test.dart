@@ -222,9 +222,9 @@ void main() {
       createdAt: DateTime.utc(2024),
       source: source,
     );
-    List<Comment> seriesReviews(int page) => [
+    List<Comment> filmReviews(int page) => [
       for (var i = 1; i <= 6; i++)
-        comment('Show review $page.$i', CommentSource.seriesReviews),
+        comment('Film review $page.$i', CommentSource.letterboxd),
     ];
 
     Future<void> pumpSheet(
@@ -257,51 +257,51 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.layers_outlined));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.commentsSourceImdb).last);
+      await tester.tap(find.text('Series Site').last);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('IMDb: its comments from later pages show, then "Load more" '
+    testWidgets('Series: its comments from later pages show, then "Load more" '
         'works with Enter', (tester) async {
       await pumpSheet(tester, {
-        1: seriesReviews(1),
-        2: seriesReviews(2),
+        1: filmReviews(1),
+        2: filmReviews(2),
         3: [
-          comment('IMDb 1', CommentSource.imdb),
-          comment('IMDb 2', CommentSource.imdb),
+          comment('Series 1', CommentSource.seriesReviews),
+          comment('Series 2', CommentSource.seriesReviews),
         ],
-        4: [comment('IMDb 3', CommentSource.imdb)],
-        5: seriesReviews(5),
-        6: [comment('IMDb 4', CommentSource.imdb)],
+        4: [comment('Series 3', CommentSource.seriesReviews)],
+        5: filmReviews(5),
+        6: [comment('Series 4', CommentSource.seriesReviews)],
       });
 
-      for (final text in ['IMDb 1', 'IMDb 2', 'IMDb 3']) {
+      for (final text in ['Series 1', 'Series 2', 'Series 3']) {
         expect(find.text(text), findsOneWidget);
       }
-      expect(find.textContaining('Show review'), findsNothing);
+      expect(find.textContaining('Film review'), findsNothing);
       expect(find.text(l10n.tvTimeNoComments), findsNothing);
-      expect(find.text('IMDb 4'), findsNothing);
+      expect(find.text('Series 4'), findsNothing);
 
       final loadMore = find.text(l10n.commentsLoadMore);
       expect(loadMore, findsOneWidget);
       // At the bottom, under the last comment.
       expect(
         tester.getTopLeft(loadMore).dy,
-        greaterThan(tester.getBottomLeft(find.text('IMDb 3')).dy),
+        greaterThan(tester.getBottomLeft(find.text('Series 3')).dy),
       );
       await tabTo(tester, loadMore);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.text('IMDb 4'), findsOneWidget);
+      expect(find.text('Series 4'), findsOneWidget);
     });
 
     testWidgets('a source with no comments: "No comments yet." once the '
         'pages ran out', (tester) async {
-      await pumpSheet(tester, {1: seriesReviews(1), 2: seriesReviews(2)});
+      await pumpSheet(tester, {1: filmReviews(1), 2: filmReviews(2)});
 
       expect(find.text(l10n.tvTimeNoComments), findsOneWidget);
       expect(find.text(l10n.commentsLoadMore), findsNothing);
-      expect(find.textContaining('Show review'), findsNothing);
+      expect(find.textContaining('Film review'), findsNothing);
     });
   });
 
@@ -410,7 +410,7 @@ void main() {
           author: const CommentAuthor(id: 'u1', username: 'alice'),
           text: 'Nice episode',
           createdAt: DateTime.utc(2024),
-          source: CommentSource.imdb,
+          source: CommentSource.seriesReviews,
         ),
       ],
     );
@@ -456,7 +456,7 @@ void main() {
             text: 'Comment $i',
             isSpoiler: i == 3,
             createdAt: DateTime.utc(2024),
-            source: CommentSource.imdb,
+            source: CommentSource.seriesReviews,
           ),
       ];
     });
@@ -511,7 +511,7 @@ void main() {
             author: const CommentAuthor(id: 'u1', username: 'alice'),
             text: 'Comment $i ${'and more words ' * (i == 2 ? 300 : 3)}',
             createdAt: DateTime.utc(2024),
-            source: CommentSource.imdb,
+            source: CommentSource.seriesReviews,
           ),
       ];
     });
@@ -596,7 +596,7 @@ void main() {
       author: const CommentAuthor(id: 'u1', username: 'alice'),
       text: 'An outside review',
       createdAt: DateTime.utc(2024),
-      source: CommentSource.imdb,
+      source: CommentSource.seriesReviews,
     );
 
     late _MockOwnReviews reviews;

@@ -1,5 +1,5 @@
-/// Field readers shared by the review sources (IMDb, series reviews), whose JSON
-/// sends numbers and dates in mixed forms.
+/// Field readers for the series reviews, whose JSON sends numbers and dates in
+/// mixed forms.
 library;
 
 /// An int sent as a number or a string; 0 when missing or unreadable.

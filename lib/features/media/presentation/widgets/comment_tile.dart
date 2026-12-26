@@ -262,10 +262,6 @@ class CommentTile extends StatelessWidget {
         label = 'TMDB';
         color = const Color(0xFF01B4E4);
         break;
-      case CommentSource.imdb:
-        label = 'IMDb';
-        color = const Color(0xFFF5C518);
-        break;
       case CommentSource.cinemuse:
         label = 'Cinemuse';
         color = AppTheme.accent;
