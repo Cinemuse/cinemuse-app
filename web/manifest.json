@@ -6,7 +6,7 @@
     "display": "standalone",
     "background_color": "#0f0518",
     "theme_color": "#0f0518",
-    "description": "Your personal cinema guide.",
+    "description": "Keep track of your movies, series and anime, play them, and watch live TV.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

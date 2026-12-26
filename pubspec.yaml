@@ -1,5 +1,5 @@
 name: cinemuse_app
-description: "Cinemuse App - Your personal cinema guide."
+description: "Cinemuse App - Keep track of your movies, series and anime, play them, and watch live TV."
 publish_to: 'none'
 
 # Set by CI from the git tag (--build-name / --build-number).
