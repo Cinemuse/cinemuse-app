@@ -103,9 +103,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Logo
+                  // Logo: copies of wordmark-logo.png made at this height, for
+                  // the same reason as the top bar's.
                   Image.asset(
-                    'assets/wordmark-logo.png',
+                    'assets/wordmark-sign-in.png',
                     height: 48,
                     // Brand name: the same in every language.
                     errorBuilder: (c, e, s) => Text(

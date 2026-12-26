@@ -172,11 +172,14 @@ class _AppNavbarState extends ConsumerState<AppNavbar> {
       16,
     );
 
+    // Copies of wordmark.png made at this height, one per screen scale (the
+    // folders 1.25x to 4.0x): a browser shrinking the big file leaves its thin
+    // letters jagged.
     final logo = MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () => widget.onTap(0),
-        child: Image.asset('assets/wordmark.png', height: 32),
+        child: Image.asset('assets/wordmark-bar.png', height: 32),
       ),
     );
 
