@@ -22,34 +22,111 @@ export interface Text {
   path: string;
 }
 
-/** Names the first title and counts the others. One title opens its page,
- * several open the Library. */
+/** One title gets its own sentence and opens its page; several are named
+ * together and open the Library. */
 export function agendaText(
   releases: Release[],
   language: Device["language"],
 ): Text {
   const italian = language === "it";
-  const titles = new Set(releases.map((r) => `${r.media_type}/${r.tmdb_id}`));
-  const others = titles.size - 1;
-  let body = releaseName(releases[0], italian);
-  if (others === 1) body += italian ? " e un altro titolo" : " and 1 more";
-  if (others > 1) {
-    body += italian ? ` e altri ${others} titoli` : ` and ${others} more`;
+  // By title: a show can come out with two seasons on one day.
+  const titles = new Map(
+    releases.map((r) => [`${r.media_type}/${r.tmdb_id}`, r.title]),
+  );
+  if (titles.size === 1) {
+    const [path] = titles.keys();
+    return { ...releaseText(releases[0], italian), path: `/${path}` };
   }
   return {
-    title: italian ? "Esce oggi" : "Out today",
-    body,
-    path: others === 0 ? `/${[...titles][0]}` : "/library",
+    title: italian
+      ? `🍿 Che giornata: ${titles.size} nuove uscite`
+      : `🍿 Big day: ${titles.size} new releases`,
+    body: titleList([...titles.values()], italian),
+    path: "/library",
   };
 }
 
-function releaseName(release: Release, italian: boolean): string {
-  if (release.media_type === "movie") return release.title;
-  if (release.episodes === 1) {
-    return `${release.title} S${release.season} E${release.episode}`;
+/** The first two titles, and how many more. */
+function titleList(titles: string[], italian: boolean): string {
+  const [first, second] = titles;
+  const others = titles.length - 2;
+  if (italian) {
+    if (others === 0) return `${first} e ${second}.`;
+    const rest = others === 1 ? "un altro titolo" : `altri ${others} titoli`;
+    return `${first}, ${second} e ${rest}.`;
   }
-  const word = italian ? "episodi" : "episodes";
-  return `${release.title} S${release.season}, ${release.episodes} ${word}`;
+  return others === 0
+    ? `${first} and ${second}.`
+    : `${first}, ${second} and ${others} more.`;
+}
+
+function releaseText(
+  { media_type, title, season, episode, episodes }: Release,
+  italian: boolean,
+): Omit<Text, "path"> {
+  if (media_type === "movie") {
+    return italian
+      ? {
+        title: `🎬 È il giorno di ${title}`,
+        body: "L'attesa è finita: esce oggi.",
+      }
+      : {
+        title: `🎬 ${title} is here`,
+        body: "The wait is over: it's out today.",
+      };
+  }
+  // TMDB keeps the specials in season 0.
+  const special = season === 0;
+  if (episodes > 1) {
+    const [of, di] = special
+      ? ["special episodes", "episodi speciali"]
+      : [`episodes of season ${season}`, `episodi della stagione ${season}`];
+    return italian
+      ? {
+        title: `🛋️ Maratona di ${title}?`,
+        body: `Oggi escono ${episodes} ${di}.`,
+      }
+      : {
+        title: `🛋️ ${title} marathon?`,
+        body: `${episodes} ${of} are out today.`,
+      };
+  }
+  if (episode === 1 && season === 1) {
+    return italian
+      ? {
+        title: `🎉 Oggi comincia ${title}`,
+        body: "Il primo episodio ti aspetta.",
+      }
+      : {
+        title: `🎉 ${title} starts today`,
+        body: "The first episode is waiting for you.",
+      };
+  }
+  if (episode === 1 && !special) {
+    return italian
+      ? {
+        title: `🎉 Torna ${title}!`,
+        body: `La stagione ${season} comincia oggi.`,
+      }
+      : {
+        title: `🎉 ${title} returns!`,
+        body: `Season ${season} starts today.`,
+      };
+  }
+  if (italian) {
+    return {
+      title: `🍿 Oggi c'è ${title}`,
+      body: special
+        ? "Un episodio speciale ti aspetta."
+        : `L'episodio ${episode} della stagione ${season} ti aspetta.`,
+    };
+  }
+  return {
+    title: `🍿 New ${title} today`,
+    body: special
+      ? "A special episode is waiting for you."
+      : `Episode ${episode} of season ${season} is waiting for you.`,
+  };
 }
 
 /** Android opens the update page; the web app updates itself when opened. */
@@ -59,13 +136,15 @@ export function updateText(tag: string, device: Device): Text {
   const path = android ? "/settings/updates" : "/";
   return device.language === "it"
     ? {
-      title: `È uscito Cinemuse ${version}`,
-      body: android ? "Tocca per aggiornare" : "Apri l'app per usarlo",
+      title: `✨ È arrivato Cinemuse ${version}`,
+      body: android
+        ? "Tocca per scoprire le novità."
+        : "Apri l'app per usarlo.",
       path,
     }
     : {
-      title: `Cinemuse ${version} is out`,
-      body: android ? "Tap to update" : "Open the app to use it",
+      title: `✨ Cinemuse ${version} is here`,
+      body: android ? "Tap to see what's new." : "Open the app to use it.",
       path,
     };
 }

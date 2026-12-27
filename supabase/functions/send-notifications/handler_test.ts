@@ -154,13 +154,19 @@ Deno.test("sends today's releases, signed in as the service account", async () =
   assert.deepEqual(sent.map((c) => JSON.parse(c.body).message), [
     {
       token: "phone:1",
-      notification: { title: "Esce oggi", body: "The Bear S3 E4" },
+      notification: {
+        title: "🍿 Oggi c'è The Bear",
+        body: "L'episodio 4 della stagione 3 ti aspetta.",
+      },
       data: { path: "/tv/136315" },
       android: { ttl: "43200s" },
     },
     {
       token: "web:1",
-      notification: { title: "Out today", body: "The Bear S3 E4 and 1 more" },
+      notification: {
+        title: "🍿 Big day: 2 new releases",
+        body: "The Bear and The Matrix.",
+      },
       data: { path: "/library" },
       webpush: {
         headers: { TTL: "43200" },
@@ -185,7 +191,7 @@ Deno.test("announces the latest release", async () => {
   assert.equal(to("claim_agenda").length, 0);
   assert.equal(
     JSON.parse(to("fcm.")[0].body).message.notification.title,
-    "È uscito Cinemuse 2.3",
+    "✨ È arrivato Cinemuse 2.3",
   );
 });
 
@@ -272,26 +278,86 @@ Deno.test("Italian time follows summer time", () => {
 });
 
 Deno.test("agenda wording", () => {
-  const season = { ...bear, episode: 1, episodes: 8 };
-  const other = { ...film, tmdb_id: 604 };
+  const says = (release: Release, language: "en" | "it") => {
+    const { title, body } = agendaText([release], language);
+    return [title, body];
+  };
   assert.deepEqual(agendaText([film], "en"), {
-    title: "Out today",
-    body: "The Matrix",
+    title: "🎬 The Matrix is here",
+    body: "The wait is over: it's out today.",
     path: "/movie/603",
   });
-  assert.equal(agendaText([season], "en").body, "The Bear S3, 8 episodes");
-  assert.equal(agendaText([season], "it").body, "The Bear S3, 8 episodi");
+  assert.deepEqual(says(film, "it"), [
+    "🎬 È il giorno di The Matrix",
+    "L'attesa è finita: esce oggi.",
+  ]);
+  assert.deepEqual(says(bear, "en"), [
+    "🍿 New The Bear today",
+    "Episode 4 of season 3 is waiting for you.",
+  ]);
+
+  const premiere = { ...bear, episode: 1 };
+  assert.deepEqual(says(premiere, "en"), [
+    "🎉 The Bear returns!",
+    "Season 3 starts today.",
+  ]);
+  assert.deepEqual(says(premiere, "it"), [
+    "🎉 Torna The Bear!",
+    "La stagione 3 comincia oggi.",
+  ]);
+  // A brand new show doesn't "return".
+  const debut = { ...premiere, season: 1 };
+  assert.deepEqual(says(debut, "en"), [
+    "🎉 The Bear starts today",
+    "The first episode is waiting for you.",
+  ]);
+  assert.deepEqual(says(debut, "it"), [
+    "🎉 Oggi comincia The Bear",
+    "Il primo episodio ti aspetta.",
+  ]);
+
+  const whole = { ...premiere, episodes: 8 };
+  assert.deepEqual(says(whole, "en"), [
+    "🛋️ The Bear marathon?",
+    "8 episodes of season 3 are out today.",
+  ]);
+  assert.deepEqual(says(whole, "it"), [
+    "🛋️ Maratona di The Bear?",
+    "Oggi escono 8 episodi della stagione 3.",
+  ]);
+
+  // Nobody calls the specials "season 0".
+  for (const episodes of [1, 2]) {
+    for (const language of ["en", "it"] as const) {
+      const text = says({ ...premiere, season: 0, episodes }, language);
+      assert.doesNotMatch(text.join(" "), /\b0\b|returns|Torna/);
+      assert.match(text[1], /special/);
+    }
+  }
+});
+
+Deno.test("agenda wording, several titles", () => {
+  const more = [604, 605].map((id) => ({
+    ...film,
+    tmdb_id: id,
+    title: `Film ${id}`,
+  }));
+  assert.deepEqual(agendaText([bear, film], "it"), {
+    title: "🍿 Che giornata: 2 nuove uscite",
+    body: "The Bear e The Matrix.",
+    path: "/library",
+  });
   assert.equal(
-    agendaText([bear, film], "it").body,
-    "The Bear S3 E4 e un altro titolo",
+    agendaText([bear, film, more[0]], "it").body,
+    "The Bear, The Matrix e un altro titolo.",
   );
   assert.equal(
-    agendaText([bear, film, other], "it").body,
-    "The Bear S3 E4 e altri 2 titoli",
+    agendaText([bear, film, ...more], "it").body,
+    "The Bear, The Matrix e altri 2 titoli.",
   );
   assert.equal(
-    agendaText([bear, film, other], "en").body,
-    "The Bear S3 E4 and 2 more",
+    agendaText([bear, film, ...more], "en").body,
+    "The Bear, The Matrix and 2 more.",
   );
   // Two seasons of one show are still one title.
   assert.equal(
@@ -303,8 +369,16 @@ Deno.test("agenda wording", () => {
 Deno.test("update wording", () => {
   const device = { token: "t", platform: "web", language: "en" } as const;
   assert.deepEqual(updateText("v2.3.1", device), {
-    title: "Cinemuse 2.3.1 is out",
-    body: "Open the app to use it",
+    title: "✨ Cinemuse 2.3.1 is here",
+    body: "Open the app to use it.",
     path: "/",
   });
+  assert.deepEqual(
+    updateText("v2.3.0", { ...device, platform: "android", language: "it" }),
+    {
+      title: "✨ È arrivato Cinemuse 2.3",
+      body: "Tocca per scoprire le novità.",
+      path: "/settings/updates",
+    },
+  );
 });
