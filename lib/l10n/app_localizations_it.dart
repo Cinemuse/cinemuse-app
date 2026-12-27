@@ -3342,6 +3342,26 @@ class AppLocalizationsIt extends AppLocalizations {
   String get introSearchHint => 'Cerca un film o una serie';
 
   @override
+  String get introNotifyTitle => 'Non perderti le nuove uscite';
+
+  @override
+  String get introNotifyDesc =>
+      'Ti avvisiamo il giorno in cui esce qualcosa della tua agenda, e quando c\'è una nuova versione di Cinemuse.';
+
+  @override
+  String get introNotifyTurnOn => 'Attiva le notifiche';
+
+  @override
+  String get introNotifyOn => 'Notifiche attive';
+
+  @override
+  String get introNotifyNote =>
+      'Puoi cambiare idea quando vuoi nelle Impostazioni.';
+
+  @override
+  String get introNotNow => 'Non ora';
+
+  @override
   String get introBasicsTitle => 'Quattro cose da sapere';
 
   @override

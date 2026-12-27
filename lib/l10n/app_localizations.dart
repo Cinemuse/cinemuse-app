@@ -5388,6 +5388,42 @@ abstract class AppLocalizations {
   /// **'Search for a title you love'**
   String get introSearchHint;
 
+  /// No description provided for @introNotifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Never miss a new episode'**
+  String get introNotifyTitle;
+
+  /// No description provided for @introNotifyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a message on the day something in your agenda comes out, and when there\'s a new version of Cinemuse.'**
+  String get introNotifyDesc;
+
+  /// No description provided for @introNotifyTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications'**
+  String get introNotifyTurnOn;
+
+  /// No description provided for @introNotifyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are on'**
+  String get introNotifyOn;
+
+  /// No description provided for @introNotifyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this in Settings.'**
+  String get introNotifyNote;
+
+  /// The notifications page alone over Home: closes it with notifications off
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get introNotNow;
+
   /// No description provided for @introBasicsTitle.
   ///
   /// In en, this message translates to:

@@ -5,6 +5,7 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/notifications/application/push_device_service.dart';
 import 'package:cinemuse_app/features/notifications/data/push_messaging.dart';
+import 'package:cinemuse_app/features/notifications/data/push_page_storage.dart';
 import 'package:cinemuse_app/features/notifications/data/push_registration_storage.dart';
 import 'package:cinemuse_app/features/notifications/domain/push_message.dart';
 import 'package:cinemuse_app/features/notifications/domain/push_topic.dart';
@@ -26,10 +27,10 @@ class PushSettings {
   /// The topics that are on.
   final Set<PushTopic> topics;
 
-  /// The switch being turned on or off, which can take a while.
-  final PushTopic? changing;
+  /// The switches being turned on or off, which can take a while.
+  final Set<PushTopic> changing;
 
-  const PushSettings({this.topics = const {}, this.changing});
+  const PushSettings({this.topics = const {}, this.changing = const {}});
 }
 
 // Kept alive: the shell listens to it for the whole session, so the device's
@@ -114,22 +115,66 @@ class PushSettingsNotifier extends Notifier<PushSettings> {
     }
   }
 
+  /// Whether to offer notifications on a page of their own: once per device,
+  /// and never where they are on or the intro is still to come. False too
+  /// when the account's settings can't load; the next start tries again.
+  Future<bool> isPageDue() async {
+    if (!PlatformInfo.supportsPush) return false;
+    try {
+      if (await ref.read(pushPageStorageProvider).isSeen()) return false;
+      if (!ref.mounted ||
+          !await ref.read(settingsProvider.notifier).whenLoaded() ||
+          !ref.mounted ||
+          ref.read(settingsProvider).introPending) {
+        return false;
+      }
+      final userId = ref.read(authProvider).value?.id;
+      if (userId == null) return false;
+      final saved = await ref.read(pushRegistrationStorageProvider).read();
+      if (saved?.userId == userId) {
+        // On already, so also not after they are turned off in Settings.
+        if (ref.mounted) await markPageSeen();
+        return false;
+      }
+      return _isCurrent(userId);
+    } catch (e, st) {
+      // Safe to continue: the next start tries again.
+      AppLogger.warn(_tag, 'Page not offered', error: e, stackTrace: st);
+      return false;
+    }
+  }
+
+  Future<void> markPageSeen() async {
+    try {
+      await ref.read(pushPageStorageProvider).markSeen();
+    } catch (e, st) {
+      // Safe to continue: the page may only show once more.
+      AppLogger.warn(_tag, 'Page not remembered', error: e, stackTrace: st);
+    }
+  }
+
+  /// [setTopic] for every topic, with a single question.
+  Future<bool> turnOnAll() => _set(PushTopic.values.toSet(), isOn: true);
+
   /// Turns [topic] on or off, asking for the system's permission when it is
   /// turned on. False when notifications are blocked in the system; throws
   /// an `AppFailure` when the change couldn't be saved.
-  Future<bool> setTopic(PushTopic topic, {required bool isOn}) async {
+  Future<bool> setTopic(PushTopic topic, {required bool isOn}) =>
+      _set({topic}, isOn: isOn);
+
+  Future<bool> _set(Set<PushTopic> changing, {required bool isOn}) async {
     final userId = ref.read(authProvider).value?.id;
-    if (userId == null || state.changing != null) return true;
+    if (userId == null || state.changing.isNotEmpty) return true;
 
     // Before anything is awaited: a browser only shows its question right
     // inside the tap.
     final permission = isOn
         ? ref.read(pushMessagingProvider).askPermission()
         : Future.value(true);
-    state = PushSettings(topics: state.topics, changing: topic);
+    state = PushSettings(topics: state.topics, changing: changing);
     try {
       if (!await permission) return false;
-      final change = _queue.then((_) => _change(userId, topic, isOn: isOn));
+      final change = _queue.then((_) => _change(userId, changing, isOn: isOn));
       // The caller gets the error; the next in line only waits.
       _queue = change.catchError((_) {});
       await change;
@@ -141,12 +186,13 @@ class PushSettingsNotifier extends Notifier<PushSettings> {
 
   Future<void> _change(
     String userId,
-    PushTopic topic, {
+    Set<PushTopic> changing, {
     required bool isOn,
   }) async {
     if (!_isCurrent(userId)) return;
-    final topics = {...state.topics};
-    isOn ? topics.add(topic) : topics.remove(topic);
+    final topics = isOn
+        ? state.topics.union(changing)
+        : state.topics.difference(changing);
 
     final service = ref.read(pushDeviceServiceProvider);
     if (topics.isEmpty) {
@@ -159,7 +205,7 @@ class PushSettingsNotifier extends Notifier<PushSettings> {
       );
     }
     if (_isCurrent(userId)) {
-      state = PushSettings(topics: topics, changing: topic);
+      state = PushSettings(topics: topics, changing: changing);
     }
   }
 

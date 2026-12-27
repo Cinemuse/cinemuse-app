@@ -3274,6 +3274,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get introSearchHint => 'Search for a title you love';
 
   @override
+  String get introNotifyTitle => 'Never miss a new episode';
+
+  @override
+  String get introNotifyDesc =>
+      'Get a message on the day something in your agenda comes out, and when there\'s a new version of Cinemuse.';
+
+  @override
+  String get introNotifyTurnOn => 'Turn on notifications';
+
+  @override
+  String get introNotifyOn => 'Notifications are on';
+
+  @override
+  String get introNotifyNote => 'You can change this in Settings.';
+
+  @override
+  String get introNotNow => 'Not now';
+
+  @override
   String get introBasicsTitle => 'The basics';
 
   @override

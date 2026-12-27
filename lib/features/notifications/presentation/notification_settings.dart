@@ -1,9 +1,8 @@
-import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/features/notifications/application/push_settings_notifier.dart';
 import 'package:cinemuse_app/features/notifications/domain/push_topic.dart';
+import 'package:cinemuse_app/features/notifications/presentation/run_push_change.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/setting_toggle.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
-import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +24,7 @@ class NotificationSettings extends ConsumerWidget {
       bool showDivider = true,
     }) {
       final isOn = settings.topics.contains(topic);
-      final isChanging = settings.changing == topic;
+      final isChanging = settings.changing.contains(topic);
       return SettingsToggleTile(
         label: label,
         description: isChanging && !isOn
@@ -36,7 +35,11 @@ class NotificationSettings extends ConsumerWidget {
         showDivider: showDivider,
         value: isOn,
         isBusy: isChanging,
-        onChanged: (value) => _set(context, ref, topic, isOn: value),
+        onChanged: (value) => runPushChange(
+          context,
+          ref,
+          (push) => push.setTopic(topic, isOn: value),
+        ),
       );
     }
 
@@ -62,27 +65,5 @@ class NotificationSettings extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  Future<void> _set(
-    BuildContext context,
-    WidgetRef ref,
-    PushTopic topic, {
-    required bool isOn,
-  }) async {
-    final l10n = AppLocalizations.of(context)!;
-    // Read before any await: the widget may be gone when the save ends.
-    final errorMapper = ref.read(errorMapperProvider);
-    String? error;
-    try {
-      final isAllowed = await ref
-          .read(pushSettingsProvider.notifier)
-          .setTopic(topic, isOn: isOn);
-      if (!isAllowed) error = l10n.settingsNotifyBlocked;
-    } catch (e) {
-      error = l10n.settingsErrorSaving(errorMapper.map(e).message);
-    }
-    if (error == null || !context.mounted) return;
-    AppSnackBar.show(context, message: error, isError: true);
   }
 }

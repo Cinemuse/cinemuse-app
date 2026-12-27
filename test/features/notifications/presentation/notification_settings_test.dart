@@ -32,7 +32,7 @@ class _FakePush extends PushSettingsNotifier {
   @override
   Future<bool> setTopic(PushTopic topic, {required bool isOn}) async {
     calls.add((topic, isOn));
-    state = PushSettings(changing: topic);
+    state = PushSettings(changing: {topic});
     var isAllowed = false;
     try {
       return isAllowed = await result.future;

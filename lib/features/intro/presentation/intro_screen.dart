@@ -1,12 +1,13 @@
 import 'package:cinemuse_app/core/presentation/intents.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/intro/application/intro_titles_provider.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_basics_step.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_language_steps.dart';
+import 'package:cinemuse_app/features/intro/presentation/widgets/intro_notifications_step.dart';
+import 'package:cinemuse_app/features/intro/presentation/widgets/intro_route.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_step_layout.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_titles_step.dart';
 import 'package:cinemuse_app/features/navigation/presentation/window_buttons.dart';
@@ -19,31 +20,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What a new account sees over Home at its first sign-in: the languages,
-/// a few titles they love, and the basics. Every choice is saved as it is
+/// a few titles they love, the notifications where the device can get them,
+/// and the basics. Every choice is saved as it is
 /// made. Closes with true once finished or skipped.
 class IntroScreen extends ConsumerStatefulWidget {
   const IntroScreen({super.key});
 
-  static Route<bool> route() => PageRouteBuilder<bool>(
-    // Keeps Home awake underneath: it takes the new language and the loved
-    // titles as they are picked. A covered page is paused by Riverpod, which
-    // fails when it wakes up with changed data.
-    opaque: false,
-    pageBuilder: (_, _, _) => const IntroScreen(),
-    transitionsBuilder: (_, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-  );
+  static Route<bool> route() => IntroRoute(page: const IntroScreen());
 
   @override
   ConsumerState<IntroScreen> createState() => _IntroScreenState();
 }
 
 class _IntroScreenState extends ConsumerState<IntroScreen> {
-  static const _steps = [
-    IntroWelcomeStep(),
-    IntroWatchStep(),
-    IntroTitlesStep(),
-    IntroBasicsStep(),
+  final _steps = [
+    const IntroWelcomeStep(),
+    const IntroWatchStep(),
+    const IntroTitlesStep(),
+    if (PlatformInfo.supportsPush) const IntroNotificationsStep(),
+    const IntroBasicsStep(),
   ];
 
   int _step = 0;
@@ -145,35 +140,21 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                     ),
                   ),
                   Expanded(child: _steps[_step]),
-                  IntroSideMargins(
-                    child: Padding(
-                      // A TV may cut the picture's last 5%: 27 of its 540.
-                      padding: EdgeInsets.only(
-                        top: 12,
-                        bottom: Breakpoints.isCompact(context) ? 20 : 28,
+                  IntroButtons(
+                    children: [
+                      if (_step > 0)
+                        OutlinedButton(
+                          onPressed: () => _goTo(_step - 1),
+                          child: Text(l10n.introBack),
+                        ),
+                      ElevatedButton(
+                        autofocus: _isLast,
+                        onPressed: _isLast ? _finish : () => _goTo(_step + 1),
+                        child: Text(
+                          _isLast ? l10n.introStart : l10n.introContinue,
+                        ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (_step > 0) ...[
-                            OutlinedButton(
-                              onPressed: () => _goTo(_step - 1),
-                              child: Text(l10n.introBack),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                          ElevatedButton(
-                            autofocus: _isLast,
-                            onPressed: _isLast
-                                ? _finish
-                                : () => _goTo(_step + 1),
-                            child: Text(
-                              _isLast ? l10n.introStart : l10n.introContinue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),

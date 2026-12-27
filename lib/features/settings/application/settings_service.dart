@@ -33,6 +33,21 @@ class SettingsNotifier extends Notifier<UserSettings> {
   @visibleForTesting
   Future<void> initSettings() => _loading = _loadSettings();
 
+  /// Waits for the load under way. False when it failed: `state` then holds
+  /// only defaults.
+  Future<bool> whenLoaded() async {
+    Future<void>? waited;
+    // Signing in meanwhile starts another load.
+    while (!identical(waited, _loading)) {
+      waited = _loading;
+      await waited;
+      if (!ref.mounted) return false;
+    }
+    final loadedUserId = _loadedUserId;
+    return loadedUserId != null &&
+        ref.read(authProvider).value?.id == loadedUserId;
+  }
+
   Future<void> _loadSettings() async {
     try {
       final user = ref.read(authProvider).value;

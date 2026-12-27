@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:flutter/material.dart';
 
 /// The widest the intro's content gets, in the middle of a big screen.
@@ -21,6 +22,29 @@ class IntroSideMargins extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(horizontal: introSideMargin(context)),
     child: child,
+  );
+}
+
+/// The buttons at the bottom of a page.
+class IntroButtons extends StatelessWidget {
+  final List<Widget> children;
+
+  const IntroButtons({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => IntroSideMargins(
+    child: Padding(
+      // A TV may cut the picture's last 5%: 27 of its 540.
+      padding: EdgeInsets.only(
+        top: 12,
+        bottom: Breakpoints.isCompact(context) ? 20 : 28,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        spacing: 12,
+        children: children,
+      ),
+    ),
   );
 }
 

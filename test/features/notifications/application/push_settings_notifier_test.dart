@@ -44,6 +44,9 @@ class _Settings extends SettingsNotifier {
   @override
   UserSettings build() => const UserSettings(appLanguage: 'en');
 
+  @override
+  Future<bool> whenLoaded() async => true;
+
   void load(String language) => state = UserSettings(appLanguage: language);
 }
 
@@ -108,13 +111,43 @@ void main() {
     expect(devices.rows['token-0']!.topics, PushTopic.values.toSet());
   });
 
+  test('all at once: one question, one save', () async {
+    final app = await open('user-a');
+
+    expect(await app.read(pushSettingsProvider.notifier).turnOnAll(), isTrue);
+
+    expect(messaging.asked, 1);
+    expect(devices.saves, 1);
+    expect(topics(app), PushTopic.values.toSet());
+  });
+
+  test('the page is offered until seen, never where they are on', () async {
+    Future<bool> isDue(ProviderContainer app) =>
+        app.read(pushSettingsProvider.notifier).isPageDue();
+
+    final app = await open('user-a');
+    expect(await isDue(app), isTrue);
+    expect(await isDue(await open(null)), isFalse);
+
+    await set(app, PushTopic.newReleases, true);
+    expect(await isDue(await open('user-a')), isFalse);
+    // Turned off in Settings since: that was an answer.
+    await set(app, PushTopic.newReleases, false);
+    expect(await isDue(await open('user-a')), isFalse);
+
+    SharedPreferences.setMockInitialValues({});
+    final other = await open('user-a');
+    await other.read(pushSettingsProvider.notifier).markPageSeen();
+    expect(await isDue(await open('user-b')), isFalse);
+  });
+
   test('blocked in the system: stays off and nothing is saved', () async {
     messaging.isAllowed = false;
     final app = await open('user-a');
 
     expect(await set(app, PushTopic.newReleases, true), isFalse);
     expect(topics(app), isEmpty);
-    expect(app.read(pushSettingsProvider).changing, isNull);
+    expect(app.read(pushSettingsProvider).changing, isEmpty);
     expect(devices.rows, isEmpty);
   });
 
@@ -124,12 +157,12 @@ void main() {
 
     final change = set(app, PushTopic.appUpdates, true);
     await pumpEventQueue();
-    expect(app.read(pushSettingsProvider).changing, PushTopic.appUpdates);
+    expect(app.read(pushSettingsProvider).changing, {PushTopic.appUpdates});
     expect(topics(app), isEmpty);
 
     messaging.tokenGate!.complete();
     await change;
-    expect(app.read(pushSettingsProvider).changing, isNull);
+    expect(app.read(pushSettingsProvider).changing, isEmpty);
     expect(topics(app), {PushTopic.appUpdates});
   });
 
@@ -143,7 +176,7 @@ void main() {
       throwsA(isA<NetworkFailure>()),
     );
     expect(topics(app), {PushTopic.newReleases});
-    expect(app.read(pushSettingsProvider).changing, isNull);
+    expect(app.read(pushSettingsProvider).changing, isEmpty);
 
     // And the next try works.
     devices.isOffline = false;

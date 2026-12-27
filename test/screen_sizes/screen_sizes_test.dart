@@ -20,6 +20,7 @@ import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_sc
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
+import 'package:cinemuse_app/features/intro/presentation/notifications_offer_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
@@ -80,7 +81,10 @@ class _Screen {
   final Future<void> Function(WidgetTester tester) open;
   final Finder Function() shows;
 
-  const _Screen(this.name, this.open, this.shows);
+  /// Only on the devices that can get notifications.
+  final bool needsPush;
+
+  const _Screen(this.name, this.open, this.shows, {this.needsPush = false});
 }
 
 NavigatorState _shellNavigator(WidgetTester tester) =>
@@ -175,12 +179,14 @@ Future<void> _openReport(WidgetTester tester) async {
   await _settle(tester);
 }
 
-/// Opens the intro at its page number [step], the first being 0.
-Future<void> _openIntro(WidgetTester tester, int step) async {
+const _notificationsTitle = 'Non perderti le nuove uscite';
+
+/// Opens the intro at its page called [title].
+Future<void> _openIntro(WidgetTester tester, String title) async {
   // Not awaited: the page's Future ends only when it closes.
   CinemuseApp.navigatorKey.currentState!.push(IntroScreen.route()).ignore();
   await _settle(tester);
-  for (var i = 0; i < step; i++) {
+  for (var i = 0; i < 5 && find.text(title).evaluate().isEmpty; i++) {
     await tester.tap(find.text('Continua'));
     await _settle(tester);
   }
@@ -271,17 +277,31 @@ final _screens = [
     _openReport,
     () => find.text('Segnala un problema'),
   ),
-  for (final (step, title) in const [
+  for (final title in const [
     'Ti diamo il benvenuto su Cinemuse',
     'In che lingua guardi film e serie?',
     'Quali sono i tuoi preferiti?',
+    _notificationsTitle,
     'Quattro cose da sapere',
-  ].indexed)
+  ])
     _Screen(
-      'Intro: page ${step + 1}',
-      (t) => _openIntro(t, step),
+      'Intro: $title',
+      (t) => _openIntro(t, title),
       () => find.text(title),
+      needsPush: title == _notificationsTitle,
     ),
+  _Screen(
+    'Notifications page over Home',
+    (t) async {
+      // Not awaited: the page's Future ends only when it closes.
+      CinemuseApp.navigatorKey.currentState!
+          .push(NotificationsOfferScreen.route())
+          .ignore();
+      await _settle(t);
+    },
+    () => find.text(_notificationsTitle),
+    needsPush: true,
+  ),
   _Screen(
     'Player: film',
     (t) => _openPlayer(t, isLive: false),
@@ -472,7 +492,8 @@ void main() {
         expect(problems, isEmpty);
       });
 
-      for (final screen in _screens) {
+      final hasPush = device.platform == TargetPlatform.android && !device.isTv;
+      for (final screen in _screens.where((s) => hasPush || !s.needsPush)) {
         final known = _knownProblem(device, screen);
         testWidgets(screen.name, (tester) async {
           // Skipped from inside: the on-demand command runs skipped tests.
