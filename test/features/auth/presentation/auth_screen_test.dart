@@ -129,6 +129,56 @@ void main() {
     expect(find.text('Download the app'), findsNothing);
   });
 
+  testWidgets('a saved email and password can be filled in together', (
+    tester,
+  ) async {
+    await pumpScreen(tester, Completer());
+
+    await tester.showKeyboard(find.byType(TextField).at(0));
+
+    // What the phone or the browser is told about the two boxes.
+    final fields = (tester.testTextInput.setClientArgs!['fields'] as List)
+        .cast<Map<String, dynamic>>();
+    final autofill = [
+      for (final field in fields) field['autofill'] as Map<String, dynamic>,
+    ];
+    expect(
+      [for (final box in autofill) box['hints']],
+      [
+        [AutofillHints.username, AutofillHints.email],
+        [AutofillHints.password],
+      ],
+    );
+
+    tester.testTextInput.updateEditingValue(TextEditingValue.empty);
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      SystemChannels.textInput.name,
+      SystemChannels.textInput.codec.encodeMethodCall(
+        MethodCall('TextInputClient.updateEditingStateWithTag', [
+          0,
+          {
+            autofill[0]['uniqueIdentifier']: const TextEditingValue(
+              text: 'me@test.com',
+            ).toJSON(),
+            autofill[1]['uniqueIdentifier']: const TextEditingValue(
+              text: 'secret-pass',
+            ).toJSON(),
+          },
+        ]),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+    await tester.tap(find.byType(ElevatedButton));
+
+    verify(
+      () => goTrue.signInWithPassword(
+        email: 'me@test.com',
+        password: 'secret-pass',
+      ),
+    ).called(1);
+  });
+
   testWidgets('with the remote the boxes wait for OK; the keyboard Next '
       'goes on typing in the password, and Done signs in', (tester) async {
     final answer = Completer<AuthResponse>();
