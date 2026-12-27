@@ -156,6 +156,10 @@ class PlayerController extends Notifier<AsyncValue<CinemaPlayerState>> {
       );
       // Closed or retried during the history read (REV-147).
       if (!identical(_session, session)) return;
+      if (resolvedParams.type != 'youtube' && resolvedParams.type != 'livetv') {
+        _resolver = await loadStreamResolver(ref);
+        if (!identical(_session, session)) return; // Closed while it waited.
+      }
 
       _initializeManagers(session);
       _initializeCoordinators(session);

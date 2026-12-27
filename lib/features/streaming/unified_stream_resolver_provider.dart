@@ -2,7 +2,10 @@ import 'package:cinemuse_app/core/data/remote_source_model.dart';
 import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
+import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:cinemuse_app/core/error/supabase_failure.dart';
 import 'package:cinemuse_app/core/network/network_providers.dart';
+import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/media/data/media_repository.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/settings/application/local_settings_service.dart';
@@ -155,3 +158,35 @@ final unifiedStreamResolverProvider = Provider((ref) {
     linkCheck: AddonLinkCheckService(dio),
   );
 });
+
+/// The longest Play waits for the server's lists before going on with the
+/// add-ons alone.
+const _serverListsTimeout = Duration(seconds: 10);
+
+/// The resolver to play with, once the built-in sources are here: read
+/// earlier, it has none, and a new account has no others.
+///
+/// Throws the download's [AppFailure] when it leaves nothing to search.
+Future<UnifiedStreamResolver> loadStreamResolver(Ref ref) async {
+  final (_, failure) = await (
+    _loadServerList(ref, serverAddressesProvider),
+    _loadServerList(ref, remoteSourcesProvider),
+  ).wait;
+  final resolver = ref.read(unifiedStreamResolverProvider);
+  if (failure != null && !resolver.hasSources) throw failure;
+  return resolver;
+}
+
+/// Waits for [list] and returns why it failed, or `null`.
+Future<AppFailure?> _loadServerList<T>(Ref ref, FutureProvider<T> list) async {
+  // The resolver watching it keeps a failed download: start a new one.
+  if (ref.read(list).hasError) ref.invalidate(list);
+  try {
+    await ref.read(list.future).timeout(_serverListsTimeout);
+    return null;
+  } catch (e, st) {
+    // Any failure: the add-ons must still play.
+    AppLogger.warn('StreamResolver', 'Server list not loaded', error: e);
+    return supabaseErrorToFailure(e, st);
+  }
+}

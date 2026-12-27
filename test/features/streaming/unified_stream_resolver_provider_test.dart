@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:cinemuse_app/core/error/app_failure.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:cinemuse_app/core/data/remote_source_model.dart';
 import 'package:cinemuse_app/core/data/remote_sources_repository.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
@@ -36,7 +40,10 @@ class _FakeSettingsNotifier extends SettingsNotifier {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  ProviderContainer containerWith(UserSettings settings) {
+  ProviderContainer containerWith(
+    UserSettings settings, {
+    Future<RemoteSources> Function()? remoteSources,
+  }) {
     final container = ProviderContainer(
       retry: noProviderRetry,
       overrides: [
@@ -55,8 +62,9 @@ void main() {
               },
           ]),
         ),
-        remoteSourcesProvider.overrideWith(
-          (ref) async => RemoteSources.fromRows([
+        remoteSourcesProvider.overrideWith((ref) async {
+          if (remoteSources != null) return remoteSources();
+          return RemoteSources.fromRows([
             {
               'address_key': ServerAddress.movieSite.key,
               'kind': RemoteSource.kindStream,
@@ -75,8 +83,8 @@ void main() {
               'address': 'https://anime.example',
               'display_name': 'Anime Site',
             },
-          ]),
-        ),
+          ]);
+        }),
         dioProvider.overrideWithValue(Dio()),
         tmdbServiceProvider.overrideWithValue(_MockTmdbService()),
         animeMappingServiceProvider.overrideWithValue(
@@ -148,6 +156,115 @@ void main() {
 
     expect(names, isNot(contains('Movie Site')));
     expect(names, contains('Anime Site'));
+  });
+
+  // A new account has only the built-in sources, which come from the server:
+  // Play pressed before they were here said "no add-on enabled".
+  group('loadStreamResolver', () {
+    final refProvider = Provider((ref) => ref);
+    late Future<RemoteSources> Function() download;
+    late int downloads;
+
+    final movieSite = RemoteSources.fromRows([
+      {
+        'address_key': ServerAddress.movieSite.key,
+        'kind': RemoteSource.kindStream,
+        'categories': ['movie', 'tv'],
+        'script': 'async function run() { return []; }',
+        'enabled': true,
+        'address': 'https://movie.example',
+        'display_name': 'Movie Site',
+      },
+    ]);
+    const addon = StremioAddon(
+      id: 'addon',
+      name: 'My add-on',
+      baseUrl: 'https://addon.example',
+      resources: [
+        {'name': 'stream'},
+      ],
+    );
+
+    ProviderContainer container([
+      UserSettings settings = const UserSettings(),
+    ]) {
+      downloads = 0;
+      final container = containerWith(
+        settings,
+        remoteSources: () {
+          downloads++;
+          return download();
+        },
+      );
+      // An open screen keeps the resolver, and so a failed download, alive.
+      container.listen(unifiedStreamResolverProvider, (_, _) {});
+      return container;
+    }
+
+    Future<List<String>> sourceNames(ProviderContainer container) async {
+      final resolver = await loadStreamResolver(container.read(refProvider));
+      return [for (final source in resolver.sources) source.name];
+    }
+
+    test('waits for the built-in sources still downloading', () async {
+      final answer = Completer<RemoteSources>();
+      download = () => answer.future;
+      final names = sourceNames(container());
+
+      await Future<void>.delayed(Duration.zero);
+      answer.complete(movieSite);
+
+      expect(await names, ['Movie Site']);
+    });
+
+    test('downloads them again after a failed download', () async {
+      download = () async => throw const NetworkFailure('offline');
+      final c = container();
+      await Future<void>.delayed(Duration.zero);
+      expect(downloads, 1);
+
+      download = () async => movieSite;
+
+      expect(await sourceNames(c), ['Movie Site']);
+      expect(downloads, 2);
+    });
+
+    test('with nothing else to search, says why they are missing', () async {
+      download = () async => throw const NetworkFailure('offline');
+
+      await expectLater(
+        sourceNames(container()),
+        throwsA(isA<NetworkFailure>()),
+      );
+    });
+
+    test('a failed download leaves the add-ons working', () async {
+      download = () async => throw const NetworkFailure('offline');
+
+      expect(
+        await sourceNames(
+          container(const UserSettings(installedAddons: [addon])),
+        ),
+        ['My add-on'],
+      );
+    });
+
+    test('a server that never answers holds Play for 10 seconds', () {
+      fakeAsync((async) {
+        download = () => Completer<RemoteSources>().future;
+        List<String>? names;
+        unawaited(
+          sourceNames(
+            container(const UserSettings(installedAddons: [addon])),
+          ).then((value) => names = value),
+        );
+
+        async.elapse(const Duration(seconds: 9));
+        expect(names, isNull);
+        async.elapse(const Duration(seconds: 1));
+        expect(names, ['My add-on']);
+      });
+    });
   });
 
   // REV-319: an add-on with its own debrid key follows that service's switch.

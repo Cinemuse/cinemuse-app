@@ -79,6 +79,8 @@ class UnifiedStreamResolver {
     AppLogger.debug(_logTag, 'Cleared cached results for $cacheKey');
   }
 
+  bool get hasSources => _sources.isNotEmpty;
+
   @visibleForTesting
   List<BaseSource> get sources => _sources;
 
