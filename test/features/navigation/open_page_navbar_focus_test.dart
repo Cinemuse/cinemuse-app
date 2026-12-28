@@ -287,6 +287,30 @@ void main() {
     expect(isFocused(find.text('Home')), isTrue);
   });
 
+  testWidgets('the Settings icon clicked again and again opens Settings once: '
+      'one Back leaves it', (tester) async {
+    await pumpShell(tester);
+    final icon = find.byIcon(Icons.settings_outlined);
+
+    // Fast clicks, then one with the page fully open.
+    await tester.tap(icon);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(find.text('Home tab'), findsOneWidget);
+
+    // Once closed, the icon opens it again.
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
   testWidgets('Up to the navbar shows the top of a page scrolled down', (
     tester,
   ) async {

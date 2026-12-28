@@ -412,12 +412,25 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _openSettings(GlobalKey<NavigatorState> shellNavigatorKey) {
-    shellNavigatorKey.currentState?.push(
+    final navigator = shellNavigatorKey.currentState;
+    if (navigator == null || _isSettingsOnTop(navigator)) return;
+    navigator.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: AppWebRoute.settingsPath),
         builder: (_) => const SettingsScreen(),
       ),
     );
+  }
+
+  bool _isSettingsOnTop(NavigatorState navigator) {
+    String? topPath;
+    // The only way to see a navigator's top page; it closes nothing.
+    navigator.popUntil((route) {
+      topPath = route.settings.name;
+      return true;
+    });
+    return topPath == AppWebRoute.settingsPath ||
+        topPath == AppWebRoute.settingsUpdatesPath;
   }
 
   @override
