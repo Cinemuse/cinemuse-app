@@ -34,13 +34,14 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Keep track of your movies, series and anime, play them, and watch live TV.">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- No viewport-fit=cover and no black-translucent status bar: Flutter drops
+       the first when it starts, and the page would move while it opens. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f0518">
 
   <!-- PWA / iOS Home Screen meta tags -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cinemuse">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
