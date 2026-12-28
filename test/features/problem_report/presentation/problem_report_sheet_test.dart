@@ -77,11 +77,14 @@ void main() {
   Future<void> send(WidgetTester tester) async {
     await tester.ensureVisible(find.text(it.reportSend));
     await tester.tap(find.text(it.reportSend));
-    // The device's name is read from the real system.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pump();
+    // The device's name is read from the real system; on Linux from a file,
+    // which takes a few turns.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
     await tester.pump(const Duration(milliseconds: 500));
   }
 
