@@ -3359,9 +3359,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Puoi cambiare idea quando vuoi nelle Impostazioni.';
 
   @override
-  String get introNotNow => 'Non ora';
-
-  @override
   String get introBasicsTitle => 'Quattro cose da sapere';
 
   @override

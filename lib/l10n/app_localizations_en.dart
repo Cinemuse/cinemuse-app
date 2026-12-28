@@ -3290,9 +3290,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get introNotifyNote => 'You can change this in Settings.';
 
   @override
-  String get introNotNow => 'Not now';
-
-  @override
   String get introBasicsTitle => 'The basics';
 
   @override

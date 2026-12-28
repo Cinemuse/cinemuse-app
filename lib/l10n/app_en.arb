@@ -1440,8 +1440,6 @@
   "introNotifyTurnOn": "Turn on notifications",
   "introNotifyOn": "Notifications are on",
   "introNotifyNote": "You can change this in Settings.",
-  "introNotNow": "Not now",
-  "@introNotNow": { "description": "The notifications page alone over Home: closes it with notifications off" },
   "introBasicsTitle": "The basics",
   "introFindTitle": "Find a title",
   "introFindDesc": "Search by name, or browse Explore.",

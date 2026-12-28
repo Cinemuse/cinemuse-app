@@ -5418,12 +5418,6 @@ abstract class AppLocalizations {
   /// **'You can change this in Settings.'**
   String get introNotifyNote;
 
-  /// The notifications page alone over Home: closes it with notifications off
-  ///
-  /// In en, this message translates to:
-  /// **'Not now'**
-  String get introNotNow;
-
   /// No description provided for @introBasicsTitle.
   ///
   /// In en, this message translates to:

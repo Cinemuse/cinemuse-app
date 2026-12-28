@@ -20,7 +20,6 @@ import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_sc
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
 import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
-import 'package:cinemuse_app/features/intro/presentation/notifications_offer_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
@@ -290,18 +289,6 @@ final _screens = [
       () => find.text(title),
       needsPush: title == _notificationsTitle,
     ),
-  _Screen(
-    'Notifications page over Home',
-    (t) async {
-      // Not awaited: the page's Future ends only when it closes.
-      CinemuseApp.navigatorKey.currentState!
-          .push(NotificationsOfferScreen.route())
-          .ignore();
-      await _settle(t);
-    },
-    () => find.text(_notificationsTitle),
-    needsPush: true,
-  ),
   _Screen(
     'Player: film',
     (t) => _openPlayer(t, isLive: false),

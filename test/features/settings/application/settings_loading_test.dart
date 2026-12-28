@@ -104,35 +104,6 @@ void main() {
     expect(nextStart.read(localeProvider).languageCode, 'it');
   });
 
-  test('says whether the settings have loaded', () async {
-    final slow = Completer<Profile?>();
-    when(() => profileRepo.getProfile('user-a')).thenAnswer((_) => slow.future);
-    bool? isLoaded;
-    unawaited(
-      container
-          .read(settingsProvider.notifier)
-          .whenLoaded()
-          .then((value) => isLoaded = value),
-    );
-    await pumpEventQueue();
-    expect(isLoaded, isNull);
-
-    slow.complete(_profile('user-a', {'appLanguage': 'it'}));
-    await pumpEventQueue();
-    expect(isLoaded, isTrue);
-  });
-
-  test('offline, the settings count as not loaded', () async {
-    when(
-      () => profileRepo.getProfile('user-a'),
-    ).thenThrow(const NetworkFailure('offline'));
-
-    expect(
-      await container.read(settingsProvider.notifier).whenLoaded(),
-      isFalse,
-    );
-  });
-
   group('a new account', () {
     const italian = {
       'appLanguage': 'it',

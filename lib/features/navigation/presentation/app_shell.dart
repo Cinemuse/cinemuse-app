@@ -9,7 +9,6 @@ import 'package:cinemuse_app/features/explore/application/explore_providers.dart
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
 import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
-import 'package:cinemuse_app/features/intro/presentation/notifications_offer_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/presentation/navbar.dart';
@@ -22,7 +21,6 @@ import 'package:cinemuse_app/features/navigation/application/nav_providers.dart'
 import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/navigation/presentation/bottom_navbar.dart';
-import 'package:cinemuse_app/features/notifications/application/push_settings_notifier.dart';
 import 'package:cinemuse_app/features/notifications/presentation/push_messages.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_category.dart';
@@ -94,7 +92,6 @@ class _AppShellState extends ConsumerState<AppShell> {
           _openFirstRoute(pending);
         }
       }
-      unawaited(_offerNotifications()); // handles its own errors
     });
   }
 
@@ -119,19 +116,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       (settings) =>
           settings.updateSettings((s) => s.copyWith(introPending: false)),
     );
-  }
-
-  /// The notifications page, for who didn't meet it in the intro on this
-  /// device.
-  Future<void> _offerNotifications() async {
-    final push = ref.read(pushSettingsProvider.notifier);
-    if (!await push.isPageDue() || !mounted) return;
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final pages = ref.read(shellNavigatorKeyProvider).currentState;
-    // Something else is already open, or the app must be updated first: it
-    // waits for the next start.
-    if (navigator.canPop() || pages == null || pages.canPop()) return;
-    await navigator.push(NotificationsOfferScreen.route());
   }
 
   /// The address the app was opened at: a link, or a refreshed page.

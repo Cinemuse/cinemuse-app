@@ -44,9 +44,6 @@ class _Settings extends SettingsNotifier {
   @override
   UserSettings build() => const UserSettings(appLanguage: 'en');
 
-  @override
-  Future<bool> whenLoaded() async => true;
-
   void load(String language) => state = UserSettings(appLanguage: language);
 }
 
@@ -119,26 +116,6 @@ void main() {
     expect(messaging.asked, 1);
     expect(devices.saves, 1);
     expect(topics(app), PushTopic.values.toSet());
-  });
-
-  test('the page is offered until seen, never where they are on', () async {
-    Future<bool> isDue(ProviderContainer app) =>
-        app.read(pushSettingsProvider.notifier).isPageDue();
-
-    final app = await open('user-a');
-    expect(await isDue(app), isTrue);
-    expect(await isDue(await open(null)), isFalse);
-
-    await set(app, PushTopic.newReleases, true);
-    expect(await isDue(await open('user-a')), isFalse);
-    // Turned off in Settings since: that was an answer.
-    await set(app, PushTopic.newReleases, false);
-    expect(await isDue(await open('user-a')), isFalse);
-
-    SharedPreferences.setMockInitialValues({});
-    final other = await open('user-a');
-    await other.read(pushSettingsProvider.notifier).markPageSeen();
-    expect(await isDue(await open('user-b')), isFalse);
   });
 
   test('blocked in the system: stays off and nothing is saved', () async {

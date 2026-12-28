@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_step_layout.dart';
 import 'package:cinemuse_app/features/notifications/application/push_settings_notifier.dart';
@@ -8,27 +6,12 @@ import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The page that offers to turn this device's notifications on: one of the
-/// intro's, or alone over Home.
-class IntroNotificationsStep extends ConsumerStatefulWidget {
+/// The intro's page that offers to turn this device's notifications on.
+class IntroNotificationsStep extends ConsumerWidget {
   const IntroNotificationsStep({super.key});
 
   @override
-  ConsumerState<IntroNotificationsStep> createState() =>
-      _IntroNotificationsStepState();
-}
-
-class _IntroNotificationsStepState
-    extends ConsumerState<IntroNotificationsStep> {
-  @override
-  void initState() {
-    super.initState();
-    // Handles its own error; the page doesn't wait for it.
-    unawaited(ref.read(pushSettingsProvider.notifier).markPageSeen());
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final push = ref.watch(pushSettingsProvider);
     final isBusy = push.changing.isNotEmpty;
@@ -62,7 +45,9 @@ class _IntroNotificationsStepState
           ElevatedButton.icon(
             autofocus: true,
             // Not disabled while it works: that would lose the focus.
-            onPressed: isBusy ? () {} : _turnOn,
+            onPressed: isBusy
+                ? () {}
+                : () => runPushChange(context, ref, (push) => push.turnOnAll()),
             icon: isBusy
                 ? const SizedBox.square(
                     dimension: 18,
@@ -79,7 +64,4 @@ class _IntroNotificationsStepState
       ],
     );
   }
-
-  Future<void> _turnOn() =>
-      runPushChange(context, ref, (push) => push.turnOnAll());
 }

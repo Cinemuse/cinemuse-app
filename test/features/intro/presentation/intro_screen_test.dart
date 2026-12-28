@@ -8,7 +8,6 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/auth/presentation/auth_screen.dart';
 import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
-import 'package:cinemuse_app/features/intro/presentation/notifications_offer_screen.dart';
 import 'package:cinemuse_app/features/intro/presentation/widgets/intro_poster.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/notifications/data/push_devices_repository.dart';
@@ -43,12 +42,8 @@ class _MockListsRepository extends Mock implements ListsRepository {}
 class _Settings extends SettingsNotifier {
   final UserSettings _start;
   bool failsToSave = false;
-  bool loads = true;
 
   _Settings(this._start);
-
-  @override
-  Future<bool> whenLoaded() async => loads;
 
   @override
   UserSettings build() => _start;
@@ -140,20 +135,15 @@ void main() {
     }
   }
 
-  /// The whole app, signed in, on a phone or a TV. [isSameDevice]: opened
-  /// again on the device of the last start.
+  /// The whole app, signed in, on a phone or a TV.
   Future<void> start(
     WidgetTester tester, {
     UserSettings account = const UserSettings(introPending: true),
     bool isTv = false,
-    bool isSameDevice = false,
-    bool loads = true,
   }) async {
-    if (!isSameDevice) {
-      SharedPreferences.setMockInitialValues({});
-      messaging = FakePushMessaging();
-      devices = FakePushDevices();
-    }
+    SharedPreferences.setMockInitialValues({});
+    messaging = FakePushMessaging();
+    devices = FakePushDevices();
     tester.view.physicalSize = isTv
         ? const Size(1920, 1080)
         : const Size(400, 850);
@@ -164,7 +154,7 @@ void main() {
       tester.view.reset();
     });
     favorites = _Favorites();
-    settings = _Settings(account)..loads = loads;
+    settings = _Settings(account);
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
@@ -208,6 +198,7 @@ void main() {
     await start(tester, account: const UserSettings());
 
     expect(find.byType(IntroScreen), findsNothing);
+    expect(find.text('Never miss a new episode'), findsNothing);
     expect(settings.state.introPending, isFalse);
   });
 
@@ -504,104 +495,6 @@ void main() {
       await settle(tester);
 
       expect(find.textContaining('Error saving'), findsWidgets);
-    });
-  });
-
-  group('the notifications page alone over Home', () {
-    const inUse = UserSettings();
-    final page = find.byType(NotificationsOfferScreen);
-
-    testWidgets('shows once on a device', (tester) async {
-      await start(tester, account: inUse);
-      expect(page, findsOneWidget);
-      expect(find.text('Never miss a new episode'), findsOneWidget);
-
-      await press(tester, 'Not now');
-      expect(page, findsNothing);
-      expect(messaging.asked, 0);
-
-      await tester.pumpWidget(const SizedBox());
-      await start(tester, account: inUse, isSameDevice: true);
-      expect(page, findsNothing);
-    });
-
-    testWidgets('turns both on, then Continue closes it', (tester) async {
-      await start(tester, account: inUse);
-      messaging.tokenGate = Completer();
-
-      await press(tester, 'Turn on notifications');
-      expect(find.text('Not now'), findsNothing);
-      expect(find.text('Continue'), findsOneWidget);
-      messaging.tokenGate!.complete();
-      await settle(tester);
-      expect(find.text('Notifications are on'), findsOneWidget);
-      expect(devices.rows.values.single.topics, PushTopic.values.toSet());
-
-      await press(tester, 'Continue');
-      expect(page, findsNothing);
-    });
-
-    testWidgets('Back and Escape close it', (tester) async {
-      await start(tester, account: inUse);
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-      expect(page, findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await start(tester, account: inUse);
-      await key(tester, LogicalKeyboardKey.escape);
-      expect(page, findsNothing);
-    });
-
-    testWidgets('not after passing it in the intro', (tester) async {
-      await start(tester);
-      for (var i = 0; i < 4; i++) {
-        await press(tester, 'Continue');
-      }
-      await press(tester, 'Start');
-      expect(page, findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await start(tester, account: inUse, isSameDevice: true);
-      expect(page, findsNothing);
-    });
-
-    testWidgets('at the next start when the intro was skipped before it', (
-      tester,
-    ) async {
-      await start(tester);
-      await press(tester, 'Skip intro');
-      expect(page, findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await start(tester, account: inUse, isSameDevice: true);
-      expect(page, findsOneWidget);
-    });
-
-    testWidgets('waits for a start when the settings load', (tester) async {
-      await start(tester, account: inUse, loads: false);
-      expect(page, findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
-      await start(tester, account: inUse, isSameDevice: true);
-      expect(page, findsOneWidget);
-    });
-
-    testWidgets('never on a TV', (tester) async {
-      await start(tester, account: inUse, isTv: true);
-      expect(page, findsNothing);
-    });
-
-    testWidgets('signing out closes it', (tester) async {
-      await start(tester, account: inUse);
-
-      containerOf(tester).read(authProvider.notifier).state = const AsyncData(
-        null,
-      );
-      await settle(tester);
-
-      expect(page, findsNothing);
-      expect(find.byType(AuthScreen), findsOneWidget);
     });
   });
 }

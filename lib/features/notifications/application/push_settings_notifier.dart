@@ -5,7 +5,6 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/notifications/application/push_device_service.dart';
 import 'package:cinemuse_app/features/notifications/data/push_messaging.dart';
-import 'package:cinemuse_app/features/notifications/data/push_page_storage.dart';
 import 'package:cinemuse_app/features/notifications/data/push_registration_storage.dart';
 import 'package:cinemuse_app/features/notifications/domain/push_message.dart';
 import 'package:cinemuse_app/features/notifications/domain/push_topic.dart';
@@ -112,44 +111,6 @@ class PushSettingsNotifier extends Notifier<PushSettings> {
     } catch (e, st) {
       // Safe to continue: the next time the settings load tries again.
       AppLogger.warn(_tag, 'Language not saved', error: e, stackTrace: st);
-    }
-  }
-
-  /// Whether to offer notifications on a page of their own: once per device,
-  /// and never where they are on or the intro is still to come. False too
-  /// when the account's settings can't load; the next start tries again.
-  Future<bool> isPageDue() async {
-    if (!PlatformInfo.supportsPush) return false;
-    try {
-      if (await ref.read(pushPageStorageProvider).isSeen()) return false;
-      if (!ref.mounted ||
-          !await ref.read(settingsProvider.notifier).whenLoaded() ||
-          !ref.mounted ||
-          ref.read(settingsProvider).introPending) {
-        return false;
-      }
-      final userId = ref.read(authProvider).value?.id;
-      if (userId == null) return false;
-      final saved = await ref.read(pushRegistrationStorageProvider).read();
-      if (saved?.userId == userId) {
-        // On already, so also not after they are turned off in Settings.
-        if (ref.mounted) await markPageSeen();
-        return false;
-      }
-      return _isCurrent(userId);
-    } catch (e, st) {
-      // Safe to continue: the next start tries again.
-      AppLogger.warn(_tag, 'Page not offered', error: e, stackTrace: st);
-      return false;
-    }
-  }
-
-  Future<void> markPageSeen() async {
-    try {
-      await ref.read(pushPageStorageProvider).markSeen();
-    } catch (e, st) {
-      // Safe to continue: the page may only show once more.
-      AppLogger.warn(_tag, 'Page not remembered', error: e, stackTrace: st);
     }
   }
 
