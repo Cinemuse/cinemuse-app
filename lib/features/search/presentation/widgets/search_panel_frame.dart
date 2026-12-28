@@ -3,10 +3,12 @@ import 'dart:ui';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// The blurred backdrop (a click on it closes) and the centred panel
-/// with [header] above [body].
+/// The backdrop (a click on it closes) and the centred panel with [header]
+/// above [body]. The backdrop is blurred, except below the top bar: a blur
+/// is slow on a TV stick.
 class SearchPanelFrame extends StatelessWidget {
   final Animation<double> scale;
+  final bool isBelowBar;
   final VoidCallback onClose;
   final Widget header;
   final Widget body;
@@ -14,6 +16,7 @@ class SearchPanelFrame extends StatelessWidget {
   const SearchPanelFrame({
     super.key,
     required this.scale,
+    this.isBelowBar = false,
     required this.onClose,
     required this.header,
     required this.body,
@@ -23,23 +26,30 @@ class SearchPanelFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onClose,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-              child: Container(color: Colors.transparent),
+        if (!isBelowBar)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClose,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                child: Container(color: Colors.transparent),
+              ),
             ),
           ),
-        ),
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: SafeArea(
+              // The bar is already clear of the status bar.
+              top: !isBelowBar,
               child: Padding(
-                padding: const EdgeInsets.only(top: 60, left: 16, right: 16),
+                padding: EdgeInsets.only(
+                  top: isBelowBar ? 12 : 60,
+                  left: 16,
+                  right: 16,
+                ),
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: ScaleTransition(

@@ -51,6 +51,12 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   VoidCallback? _stopListening;
   bool _isIntroShown = false;
+  bool _isSearchOpen = false;
+
+  /// The page on screen under the navbar; a sheet, a menu or the search over
+  /// it doesn't count.
+  Route<dynamic>? _topPage;
+  late final _topPageObserver = _TopPageObserver(_onTopPageChanged);
   late final _address = ref.read(webAddressSyncProvider);
 
   // In NavTab order.
@@ -367,7 +373,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey != LogicalKeyboardKey.arrowUp || isCompact) {
+    if (event.logicalKey != LogicalKeyboardKey.arrowUp ||
+        isCompact ||
+        _isSearchOpen) {
       return KeyEventResult.ignored;
     }
     final focused = FocusManager.instance.primaryFocus;
@@ -413,7 +421,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _openSettings(GlobalKey<NavigatorState> shellNavigatorKey) {
     final navigator = shellNavigatorKey.currentState;
-    if (navigator == null || _isSettingsOnTop(navigator)) return;
+    if (navigator == null) return;
+    // The search, or a menu, over the page.
+    navigator.popUntil((r) => r is PageRoute);
+    if (_isSettingsOpen) return;
     navigator.push(
       MaterialPageRoute(
         settings: const RouteSettings(name: AppWebRoute.settingsPath),
@@ -422,15 +433,36 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  bool _isSettingsOnTop(NavigatorState navigator) {
-    String? topPath;
-    // The only way to see a navigator's top page; it closes nothing.
-    navigator.popUntil((route) {
-      topPath = route.settings.name;
-      return true;
-    });
-    return topPath == AppWebRoute.settingsPath ||
-        topPath == AppWebRoute.settingsUpdatesPath;
+  bool get _isSettingsOpen {
+    final path = _topPage?.settings.name;
+    return path == AppWebRoute.settingsPath ||
+        path == AppWebRoute.settingsUpdatesPath;
+  }
+
+  void _onTopPageChanged(Route<dynamic> page) {
+    final wasSettingsOpen = _isSettingsOpen;
+    _topPage = page;
+    // The navigator's first page arrives while the shell is being built.
+    if (_isSettingsOpen != wasSettingsOpen) setState(() {});
+  }
+
+  Future<void> _openSearch(GlobalKey<NavigatorState> shellNavigatorKey) async {
+    if (_isSearchOpen) return;
+    final focused = FocusManager.instance.primaryFocus;
+    final page = _topPage;
+    final tab = ref.read(navIndexProvider);
+    setState(() => _isSearchOpen = true);
+    await SearchOverlay.show(
+      context,
+      navigator: shellNavigatorKey.currentState,
+    );
+    if (!mounted) return;
+    setState(() => _isSearchOpen = false);
+    // Closed without going anywhere: the remote is back on the search icon.
+    // Flutter only gives the focus back inside the page below.
+    if (_topPage == page && ref.read(navIndexProvider) == tab) {
+      focused?.requestFocus();
+    }
   }
 
   @override
@@ -552,12 +584,11 @@ class _AppShellState extends ConsumerState<AppShell> {
         AppNavbar(
           currentIndex: currentIndex,
           isCompact: isCompact,
+          isSettingsOpen: _isSettingsOpen,
+          isSearchOpen: _isSearchOpen,
           onTap: (index) => _onDestinationSelected(index, shellNavigatorKey),
           onSettingsTap: () => _openSettings(shellNavigatorKey),
-          onSearchTap: () => SearchOverlay.show(
-            context,
-            navigator: shellNavigatorKey.currentState,
-          ),
+          onSearchTap: () => unawaited(_openSearch(shellNavigatorKey)),
           onFocusOpenPage: () => _focusOpenPage(shellNavigatorKey),
         ),
         Expanded(
@@ -579,7 +610,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _buildNavigator(GlobalKey<NavigatorState> shellNavigatorKey) {
     return Navigator(
       key: shellNavigatorKey,
-      observers: [if (PlatformInfo.isWeb) _address.pageObserver],
+      observers: [
+        _topPageObserver,
+        if (PlatformInfo.isWeb) _address.pageObserver,
+      ],
       onGenerateRoute: (settings) {
         return MaterialPageRoute(
           settings: settings,
@@ -592,6 +626,18 @@ class _AppShellState extends ConsumerState<AppShell> {
         );
       },
     );
+  }
+}
+
+/// Tells which page is on top each time it changes.
+class _TopPageObserver extends NavigatorObserver {
+  final ValueChanged<Route<dynamic>> onChanged;
+
+  _TopPageObserver(this.onChanged);
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    if (topRoute is PageRoute) onChanged(topRoute);
   }
 }
 

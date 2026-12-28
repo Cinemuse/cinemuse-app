@@ -1,3 +1,4 @@
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/navigation/domain/web_route.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
@@ -22,21 +23,38 @@ class SearchOverlay extends ConsumerStatefulWidget {
   /// list) instead of opening it. A person still opens their page.
   final ValueChanged<MediaItem>? onItemSelected;
 
-  const SearchOverlay({super.key, this.navigator, this.onItemSelected});
+  /// Opened under the top bar, which stays lit and usable, instead of over
+  /// the whole screen.
+  final bool isBelowBar;
+
+  const SearchOverlay({
+    super.key,
+    this.navigator,
+    this.onItemSelected,
+    this.isBelowBar = false,
+  });
+
+  /// [navigator] is the shell's, when the search opens from its top bar: on a
+  /// wide screen the search then stays inside it, below the bar.
 
   static Future<void> show(
     BuildContext context, {
     NavigatorState? navigator,
     ValueChanged<MediaItem>? onItemSelected,
   }) {
+    final isBelowBar = navigator != null && !Breakpoints.isCompact(context);
     return showGeneralDialog(
-      context: context,
+      context: isBelowBar ? navigator.context : context,
+      useRootNavigator: !isBelowBar,
       barrierDismissible: true,
       barrierLabel: AppLocalizations.of(context)!.navSearch,
       barrierColor: Colors.black54,
       transitionDuration: const Duration(milliseconds: 200),
-      pageBuilder: (context, animation, secondaryAnimation) =>
-          SearchOverlay(navigator: navigator, onItemSelected: onItemSelected),
+      pageBuilder: (context, animation, secondaryAnimation) => SearchOverlay(
+        navigator: navigator,
+        onItemSelected: onItemSelected,
+        isBelowBar: isBelowBar,
+      ),
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(opacity: animation, child: child);
       },
@@ -161,6 +179,12 @@ class _SearchOverlayState extends ConsumerState<SearchOverlay>
 
   void _handleClose() {
     if (_animationController.isAnimating) return;
+    if (widget.isBelowBar) {
+      // At once: the bar's pill leaves the search icon when this closes.
+      _animationController.reverse();
+      Navigator.of(context).pop();
+      return;
+    }
     _animationController.reverse().then((_) {
       if (mounted) Navigator.of(context).pop();
     });
@@ -258,6 +282,7 @@ class _SearchOverlayState extends ConsumerState<SearchOverlay>
         onKeyEvent: _handleCloseKeys,
         child: SearchPanelFrame(
           scale: _scaleAnimation,
+          isBelowBar: widget.isBelowBar,
           onClose: _handleClose,
           header: SearchHeaderRow(
             controller: _searchController,

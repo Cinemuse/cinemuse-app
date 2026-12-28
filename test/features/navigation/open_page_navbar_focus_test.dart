@@ -16,8 +16,11 @@ import 'package:cinemuse_app/features/media/presentation/media_details_screen.da
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/features/navigation/presentation/app_shell.dart';
+import 'package:cinemuse_app/features/navigation/presentation/nav_pill.dart';
+import 'package:cinemuse_app/features/navigation/presentation/navbar.dart';
 import 'package:cinemuse_app/features/profile/application/profile_providers.dart';
 import 'package:cinemuse_app/features/profile/presentation/watch_history_screen.dart';
+import 'package:cinemuse_app/features/search/presentation/search_overlay.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/settings/presentation/settings_screen.dart';
@@ -336,6 +339,152 @@ void main() {
 
     expect(isFocused(find.text('Home')), isTrue);
     expect(page.position.pixels, 0);
+  });
+
+  /// The label of the bar's button with the pill.
+  String pillOn(WidgetTester tester) => tester
+      .widgetList<NavPillButton>(find.byType(NavPillButton))
+      .singleWhere((b) => b.isSelected)
+      .label;
+
+  testWidgets('the pill stays on Settings while it is open, also under a menu, '
+      'and goes back to the tab after it', (tester) async {
+    final navigator = await pumpShell(tester);
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Explore');
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Settings');
+
+    unawaited(
+      showDialog<void>(
+        context: navigator.context,
+        useRootNavigator: false,
+        builder: (_) => const Text('A menu'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Settings');
+    navigator.pop();
+    await tester.pumpAndSettle();
+
+    // A title page over it is not Settings.
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const _OpenPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Explore');
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Settings');
+
+    await tester.tap(find.byType(AppBackButton));
+    await tester.pumpAndSettle();
+    expect(pillOn(tester), 'Explore');
+  });
+
+  group('the search from the top bar', () {
+    final overrides = [
+      userIdProvider.overrideWithValue('u1'),
+      connectivityProvider.overrideWith(
+        (ref) => Stream.value(ConnectivityResult.wifi),
+      ),
+      settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+    ];
+
+    Future<void> openSearch(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchOverlay), findsOneWidget);
+    }
+
+    testWidgets('opens below the bar, with the pill on it; closed, the pill '
+        'goes back at once', (tester) async {
+      await pumpShell(tester, overrides: overrides);
+      await openSearch(tester);
+
+      expect(pillOn(tester), 'Search');
+      expect(
+        tester.getTopLeft(find.byType(TextField)).dy,
+        greaterThan(tester.getBottomLeft(find.byType(AppNavbar)).dy),
+      );
+
+      // On the darkened page.
+      await tester.tapAt(const Offset(20, 1000));
+      await tester.pump();
+      expect(pillOn(tester), 'Home');
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchOverlay), findsNothing);
+    });
+
+    testWidgets('a click on a tab closes it and opens the tab', (tester) async {
+      await pumpShell(tester, overrides: overrides);
+      await openSearch(tester);
+
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchOverlay), findsNothing);
+      expect(find.text('Library tab'), findsOneWidget);
+      expect(pillOn(tester), 'Library');
+    });
+
+    testWidgets('the icon clicked again opens it once', (tester) async {
+      await pumpShell(tester, overrides: overrides);
+      final icon = find.byIcon(Icons.search);
+      await tester.tap(icon);
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchOverlay), findsOneWidget);
+    });
+
+    testWidgets('over Settings, the gear shows Settings again, open once', (
+      tester,
+    ) async {
+      await pumpShell(tester, overrides: overrides);
+      final gear = find.byIcon(Icons.settings_outlined).first;
+      await tester.tap(gear);
+      await tester.pumpAndSettle();
+      await openSearch(tester);
+      expect(pillOn(tester), 'Search');
+
+      await tester.tap(gear);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchOverlay), findsNothing);
+      expect(pillOn(tester), 'Settings');
+      await tester.tap(find.byType(AppBackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsNothing);
+    });
+
+    for (final (name, pressBack) in [
+      ('Esc', () => simulateKeyDownEvent(LogicalKeyboardKey.escape)),
+      ("the remote's Back", pressRemoteBack),
+    ]) {
+      testWidgets('with the remote: Up stays in it, $name closes it and the '
+          'icon has the focus again', (tester) async {
+        await pumpShell(tester, overrides: overrides);
+        final icon = find.byIcon(Icons.search);
+        await tabTo(tester, icon);
+        await press(tester, LogicalKeyboardKey.enter);
+        final box = find.byType(EditableText);
+        expect(tester.widget<EditableText>(box).focusNode.hasFocus, isTrue);
+
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(tester.widget<EditableText>(box).focusNode.hasFocus, isTrue);
+
+        await pressBack();
+        await tester.pumpAndSettle();
+        expect(find.byType(SearchOverlay), findsNothing);
+        expect(isFocused(icon), isTrue);
+        expect(pillOn(tester), 'Home');
+      });
+    }
   });
 
   group('with the round ← hidden, on the keys', () {
