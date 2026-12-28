@@ -3,6 +3,7 @@ import 'package:cinemuse_app/core/services/system/app_full_screen.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/problem_report/presentation/problem_report_sheet.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/features/updates/application/update_required_provider.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/release_notes.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';
@@ -17,7 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The Info & updates category: the installed version, a new one with
 /// Update now (then the download) and its notes, Check for updates, and
-/// Report a problem.
+/// Report a problem. On the Web, where a page reload is the update, only the
+/// version and Report a problem.
 class InfoUpdateSettings extends ConsumerWidget {
   const InfoUpdateSettings({super.key});
 
@@ -27,29 +29,35 @@ class InfoUpdateSettings extends ConsumerWidget {
     final state = ref.watch(updateProvider);
     final hasUpdate = ref.watch(hasUpdateProvider);
     final notes = state.releaseNotes;
+    final isWeb = PlatformInfo.isWeb;
 
     return SettingsSection(
-      title: l10n.settingsInfoUpdates,
-      description: l10n.settingsInfoUpdatesDesc,
+      title: isWeb ? l10n.settingsInfoWeb : l10n.settingsInfoUpdates,
+      description: isWeb
+          ? l10n.settingsInfoWebDesc
+          : l10n.settingsInfoUpdatesDesc,
       children: [
-        SettingsCard(
-          children: [
-            _VersionRow(
-              label: l10n.updateInstalledVersion,
-              version: state.currentVersion ?? '–',
-            ),
-            if (hasUpdate) ...[
-              const SizedBox(height: 12),
+        if (isWeb)
+          const SettingsCard(children: [_WebVersionRow()])
+        else
+          SettingsCard(
+            children: [
               _VersionRow(
-                label: l10n.updateNewVersion,
-                version: state.latestVersionLabel!,
-                isNew: true,
+                label: l10n.updateInstalledVersion,
+                version: state.currentVersion ?? '–',
               ),
+              if (hasUpdate) ...[
+                const SizedBox(height: 12),
+                _VersionRow(
+                  label: l10n.updateNewVersion,
+                  version: state.latestVersionLabel!,
+                  isNew: true,
+                ),
+              ],
+              const SizedBox(height: 20),
+              _UpdateActions(state: state, hasUpdate: hasUpdate),
             ],
-            const SizedBox(height: 20),
-            _UpdateActions(state: state, hasUpdate: hasUpdate),
-          ],
-        ),
+          ),
         if (PlatformInfo.supportsProblemReports)
           SettingsCard(
             children: [
@@ -81,6 +89,18 @@ class InfoUpdateSettings extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The Web never checks for updates, so its version comes from the page
+/// itself, not from the update state.
+class _WebVersionRow extends ConsumerWidget {
+  const _WebVersionRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _VersionRow(
+    label: AppLocalizations.of(context)!.settingsInfoWebVersion,
+    version: ref.watch(installedVersionProvider).value?.version ?? '–',
+  );
 }
 
 class _VersionRow extends StatelessWidget {

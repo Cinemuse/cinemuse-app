@@ -5,6 +5,7 @@ import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/problem_report/presentation/problem_report_sheet.dart';
 import 'package:cinemuse_app/features/settings/presentation/widgets/info_update_settings.dart';
 import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
+import 'package:cinemuse_app/features/updates/application/update_required_provider.dart';
 import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/release_notes.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../helpers/focus_helpers.dart';
 import '../../../../helpers/fake_app_window.dart';
@@ -85,6 +87,14 @@ void main() {
           updateProvider.overrideWith(() => notifier),
           updatesShownProvider.overrideWithValue(isReleaseBuild),
           appWindowProvider.overrideWithValue(window),
+          installedVersionProvider.overrideWith(
+            (ref) async => PackageInfo(
+              appName: 'Cinemuse',
+              packageName: 'cinemuse',
+              version: '2.4.0',
+              buildNumber: '1',
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.darkTheme,
@@ -142,6 +152,27 @@ void main() {
 
     expect(find.text(en.updateCheck), findsOneWidget);
     expect(find.text(en.reportProblem), findsNothing);
+  });
+
+  testWidgets('the Web: its version and Report a problem, nothing on updates', (
+    tester,
+  ) async {
+    PlatformInfo.setWebForTesting(true);
+    addTearDown(() => PlatformInfo.setWebForTesting(null));
+    // What the Web's own update provider holds: no version.
+    await pumpPage(tester, UpdateState(status: UpdateStatus.initial));
+
+    expect(find.text(en.settingsInfoWeb.toUpperCase()), findsOneWidget);
+    expect(find.text(en.settingsInfoWebDesc), findsOneWidget);
+    expect(find.text(en.settingsInfoWebVersion), findsOneWidget);
+    expect(find.text('2.4.0'), findsOneWidget);
+    expect(find.text(en.updateCheck), findsNothing);
+    expect(find.text(en.settingsCloseApp), findsNothing);
+
+    await tester.tap(find.text(en.reportProblem));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProblemReportSheet), findsOneWidget);
   });
 
   testWidgets('up to date: the version, "up to date" and Check for updates', (

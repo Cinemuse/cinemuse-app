@@ -1306,6 +1306,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsInfoUpdatesDesc => 'The app\'s version and its updates.';
 
   @override
+  String get settingsInfoWeb => 'Info';
+
+  @override
+  String get settingsInfoWebDesc =>
+      'The version you\'re using, and where to report a problem.';
+
+  @override
+  String get settingsInfoWebVersion => 'Version';
+
+  @override
   String get settingsData => 'Data & Storage';
 
   @override

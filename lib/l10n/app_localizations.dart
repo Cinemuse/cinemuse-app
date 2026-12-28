@@ -2384,6 +2384,24 @@ abstract class AppLocalizations {
   /// **'The app\'s version and its updates.'**
   String get settingsInfoUpdatesDesc;
 
+  /// No description provided for @settingsInfoWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get settingsInfoWeb;
+
+  /// No description provided for @settingsInfoWebDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The version you\'re using, and where to report a problem.'**
+  String get settingsInfoWebDesc;
+
+  /// No description provided for @settingsInfoWebVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get settingsInfoWebVersion;
+
   /// No description provided for @settingsData.
   ///
   /// In en, this message translates to:

@@ -544,6 +544,9 @@
   "settingsIntegrationsDesc": "Manage streaming providers, addons, and external integrations.",
   "settingsInfoUpdates": "Info & Updates",
   "settingsInfoUpdatesDesc": "The app's version and its updates.",
+  "settingsInfoWeb": "Info",
+  "settingsInfoWebDesc": "The version you're using, and where to report a problem.",
+  "settingsInfoWebVersion": "Version",
   "settingsData": "Data & Storage",
   "settingsDataDesc": "Manage your local data and cache.",
   

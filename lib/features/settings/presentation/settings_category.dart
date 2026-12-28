@@ -25,8 +25,7 @@ enum SettingsCategory {
     customization,
     liveTv,
     if (PlatformInfo.supportsNativePlayer) integrations,
-    if (PlatformInfo.supportsSelfUpdate || PlatformInfo.hasWindowControls)
-      infoUpdates,
+    infoUpdates,
   ];
 
   String label(AppLocalizations l10n) => switch (this) {
@@ -34,7 +33,8 @@ enum SettingsCategory {
     customization => l10n.settingsCustomization,
     liveTv => l10n.settingsLiveTv,
     integrations => l10n.settingsIntegrations,
-    infoUpdates => l10n.settingsInfoUpdates,
+    infoUpdates =>
+      PlatformInfo.isWeb ? l10n.settingsInfoWeb : l10n.settingsInfoUpdates,
   };
 
   Widget get content => switch (this) {

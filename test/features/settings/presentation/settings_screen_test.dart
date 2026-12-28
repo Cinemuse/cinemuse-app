@@ -738,7 +738,7 @@ void main() {
     );
 
     testWidgets(
-      'Web shows Live TV, hides Integrations, Info & Updates, and native playback rows',
+      'Web shows Live TV and Info, hides Integrations and native playback rows',
       (tester) async {
         PlatformInfo.setWebForTesting(true);
         addTearDown(() => PlatformInfo.setWebForTesting(null));
@@ -747,6 +747,7 @@ void main() {
 
         expect(find.text(l10n.settingsLiveTv), findsOneWidget);
         expect(find.text(l10n.settingsIntegrations), findsNothing);
+        expect(find.text(l10n.settingsInfoWeb), findsOneWidget);
         expect(find.text(l10n.settingsInfoUpdates), findsNothing);
 
         expect(find.text(l10n.settingsAppLanguage), findsOneWidget);
