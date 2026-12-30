@@ -4,6 +4,10 @@ import 'package:flutter/widgets.dart';
 /// for the same window size (REV-51). Add new sizes here instead of writing
 /// pixel numbers in widgets.
 abstract final class Breakpoints {
+  /// Below this width a phone can't fit the Home hero's buttons and its page
+  /// dots on one line (the Italian labels are the longest).
+  static const double narrowPhone = 430;
+
   /// Below this width the app uses the phone layout (bottom bar).
   static const double compact = 600;
 

@@ -10,6 +10,10 @@ class HeroSlide extends StatelessWidget {
   final MediaItem item;
   final bool isMobile;
   final bool isWidescreen;
+
+  /// The page dots have their own line under the buttons (narrow phones)
+  /// instead of the space on their right.
+  final bool controlsBelowButtons;
   final bool isHeroFocused;
   final double heroHeight;
   final VoidCallback onPlay;
@@ -20,6 +24,7 @@ class HeroSlide extends StatelessWidget {
     required this.item,
     required this.isMobile,
     required this.isWidescreen,
+    required this.controlsBelowButtons,
     required this.isHeroFocused,
     required this.heroHeight,
     required this.onPlay,
@@ -29,6 +34,7 @@ class HeroSlide extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imageUrl = TmdbImageHelper.backdropUrl(context, item.backdropPath);
+    final horizontalPadding = AppTheme.getResponsiveHorizontalPadding(context);
 
     return Stack(
       fit: StackFit.expand,
@@ -49,9 +55,12 @@ class HeroSlide extends StatelessWidget {
             ),
           ),
         Positioned(
-          left: AppTheme.getResponsiveHorizontalPadding(context),
-          bottom: isMobile ? 36 : 80,
-          right: isMobile ? 90 : 180, // Leave room for indicators on the right
+          left: horizontalPadding,
+          // Leave room for the indicators, below or on the right.
+          bottom: controlsBelowButtons ? 72 : (isMobile ? 36 : 80),
+          right: controlsBelowButtons
+              ? horizontalPadding
+              : (isMobile ? 90 : 180),
           child: HeroSlideContent(
             item: item,
             isMobile: isMobile,

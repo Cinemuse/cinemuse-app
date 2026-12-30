@@ -202,6 +202,12 @@ class _HeroSectionState extends ConsumerState<HeroSection>
 
     final isMobile = Breakpoints.isCompact(context);
     final isWidescreen = !isMobile;
+    // Bigger system text widens the buttons, so it needs a wider phone.
+    final controlsBelowButtons =
+        isMobile &&
+        MediaQuery.sizeOf(context).width <
+            MediaQuery.textScalerOf(context).scale(Breakpoints.narrowPhone);
+    final horizontalPadding = AppTheme.getResponsiveHorizontalPadding(context);
     final heroHeight = HeroSection.getHeroHeight(context);
     final hasMultipleItems = widget.items.length > 1;
     final itemCount = hasMultipleItems
@@ -225,6 +231,7 @@ class _HeroSectionState extends ConsumerState<HeroSection>
                 item: item,
                 isMobile: isMobile,
                 isWidescreen: isWidescreen,
+                controlsBelowButtons: controlsBelowButtons,
                 isHeroFocused: _isHeroFocused,
                 heroHeight: heroHeight,
                 onPlay: () => _navigateToPlayer(context, item),
@@ -247,8 +254,9 @@ class _HeroSectionState extends ConsumerState<HeroSection>
           // 3. Carousel Controls (Indicators + Pause/Play Toggle)
           if (widget.items.length > 1)
             Positioned(
-              right: AppTheme.getResponsiveHorizontalPadding(context),
-              bottom: isMobile ? 48 : 84,
+              left: controlsBelowButtons ? horizontalPadding : null,
+              right: controlsBelowButtons ? null : horizontalPadding,
+              bottom: controlsBelowButtons ? 24 : (isMobile ? 48 : 84),
               child: HeroControlsRow(
                 total: widget.items.length,
                 currentIndex: _currentIndex,
