@@ -13,6 +13,7 @@ import 'package:cinemuse_app/features/profile/domain/user_list.dart';
 import 'package:cinemuse_app/features/profile/presentation/profile_collections.dart';
 import 'package:cinemuse_app/features/profile/presentation/profile_hub.dart';
 import 'package:cinemuse_app/features/profile/presentation/profile_overview.dart';
+import 'package:cinemuse_app/features/profile/presentation/widgets/agenda_widget.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/profile_hero.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/profile_tab_bar.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
@@ -268,6 +269,40 @@ void main() {
     expect(tabNamesTop(tester), closeTo(0, 1));
   });
 
+  testWidgets('desktop: the agenda is as tall with nothing watched', (
+    tester,
+  ) async {
+    Size sizeOf(Type type, int index) =>
+        tester.getSize(find.byType(type).at(index));
+
+    // Enough posters to fill both rows.
+    await pumpHub(
+      tester,
+      size: desktop,
+      history: [
+        for (var i = 0; i < 8; i++) ...[
+          _watched(i, MediaKind.movie, 'Film $i', i),
+          _watched(100 + i, MediaKind.tv, 'Series $i', i),
+        ],
+      ],
+    );
+    final agenda = sizeOf(AgendaWidget, 0);
+    final movies = sizeOf(PosterCarouselRow, 0);
+    final series = sizeOf(PosterCarouselRow, 1);
+
+    // A fresh page, not an update of the one above.
+    await tester.pumpWidget(const SizedBox());
+    await pumpHub(tester, size: desktop);
+    expect(sizeOf(AgendaWidget, 0), agenda);
+    expect(sizeOf(PosterCarouselRow, 0), movies);
+    expect(sizeOf(PosterCarouselRow, 1), series);
+
+    // The message sits in the middle of its row.
+    final message = find.text(l10n.profileNoRecentItems).first;
+    final row = find.byType(PosterCarouselRow).first;
+    expect(tester.getCenter(message).dx, closeTo(tester.getCenter(row).dx, 1));
+  });
+
   // REV-317: the agenda's first scroll to Today scrolled the whole page down
   // to the agenda.
   testWidgets('phone: the agenda opens on Today without moving the page', (
@@ -299,7 +334,8 @@ void main() {
 
     Future<void> pumpScrolledToAgenda(WidgetTester tester) async {
       await pumpHub(tester, size: const Size(1280, 500));
-      await wheel(tester, 250);
+      // The last row in view, with room for the page to move on.
+      await wheel(tester, 860);
     }
 
     final windowsOnly = TargetPlatformVariant.only(TargetPlatform.windows);

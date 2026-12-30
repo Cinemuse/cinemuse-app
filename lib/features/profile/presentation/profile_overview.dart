@@ -8,6 +8,7 @@ import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/profile/application/profile_providers.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/stats_display.dart';
 import 'package:cinemuse_app/features/profile/presentation/widgets/agenda_widget.dart';
+import 'package:cinemuse_app/shared/widgets/carousels/carousel_layout_calculator.dart';
 import 'package:cinemuse_app/shared/widgets/carousels/poster_carousel_row.dart';
 import 'package:cinemuse_app/shared/widgets/carousels/generic_carousel_row.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
@@ -46,8 +47,6 @@ class ProfileOverview extends ConsumerWidget {
         : null;
     final l10n = AppLocalizations.of(context)!;
 
-    final appLanguage = ref.watch(settingsProvider).appLanguage;
-
     void openWatchHistory(MediaKind type) {
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -57,88 +56,20 @@ class ProfileOverview extends ConsumerWidget {
       );
     }
 
-    Widget buildRecentRow(
-      String title,
-      IconData icon,
-      List<MediaItem> items, {
-      VoidCallback? onHeaderTap,
-    }) {
-      final cards = items.map((item) {
-        return MediaCard(
-          title: item.getLocalizedTitle(appLanguage) ?? l10n.commonUnknown,
-          posterPath: item.posterPath,
-          releaseDate: item.releaseDate?.year.toString(),
-          rating: item.voteAverage,
-          listActions: TitleListActions(context, ref, item),
-          marks: ref.watch(
-            titleMarksProvider((
-              tmdbId: item.tmdbId,
-              mediaType: item.mediaType,
-              place: MarksPlace.history,
-            )),
-          ),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                settings: RouteSettings(
-                  name: AppWebRoute.mediaDetailsPath(
-                    item.tmdbId.toString(),
-                    item.mediaType.name,
-                  ),
-                ),
-                builder: (_) => MediaDetailsScreen(
-                  mediaId: item.tmdbId.toString(),
-                  mediaType: item.mediaType.name,
-                ),
-              ),
-            );
-          },
-          onPlay: () {
-            Navigator.of(context, rootNavigator: true).push(
-              VideoPlayerScreen(
-                queryId: item.tmdbId.toString(),
-                type: item.mediaType.name,
-              ).toRoute(),
-            );
-          },
-        );
-      }).toList();
-
-      return PosterCarouselRow(
-        title: title,
-        icon: icon,
-        theme: CarouselTheme.profileRow,
-        items: cards,
-        onHeaderTap: onHeaderTap,
-        emptyBuilder: (context) {
-          final isMobile = Breakpoints.isCompact(context);
-          return Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: 24.0,
-              horizontal: isMobile ? 16.0 : 24.0,
-            ),
-            child: Text(
-              l10n.profileNoRecentItems,
-              style: const TextStyle(color: AppTheme.textMuted),
-            ),
-          );
-        },
-      );
-    }
-
     List<MediaItem> recentMedia(List<WatchHistory> list) =>
         list.take(10).map((h) => h.media).whereType<MediaItem>().toList();
-    // Built once: the wide and narrow layouts show the same rows (REV-110).
-    final recentMoviesRow = buildRecentRow(
-      l10n.profileRecentMovies.toUpperCase(),
-      LucideIcons.film,
-      recentMedia(groupedMovies),
+    Widget recentMoviesRow({required bool isWide}) => _RecentRow(
+      title: l10n.profileRecentMovies.toUpperCase(),
+      icon: LucideIcons.film,
+      items: recentMedia(groupedMovies),
+      isWide: isWide,
       onHeaderTap: () => openWatchHistory(MediaKind.movie),
     );
-    final recentSeriesRow = buildRecentRow(
-      l10n.profileRecentSeries.toUpperCase(),
-      LucideIcons.tv,
-      recentMedia(groupedSeries),
+    Widget recentSeriesRow({required bool isWide}) => _RecentRow(
+      title: l10n.profileRecentSeries.toUpperCase(),
+      icon: LucideIcons.tv,
+      items: recentMedia(groupedSeries),
+      isWide: isWide,
       onHeaderTap: () => openWatchHistory(MediaKind.tv),
     );
 
@@ -193,9 +124,9 @@ class ProfileOverview extends ConsumerWidget {
                                   ],
                                 ),
                                 const SizedBox(height: 24),
-                                recentMoviesRow,
+                                recentMoviesRow(isWide: true),
                                 const SizedBox(height: 24),
-                                recentSeriesRow,
+                                recentSeriesRow(isWide: true),
                               ],
                             ),
                           ),
@@ -243,12 +174,12 @@ class ProfileOverview extends ConsumerWidget {
                     const SizedBox(height: 16),
 
                     // Recent Movies Container
-                    recentMoviesRow,
+                    recentMoviesRow(isWide: false),
 
                     const SizedBox(height: 12),
 
                     // Recent Series Container
-                    recentSeriesRow,
+                    recentSeriesRow(isWide: false),
 
                     const SizedBox(height: 16),
 
@@ -257,6 +188,101 @@ class ProfileOverview extends ConsumerWidget {
                     const SizedBox(height: 16),
                   ],
                 ),
+        );
+      },
+    );
+  }
+}
+
+/// The posters of the last watched films or series.
+class _RecentRow extends ConsumerWidget {
+  final String title;
+  final IconData icon;
+  final List<MediaItem> items;
+
+  /// The row sits beside the agenda, not above it.
+  final bool isWide;
+  final VoidCallback onHeaderTap;
+
+  const _RecentRow({
+    required this.title,
+    required this.icon,
+    required this.items,
+    required this.isWide,
+    required this.onHeaderTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final appLanguage = ref.watch(settingsProvider).appLanguage;
+
+    final cards = items.map((item) {
+      return MediaCard(
+        title: item.getLocalizedTitle(appLanguage) ?? l10n.commonUnknown,
+        posterPath: item.posterPath,
+        releaseDate: item.releaseDate?.year.toString(),
+        rating: item.voteAverage,
+        listActions: TitleListActions(context, ref, item),
+        marks: ref.watch(
+          titleMarksProvider((
+            tmdbId: item.tmdbId,
+            mediaType: item.mediaType,
+            place: MarksPlace.history,
+          )),
+        ),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              settings: RouteSettings(
+                name: AppWebRoute.mediaDetailsPath(
+                  item.tmdbId.toString(),
+                  item.mediaType.name,
+                ),
+              ),
+              builder: (_) => MediaDetailsScreen(
+                mediaId: item.tmdbId.toString(),
+                mediaType: item.mediaType.name,
+              ),
+            ),
+          );
+        },
+        onPlay: () {
+          Navigator.of(context, rootNavigator: true).push(
+            VideoPlayerScreen(
+              queryId: item.tmdbId.toString(),
+              type: item.mediaType.name,
+            ).toRoute(),
+          );
+        },
+      );
+    }).toList();
+
+    return PosterCarouselRow(
+      title: title,
+      icon: icon,
+      theme: CarouselTheme.profileRow,
+      items: cards,
+      onHeaderTap: onHeaderTap,
+      emptyBuilder: (context) {
+        final message = Text(
+          l10n.profileNoRecentItems,
+          style: const TextStyle(color: AppTheme.textMuted),
+        );
+        // As tall as with posters: the agenda beside takes its height from
+        // the rows, and two short ones squash it.
+        if (isWide) {
+          return SizedBox(
+            height: CarouselLayoutCalculator.defaultPosterHeightDesktop,
+            child: Center(child: message),
+          );
+        }
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: 24.0,
+            horizontal: Breakpoints.isCompact(context) ? 16.0 : 24.0,
+          ),
+          child: message,
         );
       },
     );
