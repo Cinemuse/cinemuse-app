@@ -13,6 +13,10 @@ import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/youtube_watch_url.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_error_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_sheet.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/selectable_option_tile.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/settings_headers.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/settings/stream_metadata_overview.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_hls_video_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_iframe_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_player_controls.dart';
@@ -79,7 +83,9 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
     WebPlaybackSnapshot.empty,
   );
   WebHlsController? _hlsController;
-  Uri? _activeManifestUrl;
+
+  /// Shown while another source opens, instead of the browser's 0:00.
+  Duration? _keptPosition;
   bool _switchingEpisode = false;
 
   PlayerParams get _params => PlayerParams(
@@ -97,11 +103,55 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
     super.dispose();
   }
 
-  void _syncManifestUrl(Uri? manifestUrl) {
-    if (_activeManifestUrl == manifestUrl) return;
-    _activeManifestUrl = manifestUrl;
-    _hlsController = null;
-    _snapshotNotifier.value = WebPlaybackSnapshot.empty;
+  void _onSourceChanged(WebPlayerState state, {required bool isFirst}) {
+    final position = Duration(seconds: state.startPositionSeconds);
+    _keptPosition = isFirst ? null : position;
+    final last = isFirst ? WebPlaybackSnapshot.empty : _snapshotNotifier.value;
+    _snapshotNotifier.value = last.copyWith(
+      position: isFirst ? null : position,
+      videoLanguages: state.activeSource?.languages,
+    );
+  }
+
+  /// Passes on what the video reports only while it plays [source]: in the
+  /// moment before the page follows a change, the old one still reports.
+  /// Later, because the video also reports while it is being built.
+  ValueChanged<T> _from<T>(WebVideoSource source, ValueChanged<T> onReport) {
+    final provider = webPlayerControllerProvider(_params);
+    return (report) => scheduleMicrotask(() {
+      if (!mounted || ref.read(provider).value?.activeSource != source) return;
+      onReport(report);
+    });
+  }
+
+  void _onSnapshot(WebPlaybackSnapshot snapshot) {
+    final last = _snapshotNotifier.value;
+    final kept = _keptPosition;
+    if (snapshot.position > Duration.zero) _keptPosition = null;
+    final isOpening = _keptPosition != null;
+    _snapshotNotifier.value = snapshot.copyWith(
+      position: isOpening ? kept : null,
+      duration: isOpening && snapshot.duration == Duration.zero
+          ? last.duration
+          : null,
+      // A video that loads isn't paused.
+      isPlaying: isOpening && snapshot.isBuffering ? true : null,
+      videoLanguages: last.videoLanguages,
+    );
+  }
+
+  Future<void> _openSources(PlayerParams params) {
+    return showPlayerSheet(
+      context,
+      _SourceList(
+        params: params,
+        onPick: (source) {
+          ref
+              .read(webPlayerControllerProvider(params).notifier)
+              .selectSource(source);
+        },
+      ),
+    );
   }
 
   void _onControllerReady(WebHlsController controller) {
@@ -168,10 +218,15 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
     ref.listen<AsyncValue<WebPlayerState>>(
       webPlayerControllerProvider(params),
       (previous, next) {
-        final prevNotice = previous?.value?.notice;
-        final nextNotice = next.value?.notice;
-        if (nextNotice != null && nextNotice != prevNotice) {
-          AppSnackBar.show(context, message: nextNotice, isError: true);
+        final before = previous?.value;
+        final now = next.value;
+        final isNewSource =
+            now != null && now.activeSource != before?.activeSource;
+        if (isNewSource) _onSourceChanged(now, isFirst: before == null);
+        final nextNotice = now?.notice;
+        if (nextNotice != null && nextNotice != before?.notice) {
+          // Moving on to the next source is news, not an error.
+          AppSnackBar.show(context, message: nextNotice, isError: !isNewSource);
         }
         // A series opened without an episode: now it is known.
         final resolved = next.value?.resolvedParams;
@@ -202,8 +257,8 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
             return _buildYouTubeView(state, l10n, leave);
           }
 
-          final manifestUrl = state.manifestUrl;
-          if (manifestUrl == null) {
+          final source = state.activeSource;
+          if (source == null) {
             return _buildErrorView(
               params,
               const StreamingFailure('Web stream manifest unavailable'),
@@ -211,33 +266,35 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
             );
           }
 
-          _syncManifestUrl(manifestUrl);
           final notifier = ref.read(
             webPlayerControllerProvider(params).notifier,
           );
+          final onSnapshot = _from(source, _onSnapshot);
+          final onPlaybackEvent = _from(source, notifier.handlePlaybackEvent);
+          final onError = _from(source, notifier.reportPlaybackError);
           final hlsView =
               widget.hlsViewBuilder?.call(
                 context,
                 state,
                 _onControllerReady,
-                (snapshot) => _snapshotNotifier.value = snapshot,
-                notifier.handlePlaybackEvent,
+                onSnapshot,
+                onPlaybackEvent,
                 notifier.flushProgress,
-                notifier.reportPlaybackError,
+                onError,
               ) ??
+              // One view for all the sources: iPhones allow sound only on a
+              // video element the user already started.
               WebHlsVideoView(
-                key: ValueKey(manifestUrl),
-                manifestUrl: manifestUrl,
+                manifestUrl: source.manifestUrl,
                 startPositionSeconds: state.startPositionSeconds,
                 preferredAudioLang: state.preferredAudioLang,
                 showSubtitles: state.showSubtitles,
                 preferredSubtitleLang: state.preferredSubtitleLang,
                 onControllerReady: _onControllerReady,
-                onSnapshotChanged: (snapshot) =>
-                    _snapshotNotifier.value = snapshot,
-                onPlaybackEvent: notifier.handlePlaybackEvent,
+                onSnapshotChanged: onSnapshot,
+                onPlaybackEvent: onPlaybackEvent,
                 onPageHide: notifier.flushProgress,
-                onError: notifier.reportPlaybackError,
+                onError: onError,
               );
 
           return Stack(
@@ -251,6 +308,9 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
                   controller: _hlsController,
                   nextEpisode: state.nextEpisode,
                   onBack: leave,
+                  onSourcesPressed: state.sources.length > 1
+                      ? () => _openSources(params)
+                      : null,
                   onNextEpisode: state.nextEpisode != null
                       ? () => unawaited(
                           _playNextEpisode(params, state.nextEpisode!),
@@ -338,6 +398,58 @@ class _WebVideoPlayerViewState extends ConsumerState<WebVideoPlayerView> {
           : ref.read(errorMapperProvider).map(err).message,
       youtubeVideoId: widget.type == 'youtube' ? widget.queryId : null,
       onRetry: () => ref.invalidate(webPlayerControllerProvider(params)),
+    );
+  }
+}
+
+/// The title's videos, the one playing marked.
+class _SourceList extends ConsumerWidget {
+  final PlayerParams params;
+  final ValueChanged<WebVideoSource> onPick;
+
+  const _SourceList({required this.params, required this.onPick});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(webPlayerControllerProvider(params)).value;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsSectionTitle(AppLocalizations.of(context)!.playerQuality),
+          for (final source in state?.sources ?? const <WebVideoSource>[])
+            SelectableOptionTile(
+              isSelected: source == state?.activeSource,
+              autofocus: source == state?.activeSource,
+              onTap: () {
+                Navigator.of(context).pop();
+                onPick(source);
+              },
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (source.height > 0)
+                    SettingsBadge(
+                      text: '${source.height}p',
+                      color: AppTheme.badgeResolution,
+                    ),
+                  SettingsLabel(
+                    text: source.name,
+                    color: AppTheme.accent.withValues(alpha: 0.9),
+                  ),
+                  if (source.languages.isNotEmpty)
+                    SettingsLabel(
+                      text: source.languages.join(' • '),
+                      color: AppTheme.textSecondary,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

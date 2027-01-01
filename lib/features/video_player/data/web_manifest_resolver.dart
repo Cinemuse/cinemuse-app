@@ -1,15 +1,22 @@
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/network/retry_interceptor.dart';
 import 'package:cinemuse_app/core/services/system/supabase_service.dart';
+import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Result returned by the authenticated Web manifest-only service.
 class ResolvedWebManifest {
-  final Uri manifestUrl;
+  /// The title's videos, the best first; never empty.
+  final List<WebVideoSource> sources;
+  final bool isAnime;
   final DateTime? expiresAt;
 
-  const ResolvedWebManifest({required this.manifestUrl, this.expiresAt});
+  const ResolvedWebManifest({
+    required this.sources,
+    this.isAnime = false,
+    this.expiresAt,
+  });
 }
 
 /// Provides [WebManifestResolver] using a clean [Dio] client without a custom
@@ -48,6 +55,7 @@ class WebManifestResolver {
   }) : _dio = dio,
        _getAccessToken = getAccessToken;
 
+  /// [animeLang] takes the place of [lang] when the title is anime.
   Future<ResolvedWebManifest> resolve({
     required String baseUrl,
     required String type,
@@ -55,6 +63,7 @@ class WebManifestResolver {
     int? season,
     int? episode,
     String? lang,
+    String? animeLang,
   }) async {
     final parsedBase = _parseSecureUri(baseUrl);
     if (parsedBase == null) {
@@ -89,9 +98,11 @@ class WebManifestResolver {
       if (normalizedType == 'tv') 'season': '$season',
       if (normalizedType == 'tv') 'episode': '$episode',
     };
-    final cleanLang = lang?.trim().toLowerCase();
-    if (cleanLang != null && cleanLang.isNotEmpty) {
-      queryParameters['lang'] = cleanLang;
+    for (final (name, value) in [('lang', lang), ('animeLang', animeLang)]) {
+      final cleanLang = value?.trim().toLowerCase();
+      if (cleanLang != null && cleanLang.isNotEmpty) {
+        queryParameters[name] = cleanLang;
+      }
     }
 
     final uri = parsedBase.replace(
@@ -119,12 +130,13 @@ class WebManifestResolver {
       throw const StreamingFailure('Web stream service returned invalid data');
     }
 
-    final rawManifestUrl = data['manifestUrl'];
-    final manifestUrl = rawManifestUrl is String
-        ? _parseSecureUri(rawManifestUrl)
-        : null;
-    if (manifestUrl == null) {
-      throw const StreamingFailure('Web stream manifest URL is invalid');
+    final rawSources = data['sources'];
+    final sources = [
+      if (rawSources is List)
+        for (final raw in rawSources) ?_parseSource(raw),
+    ];
+    if (sources.isEmpty) {
+      throw const StreamingFailure('Web stream service sent no usable video');
     }
 
     final rawExpiresAt = data['expiresAt'];
@@ -132,7 +144,29 @@ class WebManifestResolver {
         ? DateTime.fromMillisecondsSinceEpoch(rawExpiresAt.toInt(), isUtc: true)
         : null;
 
-    return ResolvedWebManifest(manifestUrl: manifestUrl, expiresAt: expiresAt);
+    return ResolvedWebManifest(
+      sources: sources,
+      isAnime: data['isAnime'] == true,
+      expiresAt: expiresAt,
+    );
+  }
+
+  static WebVideoSource? _parseSource(Object? raw) {
+    if (raw is! Map) return null;
+    final rawUrl = raw['manifestUrl'];
+    final manifestUrl = rawUrl is String ? _parseSecureUri(rawUrl) : null;
+    if (manifestUrl == null) return null;
+    final name = raw['name'];
+    final languages = raw['languages'];
+    final height = raw['height'];
+    return WebVideoSource(
+      name: name is String ? name : '',
+      languages: languages is List
+          ? languages.whereType<String>().toList()
+          : const [],
+      height: height is num && height.isFinite ? height.toInt() : 0,
+      manifestUrl: manifestUrl,
+    );
   }
 
   static Uri? _parseSecureUri(String raw) {

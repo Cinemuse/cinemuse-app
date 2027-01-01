@@ -10,6 +10,7 @@ import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/series_domain_service.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
 import 'package:cinemuse_app/features/video_player/application/helpers/player_history_manager.dart';
+import 'package:cinemuse_app/features/video_player/application/track_choices.dart';
 import 'package:cinemuse_app/features/video_player/data/web_manifest_resolver.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_embed_models.dart';
@@ -19,11 +20,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// UI state for the Web player (ad-free HTML5 HLS for movies/series, embed for
 /// YouTube trailers).
 class WebPlayerState {
-  final Uri? manifestUrl;
+  /// The title's videos, the best first.
+  final List<WebVideoSource> sources;
+
+  /// The one that plays.
+  final WebVideoSource? activeSource;
   final Uri? youtubeEmbedUrl;
   final String title;
   final bool isYouTube;
   final PlayerParams? resolvedParams;
+
+  /// Where [activeSource] starts: after a change of source, where the last
+  /// one was.
   final int startPositionSeconds;
   final String preferredAudioLang;
   final bool showSubtitles;
@@ -34,7 +42,8 @@ class WebPlayerState {
   final int durationSeconds;
 
   const WebPlayerState({
-    this.manifestUrl,
+    this.sources = const [],
+    this.activeSource,
     this.youtubeEmbedUrl,
     required this.title,
     this.isYouTube = false,
@@ -49,10 +58,12 @@ class WebPlayerState {
     this.durationSeconds = 0,
   });
 
+  Uri? get manifestUrl => activeSource?.manifestUrl;
+
   static const _unset = Object();
 
   WebPlayerState copyWith({
-    Object? manifestUrl = _unset,
+    WebVideoSource? activeSource,
     Object? youtubeEmbedUrl = _unset,
     String? title,
     bool? isYouTube,
@@ -67,9 +78,8 @@ class WebPlayerState {
     int? durationSeconds,
   }) {
     return WebPlayerState(
-      manifestUrl: identical(manifestUrl, _unset)
-          ? this.manifestUrl
-          : manifestUrl as Uri?,
+      sources: sources,
+      activeSource: activeSource ?? this.activeSource,
       youtubeEmbedUrl: identical(youtubeEmbedUrl, _unset)
           ? this.youtubeEmbedUrl
           : youtubeEmbedUrl as Uri?,
@@ -120,6 +130,11 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
   int _lastTick = -1;
   int _actualSecondsWatched = 0;
   int _lastSavedPosition = 0;
+  final Set<WebVideoSource> _failedSources = {};
+
+  /// A video is opening partway through: until it gets there the browser
+  /// reports 0:00, which must not be saved.
+  bool _isReturningToPosition = false;
 
   int get _effectiveDuration => _playerDurationSeconds > 0
       ? _playerDurationSeconds
@@ -139,6 +154,8 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
     _lastTick = -1;
     _actualSecondsWatched = 0;
     _lastSavedPosition = 0;
+    _failedSources.clear();
+    _isReturningToPosition = false;
 
     ref.onDispose(_close);
     unawaited(Future.microtask(() => _initialize(session)));
@@ -204,7 +221,7 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
       }
 
       final settings = ref.read(settingsProvider);
-      final resolvedManifest = await ref
+      final resolved = await ref
           .read(webManifestResolverProvider)
           .resolve(
             baseUrl: baseUrl,
@@ -213,6 +230,7 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
             season: _resolvedParams.season,
             episode: _resolvedParams.episode,
             lang: settings.playerLanguage,
+            animeLang: preferredAudioLanguage(settings, isAnime: true),
           );
       if (!identical(_session, session)) return;
 
@@ -222,6 +240,7 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
       final startPosition = _resolvedParams.startPosition ?? 0;
       _positionSeconds = startPosition;
       _lastSavedPosition = startPosition;
+      _isReturningToPosition = startPosition > 0;
       final runtimeMinutes = item?.runtimeMinutes;
       if (runtimeMinutes != null && runtimeMinutes > 0) {
         _fallbackDurationSeconds = runtimeMinutes * 60;
@@ -244,13 +263,23 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
         session,
         AsyncValue.data(
           WebPlayerState(
-            manifestUrl: resolvedManifest.manifestUrl,
+            sources: resolved.sources,
+            activeSource: resolved.sources.first,
             title: title,
             resolvedParams: _resolvedParams,
             startPositionSeconds: startPosition,
-            preferredAudioLang: settings.playerLanguage,
-            showSubtitles: settings.showSubtitles,
-            preferredSubtitleLang: settings.subtitleLanguage,
+            preferredAudioLang: preferredAudioLanguage(
+              settings,
+              isAnime: resolved.isAnime,
+            ),
+            showSubtitles: prefersSubtitles(
+              settings,
+              isAnime: resolved.isAnime,
+            ),
+            preferredSubtitleLang: preferredSubtitleLanguage(
+              settings,
+              isAnime: resolved.isAnime,
+            ),
             positionSeconds: _positionSeconds,
             durationSeconds: _effectiveDuration,
           ),
@@ -305,6 +334,10 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
   /// player.
   void handlePlaybackEvent(WebPlaybackEvent event) {
     if (_retired || _historyManager == null) return;
+    if (_isReturningToPosition) {
+      if (event.positionSeconds == 0) return;
+      _isReturningToPosition = false;
+    }
 
     if (event.durationSeconds > 0) {
       _playerDurationSeconds = event.durationSeconds;
@@ -351,12 +384,55 @@ class WebPlayerController extends Notifier<AsyncValue<WebPlayerState>> {
     }
   }
 
-  /// Moves the player into its error state after an unrecoverable playback
-  /// failure so the user can retry.
+  /// The user picked another of the title's videos: it goes on from the same
+  /// minute.
+  void selectSource(WebVideoSource source) {
+    if (_retired || source == state.value?.activeSource) return;
+    // A pick deserves a new try, also of a video that failed before.
+    _failedSources.clear();
+    _openSource(source);
+  }
+
+  void _openSource(WebVideoSource source, {String? notice}) {
+    final session = _session;
+    final current = state.value;
+    if (session == null || current == null) return;
+    _isReturningToPosition = _positionSeconds > 0;
+    _emit(
+      session,
+      AsyncValue.data(
+        current.copyWith(
+          activeSource: source,
+          startPositionSeconds: _positionSeconds,
+          notice: notice,
+        ),
+      ),
+    );
+  }
+
+  /// The video can't play: the next one is tried from the same minute, and
+  /// with none left the player shows its error, where the user can retry.
   void reportPlaybackError(AppFailure failure) {
     final session = _session;
     if (session == null || _retired) return;
     AppLogger.error(_logTag, 'Web playback error', error: failure);
+    final current = state.value;
+    final failed = current?.activeSource;
+    if (current != null && failed != null) {
+      _failedSources.add(failed);
+      final next = current.sources
+          .where((s) => !_failedSources.contains(s))
+          .firstOrNull;
+      if (next != null) {
+        // Cleared first, so a second failure shows the message again.
+        _showNotice(null);
+        _openSource(
+          next,
+          notice: ref.read(localizationsProvider).playerTryingNextSource,
+        );
+        return;
+      }
+    }
     if (_historyManager != null) {
       unawaited(_saveProgress());
     }

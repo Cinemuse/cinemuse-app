@@ -1,6 +1,29 @@
 import 'package:cinemuse_app/features/video_player/application/language_mapper.dart';
 import 'package:equatable/equatable.dart';
 
+/// One of a title's videos, as the web's video server lists them.
+class WebVideoSource extends Equatable {
+  /// The site it comes from.
+  final String name;
+
+  /// The languages it can be heard in, as codes (`ITA`, `JPN`).
+  final List<String> languages;
+
+  /// The biggest picture's height; 0 when unknown.
+  final int height;
+  final Uri manifestUrl;
+
+  const WebVideoSource({
+    required this.name,
+    this.languages = const [],
+    this.height = 0,
+    required this.manifestUrl,
+  });
+
+  @override
+  List<Object?> get props => [name, languages, height, manifestUrl];
+}
+
 /// Audio or subtitle track exposed by HTML5 `<video>` or `hls.js`.
 ///
 /// Mirrors the `id`, `title`, and `language` shape expected by
@@ -67,6 +90,9 @@ class WebPlaybackSnapshot extends Equatable {
   /// `-1` means subtitles are off.
   final int activeSubtitleIndex;
 
+  /// The languages the video is said to be in, for one without sound tracks.
+  final List<String> videoLanguages;
+
   const WebPlaybackSnapshot({
     this.isPlaying = false,
     this.isBuffering = false,
@@ -80,7 +106,31 @@ class WebPlaybackSnapshot extends Equatable {
     this.activeAudioIndex = -1,
     this.subtitleTracks = const [],
     this.activeSubtitleIndex = -1,
+    this.videoLanguages = const [],
   });
+
+  WebPlaybackSnapshot copyWith({
+    bool? isPlaying,
+    Duration? position,
+    Duration? duration,
+    List<String>? videoLanguages,
+  }) {
+    return WebPlaybackSnapshot(
+      isPlaying: isPlaying ?? this.isPlaying,
+      isBuffering: isBuffering,
+      isMuted: isMuted,
+      volume: volume,
+      isFullscreen: isFullscreen,
+      position: position ?? this.position,
+      duration: duration ?? this.duration,
+      behindLive: behindLive,
+      audioTracks: audioTracks,
+      activeAudioIndex: activeAudioIndex,
+      subtitleTracks: subtitleTracks,
+      activeSubtitleIndex: activeSubtitleIndex,
+      videoLanguages: videoLanguages ?? this.videoLanguages,
+    );
+  }
 
   @override
   List<Object?> get props => [
@@ -96,6 +146,7 @@ class WebPlaybackSnapshot extends Equatable {
     activeAudioIndex,
     subtitleTracks,
     activeSubtitleIndex,
+    videoLanguages,
   ];
 }
 

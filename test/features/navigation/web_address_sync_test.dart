@@ -26,6 +26,7 @@ import 'package:cinemuse_app/features/updates/application/update_service.dart';
 import 'package:cinemuse_app/features/updates/domain/update_state.dart';
 import 'package:cinemuse_app/features/video_player/application/cast_providers.dart';
 import 'package:cinemuse_app/features/video_player/application/web_player_controller.dart';
+import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/web_player_controls.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
@@ -120,7 +121,10 @@ class _Player extends WebPlayerController {
     state = AsyncValue.data(
       WebPlayerState(
         title: 'Video',
-        manifestUrl: Uri.parse('https://video.example/${params.queryId}'),
+        activeSource: WebVideoSource(
+          name: 'Site',
+          manifestUrl: Uri.parse('https://video.example/${params.queryId}'),
+        ),
         // As the real one: a trailer has none.
         resolvedParams: switch (params.type) {
           'youtube' => null,

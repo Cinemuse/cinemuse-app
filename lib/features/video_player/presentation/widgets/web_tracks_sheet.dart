@@ -143,6 +143,30 @@ class _WebTracksSheetState extends State<WebTracksSheet> {
       snapshot.audioTracks,
       (_) => SubtitleKind.full,
     );
+    final languages = snapshot.videoLanguages;
+    // iPhones list the video's own sound as one track without a name.
+    final isVideoSound =
+        tracks.isEmpty ||
+        (tracks.length == 1 &&
+            LanguageMapper.trackLanguage(tracks.single) == null);
+    if (isVideoSound && languages.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsSectionTitle(l10n.playerAudioTracks),
+          TrackTile(
+            track: null,
+            customTitle: [
+              for (final language in languages)
+                LanguageMapper.getDisplayLanguage(language, l10n),
+            ].join(', '),
+            isSelected: true,
+            autofocus: true,
+            onPick: () {},
+          ),
+        ],
+      );
+    }
     if (tracks.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(16),

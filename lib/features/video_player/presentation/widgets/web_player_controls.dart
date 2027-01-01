@@ -64,6 +64,10 @@ class WebPlayerControls extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onNextEpisode;
 
+  /// Opens a film's or an episode's source list; done once it is closed.
+  /// Null hides the button: there is only one.
+  final Future<void> Function()? onSourcesPressed;
+
   /// Set on a live channel, null on a film or episode.
   final WebLiveControls? live;
 
@@ -76,6 +80,7 @@ class WebPlayerControls extends ConsumerStatefulWidget {
     this.nextEpisode,
     required this.onBack,
     this.onNextEpisode,
+    this.onSourcesPressed,
     this.live,
   });
 
@@ -329,15 +334,18 @@ class _WebPlayerControlsState extends ConsumerState<WebPlayerControls> {
     });
   }
 
+  Future<void> Function()? get _onSourcesPressed =>
+      widget.live?.onSourcePressed ?? widget.onSourcesPressed;
+
   Future<void> _openSources() async {
-    final live = widget.live;
-    if (live == null || _sheetOpen) return;
+    final openList = _onSourcesPressed;
+    if (openList == null || _sheetOpen) return;
     _hideTimer?.cancel();
     setState(() {
       _sheetOpen = true;
       _visible = false;
     });
-    await live.onSourcePressed();
+    await openList();
     if (!mounted) return;
     _sheetOpen = false;
     _showControls();
@@ -431,7 +439,7 @@ class _WebPlayerControlsState extends ConsumerState<WebPlayerControls> {
               ? _toggleFullscreen
               : null,
           onNextEpisode: widget.onNextEpisode,
-          onSettingsPressed: live != null
+          onSettingsPressed: _onSourcesPressed != null
               ? (_) => unawaited(_openSources())
               : null,
           onTracksPressed: live == null && widget.controller != null

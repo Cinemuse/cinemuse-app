@@ -753,10 +753,21 @@ void main() {
         expect(find.text(l10n.settingsAppLanguage), findsOneWidget);
         expect(find.text(l10n.settingsWatchRegion), findsOneWidget);
         expect(find.text(l10n.settingsAudioLanguage), findsOneWidget);
-        expect(find.text(l10n.settingsShowSubtitles), findsNothing);
-        expect(find.text(l10n.settingsSplitAnimePreferences), findsNothing);
+        expect(find.text(l10n.settingsShowSubtitles), findsOneWidget);
+        expect(find.text(l10n.settingsSubtitleLanguage), findsOneWidget);
         expect(find.text(l10n.settingsMaxResolution), findsNothing);
         expect(find.text(l10n.playerSubtitleAppearance), findsNothing);
+
+        // The anime languages show once they are set apart.
+        expect(find.text(l10n.settingsAnimeAudioLanguage), findsNothing);
+        await tester.ensureVisible(
+          find.text(l10n.settingsSplitAnimePreferences),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.settingsSplitAnimePreferences));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.settingsAnimeAudioLanguage), findsOneWidget);
+        expect(find.text(l10n.settingsAnimeSubtitleLanguage), findsOneWidget);
       },
     );
   });

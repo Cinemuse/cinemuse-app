@@ -16,6 +16,7 @@ import 'package:cinemuse_app/features/video_player/application/web_player_contro
 import 'package:cinemuse_app/features/video_player/data/web_manifest_resolver.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
+import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -41,6 +42,24 @@ class _FakeSettingsNotifier extends SettingsNotifier {
     subtitleLanguage: 'en',
   );
 }
+
+class _AnimeSettingsNotifier extends SettingsNotifier {
+  @override
+  UserSettings build() => const UserSettings(
+    playerLanguage: 'en',
+    showSubtitles: false,
+    subtitleLanguage: 'en',
+    splitAnimePreferences: true,
+    animeAudioLanguage: 'ja',
+    animeShowSubtitles: true,
+    animeSubtitleLanguage: 'it',
+  );
+}
+
+WebVideoSource _source(String id) => WebVideoSource(
+  name: 'Site $id',
+  manifestUrl: Uri.parse('https://proxy.example/s/$id/master.m3u8'),
+);
 
 class _SignedInAuthService extends AuthService {
   _SignedInAuthService(this._user);
@@ -104,11 +123,10 @@ void main() {
         season: any(named: 'season'),
         episode: any(named: 'episode'),
         lang: any(named: 'lang'),
+        animeLang: any(named: 'animeLang'),
       ),
     ).thenAnswer(
-      (_) async => ResolvedWebManifest(
-        manifestUrl: Uri.parse('https://proxy.example/s/session1/master.m3u8'),
-      ),
+      (_) async => ResolvedWebManifest(sources: [_source('session1')]),
     );
     when(
       () => progressRepo.updateProgress(
@@ -135,12 +153,15 @@ void main() {
     ).thenAnswer((_) async {});
   });
 
-  ProviderContainer makeContainer({ServerAddresses? addresses}) {
+  ProviderContainer makeContainer({
+    ServerAddresses? addresses,
+    SettingsNotifier Function()? settings,
+  }) {
     final container = ProviderContainer(
       retry: noProviderRetry,
       overrides: [
         authProvider.overrideWith(() => _SignedInAuthService(fakeUser)),
-        settingsProvider.overrideWith(_FakeSettingsNotifier.new),
+        settingsProvider.overrideWith(settings ?? _FakeSettingsNotifier.new),
         tmdbServiceProvider.overrideWithValue(tmdb),
         watchHistoryRepositoryProvider.overrideWithValue(historyRepo),
         watchProgressRepositoryProvider.overrideWithValue(progressRepo),
@@ -226,6 +247,7 @@ void main() {
           season: null,
           episode: null,
           lang: 'it',
+          animeLang: 'it',
         ),
       ).called(1);
     },
@@ -505,8 +527,187 @@ void main() {
           season: any(named: 'season'),
           episode: any(named: 'episode'),
           lang: any(named: 'lang'),
+          animeLang: any(named: 'animeLang'),
         ),
       );
     },
   );
+
+  group('a title with more videos', () {
+    const params = PlayerParams('550', 'movie');
+    final a = _source('a');
+    final b = _source('b');
+
+    Future<(ProviderContainer, WebPlayerController)> open({
+      SettingsNotifier Function()? settings,
+      bool isAnime = false,
+      int? resumeAt,
+    }) async {
+      when(
+        () => tmdb.getMediaDetails('550', 'movie'),
+      ).thenAnswer((_) async => sampleMovie);
+      when(
+        () => manifestResolver.resolve(
+          baseUrl: any(named: 'baseUrl'),
+          type: any(named: 'type'),
+          tmdbId: any(named: 'tmdbId'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          lang: any(named: 'lang'),
+          animeLang: any(named: 'animeLang'),
+        ),
+      ).thenAnswer(
+        (_) async => ResolvedWebManifest(sources: [a, b], isAnime: isAnime),
+      );
+      if (resumeAt != null) {
+        when(
+          () => historyRepo.getHistoryItem('user-1', '550', 'movie'),
+        ).thenAnswer(
+          (_) async => WatchHistory(
+            userId: 'user-1',
+            tmdbId: 550,
+            mediaType: MediaKind.movie,
+            progressSeconds: resumeAt,
+            totalDuration: 8340,
+            lastWatchedAt: DateTime.utc(2026),
+          ),
+        );
+      }
+      final container = makeContainer(settings: settings);
+      await waitForData(container, params);
+      return (
+        container,
+        container.read(webPlayerControllerProvider(params).notifier),
+      );
+    }
+
+    void report(
+      WebPlayerController player,
+      WebPlaybackEventType type,
+      int position,
+    ) => player.handlePlaybackEvent(
+      WebPlaybackEvent(
+        type: type,
+        positionSeconds: position,
+        durationSeconds: position == 0 ? 0 : 8340,
+      ),
+    );
+
+    List<int> savedPositions() => verify(
+      () => progressRepo.updateProgress(
+        userId: any(named: 'userId'),
+        media: any(named: 'media'),
+        progressSeconds: captureAny(named: 'progressSeconds'),
+        totalDuration: any(named: 'totalDuration'),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+        series: any(named: 'series'),
+        actualSecondsWatched: any(named: 'actualSecondsWatched'),
+        initialPosition: any(named: 'initialPosition'),
+      ),
+    ).captured.cast<int>();
+
+    test('an anime plays with the anime languages, a film without', () async {
+      final (anime, _) = await open(
+        settings: _AnimeSettingsNotifier.new,
+        isAnime: true,
+      );
+      var state = anime.read(webPlayerControllerProvider(params)).requireValue;
+      expect(state.preferredAudioLang, 'ja');
+      expect(state.showSubtitles, isTrue);
+      expect(state.preferredSubtitleLang, 'it');
+      verify(
+        () => manifestResolver.resolve(
+          baseUrl: 'https://proxy.example',
+          type: 'movie',
+          tmdbId: '550',
+          lang: 'en',
+          animeLang: 'ja',
+        ),
+      ).called(1);
+
+      final (film, _) = await open(settings: _AnimeSettingsNotifier.new);
+      state = film.read(webPlayerControllerProvider(params)).requireValue;
+      expect(state.preferredAudioLang, 'en');
+      expect(state.showSubtitles, isFalse);
+      expect(state.preferredSubtitleLang, 'en');
+    });
+
+    test('a video that fails moves on to the next one from the same minute; '
+        'the error comes when none is left', () async {
+      final (container, player) = await open();
+      WebPlayerState state() =>
+          container.read(webPlayerControllerProvider(params)).requireValue;
+      expect(state().activeSource, a);
+
+      report(player, WebPlaybackEventType.timeupdate, 600);
+      player.reportPlaybackError(const StreamingFailure('a is down'));
+      expect(state().activeSource, b);
+      expect(state().startPositionSeconds, 600);
+      expect(state().notice, AppLocalizationsEn().playerTryingNextSource);
+
+      player.reportPlaybackError(const StreamingFailure('b is down'));
+      final last = container.read(webPlayerControllerProvider(params));
+      expect(last.error, isA<StreamingFailure>());
+      await Future<void>.delayed(Duration.zero);
+      expect(savedPositions(), everyElement(600));
+    });
+
+    test(
+      'a first video that never opens passes the resume minute on',
+      () async {
+        final (container, player) = await open(resumeAt: 320);
+        report(player, WebPlaybackEventType.timeupdate, 0);
+        player.reportPlaybackError(const StreamingFailure('a is down'));
+        final state = container
+            .read(webPlayerControllerProvider(params))
+            .requireValue;
+        expect(state.activeSource, b);
+        expect(state.startPositionSeconds, 320);
+      },
+    );
+
+    test('changing video keeps the minute and never saves the 0:00 reported '
+        'meanwhile', () async {
+      final (container, player) = await open();
+      report(player, WebPlaybackEventType.timeupdate, 600);
+      await Future<void>.delayed(Duration.zero);
+      expect(savedPositions(), [600]);
+
+      player.selectSource(b);
+      final state = container
+          .read(webPlayerControllerProvider(params))
+          .requireValue;
+      expect(state.activeSource, b);
+      expect(state.startPositionSeconds, 600);
+
+      report(player, WebPlaybackEventType.pause, 0);
+      report(player, WebPlaybackEventType.timeupdate, 0);
+      report(player, WebPlaybackEventType.seeked, 0);
+      player.flushProgress();
+      report(player, WebPlaybackEventType.seeked, 601);
+      report(player, WebPlaybackEventType.timeupdate, 620);
+      await Future<void>.delayed(Duration.zero);
+      expect(savedPositions(), [600, 601, 620]);
+
+      // Once it is there, going back to the start is the user's choice.
+      report(player, WebPlaybackEventType.seeked, 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(savedPositions(), [0]);
+    });
+
+    test('a video picked by hand gets a new try after it failed', () async {
+      final (container, player) = await open();
+      WebVideoSource? active() => container
+          .read(webPlayerControllerProvider(params))
+          .requireValue
+          .activeSource;
+
+      player.reportPlaybackError(const StreamingFailure('a is down'));
+      player.selectSource(a);
+      expect(active(), a);
+      player.reportPlaybackError(const StreamingFailure('a is down'));
+      expect(active(), b);
+    });
+  });
 }

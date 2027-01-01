@@ -1,6 +1,7 @@
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/data/server_addresses_model.dart';
 import 'package:cinemuse_app/core/data/server_addresses_repository.dart';
+import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/utils/platform_info.dart';
 import 'package:cinemuse_app/features/auth/application/auth_service.dart';
 import 'package:cinemuse_app/features/media/data/media_repository.dart';
@@ -10,10 +11,12 @@ import 'package:cinemuse_app/features/media/data/watch_progress_repository.dart'
 import 'package:cinemuse_app/features/media/domain/episode_item.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/video_player/application/language_mapper.dart';
+import 'package:cinemuse_app/features/video_player/application/web_player_controller.dart';
 import 'package:cinemuse_app/features/video_player/data/web_manifest_resolver.dart';
 import 'package:cinemuse_app/features/video_player/domain/web_hls_models.dart';
 import 'package:cinemuse_app/features/video_player/presentation/video_player_screen.dart';
 import 'package:cinemuse_app/features/video_player/presentation/web_video_player_view.dart';
+import 'package:cinemuse_app/features/video_player/presentation/widgets/player_error_view.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/player_seekbar.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_playback_controls.dart';
 import 'package:cinemuse_app/features/video_player/presentation/widgets/video_top_bar.dart';
@@ -51,6 +54,39 @@ class _SignedInAuthService extends AuthService {
 
   @override
   AsyncValue<User?> build() => AsyncValue.data(_user);
+}
+
+WebVideoSource _source(
+  String id, {
+  String name = 'Site',
+  List<String> languages = const [],
+  int height = 0,
+}) => WebVideoSource(
+  name: name,
+  languages: languages,
+  height: height,
+  manifestUrl: Uri.parse('https://proxy.example/s/$id/master.m3u8'),
+);
+
+/// Stands in for the page's video element, and counts how many were made.
+class _FakeVideo extends StatefulWidget {
+  static int made = 0;
+
+  const _FakeVideo();
+
+  @override
+  State<_FakeVideo> createState() => _FakeVideoState();
+}
+
+class _FakeVideoState extends State<_FakeVideo> {
+  @override
+  void initState() {
+    super.initState();
+    _FakeVideo.made++;
+  }
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: Colors.black);
 }
 
 class _FakeWebHlsController implements WebHlsController {
@@ -187,12 +223,9 @@ void main() {
           season: any(named: 'season'),
           episode: any(named: 'episode'),
           lang: any(named: 'lang'),
+          animeLang: any(named: 'animeLang'),
         ),
-      ).thenAnswer(
-        (_) async => ResolvedWebManifest(
-          manifestUrl: Uri.parse('https://proxy.example/s/abc/master.m3u8'),
-        ),
-      );
+      ).thenAnswer((_) async => ResolvedWebManifest(sources: [_source('abc')]));
 
       Uri? loadedUrl;
       ValueChanged<WebPlaybackEvent>? emitEvent;
@@ -425,12 +458,9 @@ void main() {
           season: any(named: 'season'),
           episode: any(named: 'episode'),
           lang: any(named: 'lang'),
+          animeLang: any(named: 'animeLang'),
         ),
-      ).thenAnswer(
-        (_) async => ResolvedWebManifest(
-          manifestUrl: Uri.parse('https://proxy.example/s/abc/master.m3u8'),
-        ),
-      );
+      ).thenAnswer((_) async => ResolvedWebManifest(sources: [_source('abc')]));
 
       final container = ProviderContainer(
         retry: noProviderRetry,
@@ -525,4 +555,245 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
+
+  group('a title with more videos', () {
+    final l10n = AppLocalizationsEn();
+    final italian = _source('ita', languages: ['ITA'], height: 1080);
+    final japanese = _source('jpn', languages: ['JPN'], height: 720);
+
+    late _MockWatchProgressRepository progressRepo;
+    late WebPlayerState shown;
+    late ValueChanged<WebPlaybackSnapshot> reportSnapshot;
+    late ValueChanged<WebPlaybackEvent> reportEvent;
+    late ValueChanged<AppFailure> reportError;
+    late Future<void> Function() closePlayer;
+
+    WebPlaybackEvent at(int seconds) => WebPlaybackEvent(
+      type: WebPlaybackEventType.timeupdate,
+      positionSeconds: seconds,
+      durationSeconds: seconds == 0 ? 0 : 1440,
+    );
+
+    Future<void> openPlayer(
+      WidgetTester tester,
+      List<WebVideoSource> sources,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      _FakeVideo.made = 0;
+
+      final tmdb = _MockTmdbService();
+      final historyRepo = _MockWatchHistoryRepository();
+      final mediaRepo = _MockMediaRepository();
+      final resolver = _MockWebManifestResolver();
+      final video = _FakeWebHlsController();
+      progressRepo = _MockWatchProgressRepository();
+      when(() => mediaRepo.saveMediaItem(any())).thenAnswer((_) async {});
+      when(
+        () => historyRepo.getHistoryItem(any(), any(), any()),
+      ).thenAnswer((_) async => null);
+      when(
+        () => tmdb.getMediaDetails('1399', 'tv'),
+      ).thenAnswer((_) async => sampleSeries);
+      when(
+        () => tmdb.getSeasonEpisodes(1399, 1),
+      ).thenAnswer((_) async => const []);
+      when(
+        () => progressRepo.updateProgress(
+          userId: any(named: 'userId'),
+          media: any(named: 'media'),
+          progressSeconds: any(named: 'progressSeconds'),
+          totalDuration: any(named: 'totalDuration'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          series: any(named: 'series'),
+          actualSecondsWatched: any(named: 'actualSecondsWatched'),
+          initialPosition: any(named: 'initialPosition'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => resolver.resolve(
+          baseUrl: any(named: 'baseUrl'),
+          type: any(named: 'type'),
+          tmdbId: any(named: 'tmdbId'),
+          season: any(named: 'season'),
+          episode: any(named: 'episode'),
+          lang: any(named: 'lang'),
+          animeLang: any(named: 'animeLang'),
+        ),
+      ).thenAnswer(
+        (_) async => ResolvedWebManifest(sources: sources, isAnime: true),
+      );
+
+      final container = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          authProvider.overrideWith(() => _SignedInAuthService(fakeUser)),
+          tmdbServiceProvider.overrideWithValue(tmdb),
+          watchHistoryRepositoryProvider.overrideWithValue(historyRepo),
+          watchProgressRepositoryProvider.overrideWithValue(progressRepo),
+          mediaRepositoryProvider.overrideWithValue(mediaRepo),
+          webManifestResolverProvider.overrideWithValue(resolver),
+          serverAddressesProvider.overrideWith(
+            (ref) async => ServerAddresses.fromRows([
+              {
+                'key': ServerAddress.webManifestProxy.key,
+                'address': 'https://proxy.example',
+              },
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: WebVideoPlayerView(
+              queryId: '1399',
+              type: 'tv',
+              season: 1,
+              episode: 1,
+              hlsViewBuilder:
+                  (_, state, onReady, onSnapshot, onEvent, _, onError) {
+                    shown = state;
+                    reportSnapshot = onSnapshot;
+                    reportEvent = onEvent;
+                    reportError = onError;
+                    onReady(video);
+                    return const _FakeVideo();
+                  },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Before the container goes, so the last save can finish.
+      closePlayer = () async {
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const SizedBox.shrink(),
+          ),
+        );
+        await tester.pump();
+      };
+    }
+
+    /// The video is at [position], paused so the controls stay.
+    Future<void> playTo(WidgetTester tester, int position) async {
+      reportSnapshot(
+        WebPlaybackSnapshot(
+          position: Duration(seconds: position),
+          duration: const Duration(seconds: 1440),
+        ),
+      );
+      reportEvent(at(position));
+      await tester.pumpAndSettle();
+    }
+
+    List<Object?> savedPositions() => verify(
+      () => progressRepo.updateProgress(
+        userId: any(named: 'userId'),
+        media: any(named: 'media'),
+        progressSeconds: captureAny(named: 'progressSeconds'),
+        totalDuration: any(named: 'totalDuration'),
+        season: any(named: 'season'),
+        episode: any(named: 'episode'),
+        series: any(named: 'series'),
+        actualSecondsWatched: any(named: 'actualSecondsWatched'),
+        initialPosition: any(named: 'initialPosition'),
+      ),
+    ).captured;
+
+    testWidgets('the Source button changes video on the same element, and the '
+        'minute stays', (tester) async {
+      await openPlayer(tester, [italian, japanese]);
+      await playTo(tester, 600);
+      final oldEvent = reportEvent;
+      final oldSnapshot = reportSnapshot;
+
+      await tester.tap(find.byTooltip(l10n.playerQuality));
+      await tester.pumpAndSettle();
+      expect(find.text('1080P'), findsOneWidget);
+      expect(find.text('ITA'), findsOneWidget);
+      expect(find.text('720P'), findsOneWidget);
+      await tester.tap(find.text('JPN'));
+      // The page still shows the old video for a moment, and it reports.
+      oldEvent(at(601));
+      oldSnapshot(const WebPlaybackSnapshot(position: Duration(seconds: 601)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('JPN'), findsNothing, reason: 'the list closes');
+      expect(shown.activeSource, japanese);
+      expect(shown.startPositionSeconds, 600);
+      expect(_FakeVideo.made, 1);
+
+      // The new one reports 0:00 until it is there.
+      reportSnapshot(const WebPlaybackSnapshot());
+      reportEvent(at(0));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<VodSeekbar>(find.byType(VodSeekbar)).position,
+        (const Duration(seconds: 600)),
+      );
+      await playTo(tester, 620);
+      expect(
+        tester.widget<VodSeekbar>(find.byType(VodSeekbar)).position,
+        (const Duration(seconds: 620)),
+      );
+      expect(savedPositions(), [600, 620]);
+      await closePlayer();
+    });
+
+    testWidgets('no Source button with one video; the Audio tab names its '
+        'language', (tester) async {
+      await openPlayer(tester, [japanese]);
+      await playTo(tester, 600);
+      expect(find.byTooltip(l10n.playerQuality), findsNothing);
+
+      await tester.tap(find.byTooltip(l10n.playerTracks));
+      await tester.pumpAndSettle();
+      expect(find.text('日本語 – Japanese'), findsOneWidget);
+      expect(find.text(l10n.playerNoAudioFound), findsNothing);
+
+      // iPhones list the video's own sound as a track without a name.
+      reportSnapshot(
+        const WebPlaybackSnapshot(
+          position: Duration(seconds: 601),
+          audioTracks: [WebMediaTrack(index: 0, id: '1')],
+          activeAudioIndex: 0,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('日本語 – Japanese'), findsOneWidget);
+      await closePlayer();
+    });
+
+    testWidgets('a video that fails: the next one and a message; the error '
+        'screen only when none is left', (tester) async {
+      await openPlayer(tester, [italian, japanese]);
+      await playTo(tester, 600);
+      final oldError = reportError;
+
+      reportError(const StreamingFailure('down'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(shown.activeSource, japanese);
+      expect(find.text(l10n.playerTryingNextSource), findsOneWidget);
+
+      // A late report of the first one doesn't count for the second.
+      oldError(const StreamingFailure('down again'));
+      await tester.pump();
+      expect(find.byType(PlayerErrorView), findsNothing);
+
+      reportError(const StreamingFailure('down too'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerErrorView), findsOneWidget);
+      await closePlayer();
+    });
+  });
 }

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
-import 'package:cinemuse_app/features/settings/domain/user_settings.dart';
 import 'package:cinemuse_app/features/video_player/application/language_mapper.dart';
 import 'package:cinemuse_app/features/video_player/application/track_choices.dart';
 import 'package:cinemuse_app/features/video_player/domain/player_models.dart';
@@ -383,11 +382,6 @@ class TrackManager {
   // Settings helpers
   // ---------------------------------------------------------------------------
 
-  bool _preferredShowSubs(UserSettings s, bool isAnime) =>
-      (s.splitAnimePreferences && isAnime)
-      ? s.animeShowSubtitles
-      : s.showSubtitles;
-
   // ---------------------------------------------------------------------------
   // Track selection
   // ---------------------------------------------------------------------------
@@ -421,7 +415,7 @@ class TrackManager {
       final isAnime = _isAnime ?? false;
       final audioLang = preferredAudioLanguage(settings, isAnime: isAnime);
       final subLang = preferredSubtitleLanguage(settings, isAnime: isAnime);
-      final showSubs = _preferredShowSubs(settings, isAnime);
+      final showSubs = prefersSubtitles(settings, isAnime: isAnime);
       if (audioLang.isEmpty) return;
 
       final audio = await _selectAudioTrack(audioLang);

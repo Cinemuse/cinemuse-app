@@ -16,6 +16,12 @@ String preferredSubtitleLanguage(UserSettings s, {required bool isAnime}) =>
     ? s.animeSubtitleLanguage.toLowerCase()
     : s.subtitleLanguage.toLowerCase();
 
+/// Whether the player turns subtitles on by itself.
+bool prefersSubtitles(UserSettings s, {required bool isAnime}) =>
+    (s.splitAnimePreferences && isAnime)
+    ? s.animeShowSubtitles
+    : s.showSubtitles;
+
 /// False for the engine's own "auto" and "no" entries.
 bool isRealTrack(dynamic track) => track.id != 'auto' && track.id != 'no';
 

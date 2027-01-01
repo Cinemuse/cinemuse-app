@@ -22,8 +22,8 @@ class PlaybackControlActions {
   /// The Source button, and on films the Tracks button.
   final ValueChanged<PlayerSettingsKind>? onSettingsPressed;
 
-  /// Optional standalone Tracks button handler (used on Web where there is no
-  /// Source panel). When null and [onSettingsPressed] is set, the Tracks
+  /// Optional standalone Tracks button handler (used on Web, where a film may
+  /// have no Source button). When null and [onSettingsPressed] is set, the Tracks
   /// button calls `onSettingsPressed(PlayerSettingsKind.tracks)`.
   final VoidCallback? onTracksPressed;
   final FocusNode? playPauseFocusNode;
