@@ -4,6 +4,7 @@ import 'package:cinemuse_app/features/media/application/person_providers.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/person.dart';
+import 'package:cinemuse_app/features/media/domain/person_filters.dart';
 import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,23 +12,21 @@ import 'package:cinemuse_app/core/application/provider_retry.dart';
 
 // REV-212: the person page's data now lives in autoDispose providers.
 void main() {
+  PersonCredit credit(int id, String department) => PersonCredit.fromTmdbMap({
+    'id': id,
+    'media_type': 'movie',
+    'title': 'Film $id',
+    'release_date': '1999-01-01',
+    'department': department,
+  });
   final person = PersonDetails(
     id: 7,
     name: 'Someone',
-    cast: [
-      PersonCredit(
-        id: 603,
-        mediaType: MediaKind.movie,
-        title: 'The Matrix',
-        releaseDate: DateTime(1999),
-        voteCount: 100,
-      ),
-      PersonCredit(
-        id: 1,
-        mediaType: MediaKind.movie,
-        title: 'The Oscars',
-        releaseDate: DateTime(2010),
-      ),
+    knownForDepartment: 'Directing',
+    crew: [
+      credit(603, 'Directing'),
+      credit(604, 'Directing'),
+      credit(1, 'Writing'),
     ],
   );
 
@@ -55,38 +54,44 @@ void main() {
     await history.close();
   });
 
-  test(
-    'filmography follows "show hidden"; seen stats follow the history',
-    () async {
-      final stats = container.listen(personSeenStatsProvider(7), (_, _) {});
-      final shown = container.listen(
-        personFilmographyProvider((personId: 7, showHidden: false)),
-        (_, _) {},
-      );
-      final all = container.listen(
-        personFilmographyProvider((personId: 7, showHidden: true)),
-        (_, _) {},
-      );
-      await container.read(personDetailsProvider(7).future);
+  test('the seen bar follows the job and the history, not the other '
+      'filters', () async {
+    final stats = container.listen(personSeenStatsProvider(7), (_, _) {});
+    final titles = container.listen(personTitlesProvider(7), (_, _) {});
+    final filters = container.listen(personFiltersProvider(7), (_, _) {});
+    await container.read(personDetailsProvider(7).future);
+    final notifier = container.read(personFiltersProvider(7).notifier);
 
-      expect(shown.read().map((c) => c.title), ['The Matrix']);
-      expect(all.read(), hasLength(2));
-      expect(stats.read().watchedCount, 0);
+    expect(stats.read().totalReleased, 2);
+    expect(stats.read().watchedCount, 0);
 
-      history.add({
-        'movie-603': WatchHistory(
-          userId: 'u',
-          tmdbId: 603,
-          mediaType: MediaKind.movie,
-          lastWatchedAt: DateTime.utc(2026),
-        ),
-      });
-      await pumpEventQueue();
+    history.add({
+      'movie-603': WatchHistory(
+        userId: 'u',
+        tmdbId: 603,
+        mediaType: MediaKind.movie,
+        lastWatchedAt: DateTime.utc(2026),
+      ),
+    });
+    await pumpEventQueue();
+    expect(stats.read().watchedCount, 1);
 
-      expect(stats.read().watchedCount, 1);
-      expect(detailLoads, 1);
-    },
-  );
+    notifier.setSeen(PersonSeen.seen);
+    expect(titles.read(), hasLength(1));
+    expect(stats.read().totalReleased, 2);
+
+    notifier.setJob(PersonJob.writing);
+    expect(stats.read().totalReleased, 1);
+    expect(filters.read().changedCount, 2);
+
+    // Back on the main job is how it started, not a change.
+    notifier.setJob(PersonJob.directing);
+    expect(filters.read().changedCount, 1);
+
+    notifier.clear();
+    expect(titles.read(), hasLength(2));
+    expect(detailLoads, 1);
+  });
 
   test('the details are freed when nothing reads them', () async {
     final sub = container.listen(personDetailsProvider(7), (_, _) {});

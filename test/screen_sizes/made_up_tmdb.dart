@@ -285,16 +285,16 @@ Map<String, dynamic> _person(int id) => {
   'combined_credits': {
     'cast': [
       for (final t in _mixed())
-        {...t, 'character': 'Contessa Elisabetta di Montecristo'},
+        {
+          ...t,
+          'character': 'Contessa Elisabetta di Montecristo',
+          'order': 0,
+          'episode_count': 24,
+        },
     ],
     'crew': [
       {..._film(filmId), 'job': 'Producer', 'department': 'Production'},
     ],
   },
   'external_ids': {'imdb_id': 'nm0000303', 'instagram_id': 'maria.bianchi'},
-  'images': {
-    'profiles': [
-      for (var i = 0; i < 3; i++) {'file_path': '/profile$i.jpg'},
-    ],
-  },
 };

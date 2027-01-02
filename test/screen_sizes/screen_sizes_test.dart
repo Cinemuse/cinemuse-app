@@ -22,6 +22,7 @@ import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words
 import 'package:cinemuse_app/features/intro/presentation/intro_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
+import 'package:cinemuse_app/features/media/presentation/widgets/person_filters_sheet.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/features/navigation/presentation/app_shell.dart';
 import 'package:cinemuse_app/features/profile/presentation/watch_history_screen.dart';
@@ -257,6 +258,14 @@ final _screens = [
     'Person page',
     (t) => _openPage(t, const PersonDetailsScreen(personId: personId)),
     () => find.text(personName),
+  ),
+  _Screen(
+    'Person filters',
+    (t) => _openExploreSheet(
+      t,
+      (context) => PersonFiltersSheet.show(context, personId),
+    ),
+    () => find.text('Categoria'),
   ),
   _Screen(
     'Watch history',

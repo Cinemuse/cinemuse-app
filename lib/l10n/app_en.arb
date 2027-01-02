@@ -298,16 +298,56 @@
   "personBiography": "Biography",
   "personKnownFor": "Known For",
   "personFilmography": "Filmography",
-  "personSeen": "Seen",
-  "personYearsOld": "years old",
-  "personNoImage": "No image available",
-  "personShowMore": "Show More",
-  "personShowLess": "Show Less",
-  "personShowHidden": "Show Hidden",
-  "personShowingCredits": "Showing {visible} of {total} credits",
-  "personNoImg": "No image",
-  "personSeries": "Series",
-  "personMovie": "Movie",
+  "personSeenCount": "Seen {watched} of {total}",
+  "@personSeenCount": {
+    "description": "A person's page, over the progress bar; the job (Acting, Directing...) follows it",
+    "placeholders": { "watched": { "type": "int" }, "total": { "type": "int" } }
+  },
+  "personAlive": "{born} ({age} years old)",
+  "@personAlive": {
+    "description": "A person's page: the birthday, already written as a date, and the age",
+    "placeholders": { "born": { "type": "String" }, "age": { "type": "int" } }
+  },
+  "personDied": "{born} – {died} (aged {age})",
+  "@personDied": {
+    "description": "A person's page: the dates of birth and death, already written as dates, and the age",
+    "placeholders": { "born": { "type": "String" }, "died": { "type": "String" }, "age": { "type": "int" } }
+  },
+  "personJob": "{job, select, everything{Everything} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}",
+  "@personJob": {
+    "description": "What a person did in a title. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows",
+    "placeholders": { "job": { "type": "String" } }
+  },
+  "personJobWithCount": "{job} ({count})",
+  "@personJobWithCount": {
+    "description": "The Filters sheet of a person's page: a job and how many titles it has",
+    "placeholders": { "job": { "type": "String" }, "count": { "type": "int" } }
+  },
+  "personCredit": "{job, select, Director{Director} Writer{Writer} Screenplay{Screenplay} Story{Story} Creator{Creator} Producer{Producer} ExecutiveProducer{Executive producer} CoProducer{Co-producer} Editor{Editor} other{}}",
+  "@personCredit": {
+    "description": "TMDB's most common jobs, without spaces; TMDB sends them only in English, and the others are shown as they come. In Italian the work (Regia), not the person, so it has no gender",
+    "placeholders": { "job": { "type": "String" } }
+  },
+  "personTitleCount": "{count, plural, =1{1 title} other{{count} titles}}",
+  "@personTitleCount": { "placeholders": { "count": { "type": "int" } } },
+  "personShowTitles": "{count, plural, =1{Show 1 title} other{Show {count} titles}}",
+  "@personShowTitles": {
+    "description": "The Filters sheet of a person's page: the closing button",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "personJobRow": "Role",
+  "personTypeRow": "Type",
+  "personSeenRow": "Seen",
+  "personSeenFilter": "{seen, select, seen{Seen} notSeen{Not seen} other{All}}",
+  "@personSeenFilter": {
+    "description": "The Filters sheet of a person's page, Seen: the value between the arrows; kept short (a phone shows about 14 letters)",
+    "placeholders": { "seen": { "type": "String" } }
+  },
+  "personOrder": "{order, select, newest{Newest} oldest{Oldest} popular{Most popular} topRated{Highest rated} other{}}",
+  "@personOrder": {
+    "description": "The Filters sheet of a person's page, Order: the value between the arrows; kept short",
+    "placeholders": { "order": { "type": "String" } }
+  },
   
   "playerTracks": "Audio & subtitles",
   "playerQuality": "Source",

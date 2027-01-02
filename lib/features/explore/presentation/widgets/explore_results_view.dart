@@ -1,10 +1,9 @@
 import 'package:cinemuse_app/core/error/error_mappers.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
-import 'package:cinemuse_app/shared/widgets/sliver_width_builder.dart';
+import 'package:cinemuse_app/shared/widgets/poster_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -210,37 +209,12 @@ class _ResultsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = results.items;
 
-    return SliverWidthBuilder(
-      builder: (width) {
-        const double itemWidth = 200;
-        const double spacing = 12;
-
-        // Three per row on a phone, as in Watch history and the lists.
-        final isPhone = width < Breakpoints.compact;
-        final crossAxisCount = isPhone
-            ? 3
-            : ((width + spacing) / (itemWidth + spacing)).floor().clamp(2, 12);
-
-        // Only full rows while a next page can fill the last one; the last
-        // page shows everything.
-        final fullRows = (items.length ~/ crossAxisCount) * crossAxisCount;
-        final displayCount = !results.hasMore || fullRows == 0
-            ? items.length
-            : fullRows;
-
-        return SliverGrid(
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            mainAxisSpacing: 16,
-            crossAxisSpacing: spacing,
-            childAspectRatio: isPhone ? 0.54 : 0.56,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => ExploreResultCard(result: items[index]),
-            childCount: displayCount,
-          ),
-        );
-      },
+    return PosterGrid(
+      // Only full rows while a next page can fill the last one; the last
+      // page shows everything.
+      onlyFullRows: results.hasMore,
+      itemCount: items.length,
+      itemBuilder: (context, index) => ExploreResultCard(result: items[index]),
     );
   }
 }

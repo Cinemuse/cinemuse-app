@@ -14,6 +14,9 @@ import 'package:cinemuse_app/shared/widgets/card_progress_bar.dart';
 
 class MediaCard extends StatefulWidget {
   final String title;
+
+  /// The muted line under the title, e.g. the role an actor played.
+  final String? subtitle;
   final String? posterPath;
   final String? releaseDate;
   final double? rating;
@@ -42,6 +45,7 @@ class MediaCard extends StatefulWidget {
   const MediaCard({
     super.key,
     required this.title,
+    this.subtitle,
     this.posterPath,
     this.releaseDate,
     this.rating,
@@ -307,6 +311,7 @@ class _MediaCardState extends State<MediaCard> {
             const SizedBox(height: 8),
             CardTitleRow(
               title: widget.title,
+              subtitle: widget.subtitle,
               onMenu: () => _showContextActions(context),
               menuAnchorKey: _menuKey,
               showsFullTitleOnHover: true,

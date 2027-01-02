@@ -355,8 +355,8 @@ void main() {
 
     final person = await service.getPersonDetails(17419);
 
-    expect(person!.name, 'Bryan Cranston');
-    expect(person.cast.single.id, 1396);
+    expect(person.name, 'Bryan Cranston');
+    expect(person.cast.single.title.tmdbId, 1396);
   });
 
   test('only a series\' details ask for its first episode and its cast '
@@ -392,7 +392,7 @@ void main() {
     test('a 404 is a real "not found": null and no warning', () async {
       final service = _service(_FakeAdapter(statusCode: 404));
 
-      expect(await service.getPersonDetails(42), isNull);
+      expect(await service.getCollectionDetails(42), isNull);
       expect(AppLogger.recent, isEmpty);
     });
   });

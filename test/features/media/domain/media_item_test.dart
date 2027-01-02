@@ -276,7 +276,10 @@ void main() {
       test(name, () {
         expect(MediaItem.kindFromTmdbMap(map), kind);
         expect(MediaItem.fromTmdbMap({'id': 1, ...map}).mediaType, kind);
-        expect(PersonCredit.fromTmdbMap(map).mediaType, kind);
+        expect(
+          PersonCredit.fromTmdbMap({'id': 1, ...map}).title.mediaType,
+          kind,
+        );
       });
     }
   });

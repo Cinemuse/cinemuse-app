@@ -1,21 +1,22 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
+import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
+import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/media/application/own_reviews_provider.dart';
 import 'package:cinemuse_app/features/media/application/play_target.dart';
+import 'package:cinemuse_app/features/media/domain/media_details_parts.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/own_review.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/hero/responsive_action_buttons.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/hero/series_progress_bar.dart';
 import 'package:cinemuse_app/features/settings/application/settings_service.dart';
+import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
+import 'package:cinemuse_app/shared/widgets/scroll_to_top_on_focus.dart';
+import 'package:cinemuse_app/shared/widgets/wreath.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
-import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
-import 'package:cinemuse_app/shared/widgets/wreath.dart';
-import 'package:cinemuse_app/core/constants/tmdb_image_helper.dart';
-import 'package:cinemuse_app/features/media/domain/media_details_parts.dart';
 
 class DetailsHero extends ConsumerWidget {
   final MediaItem mediaItem;
@@ -260,22 +261,7 @@ class DetailsHero extends ConsumerWidget {
                 const SizedBox(height: 24),
 
                 // Action Buttons (Responsive)
-                Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onFocusChange: (hasFocus) {
-                    if (hasFocus) {
-                      final scrollable = Scrollable.maybeOf(context);
-                      if (scrollable != null &&
-                          scrollable.position.pixels > 0) {
-                        scrollable.position.animateTo(
-                          0.0,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    }
-                  },
+                ScrollToTopOnFocus(
                   child: ResponsiveActionButtons(
                     onPlayClick: onPlayClick,
                     onRestartClick: onRestartClick,

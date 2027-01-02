@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
-import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:cinemuse_app/shared/widgets/focus_ring.dart';
+import 'package:cinemuse_app/shared/widgets/settings_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -47,6 +48,9 @@ class SettingsChoiceTile<T> extends StatefulWidget {
   final ValueChanged<T> onChanged;
   final bool showDivider;
 
+  /// The row's own focus, for a screen that starts on it.
+  final FocusNode? focusNode;
+
   const SettingsChoiceTile({
     super.key,
     required this.label,
@@ -56,6 +60,7 @@ class SettingsChoiceTile<T> extends StatefulWidget {
     required this.choices,
     required this.onChanged,
     this.showDivider = true,
+    this.focusNode,
   });
 
   @override
@@ -73,7 +78,8 @@ class _SettingsChoiceTileState<T> extends State<SettingsChoiceTile<T>> {
   /// The widest the list gets beside the row's label, on a wide screen.
   static const _maxListWidth = 320.0;
 
-  final _rowFocus = FocusNode();
+  final _ownRowFocus = FocusNode();
+  FocusNode get _rowFocus => widget.focusNode ?? _ownRowFocus;
   final _selectedFocus = FocusNode();
   final _listKey = GlobalKey();
 
@@ -88,7 +94,7 @@ class _SettingsChoiceTileState<T> extends State<SettingsChoiceTile<T>> {
   @override
   void dispose() {
     _openRow.removeListener(_onOpenRowChanged);
-    _rowFocus.dispose();
+    _ownRowFocus.dispose();
     _selectedFocus.dispose();
     super.dispose();
   }
@@ -322,6 +328,119 @@ class _ChoiceItem extends StatelessWidget {
             const Icon(Icons.check, color: AppTheme.accent, size: 18),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A Settings row whose value sits between two arrows. The row takes the
+/// focus: ◀ ▶ change the value, OK moves to the next one and after the
+/// last back to the first. The arrows are for touch and the mouse, so the
+/// remote's ▲ ▼ go from row to row, not onto them.
+class SettingsArrowTile<T> extends StatelessWidget {
+  final String label;
+  final T value;
+  final List<SettingsChoice<T>> choices;
+  final ValueChanged<T> onChanged;
+  final FocusNode? focusNode;
+
+  const SettingsArrowTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+    this.focusNode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isCompact = Breakpoints.isCompact(context);
+    // A value that isn't one of the steps shows as the first.
+    final index = math.max(0, choices.indexWhere((c) => c.value == value));
+    final hasPrevious = index > 0;
+    final hasNext = index < choices.length - 1;
+
+    KeyEventResult onKey(FocusNode node, KeyEvent event) {
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      // Handled at the ends too: the arrows' own search would leave the row.
+      switch (event.logicalKey) {
+        case LogicalKeyboardKey.arrowLeft:
+          if (hasPrevious) onChanged(choices[index - 1].value);
+          return KeyEventResult.handled;
+        case LogicalKeyboardKey.arrowRight:
+          if (hasNext) onChanged(choices[index + 1].value);
+          return KeyEventResult.handled;
+        default:
+          return KeyEventResult.ignored;
+      }
+    }
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: onKey,
+      child: SettingsTile(
+        label: label,
+        focusNode: focusNode,
+        onTap: () => onChanged(choices[(index + 1) % choices.length].value),
+        trailing: ExcludeFocus(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Arrow(
+                icon: Icons.chevron_left,
+                tooltip: l10n.explorePreviousValue,
+                onPressed: hasPrevious
+                    ? () => onChanged(choices[index - 1].value)
+                    : null,
+              ),
+              SizedBox(
+                width: isCompact ? 112 : 150,
+                child: Text(
+                  choices[index].label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: DesktopTypography.settingsValue,
+                ),
+              ),
+              _Arrow(
+                icon: Icons.chevron_right,
+                tooltip: l10n.exploreNextValue,
+                onPressed: hasNext
+                    ? () => onChanged(choices[index + 1].value)
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of a row's two round arrows; faded at the end of the list.
+class _Arrow extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  const _Arrow({required this.icon, required this.tooltip, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      color: AppTheme.textWhite,
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        side: const BorderSide(color: AppTheme.border),
       ),
     );
   }

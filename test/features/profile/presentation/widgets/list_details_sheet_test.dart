@@ -72,7 +72,7 @@ void main() {
           settingsProvider.overrideWith(FakeSettingsNotifier.new),
           // Keeps the person screen loading: no TMDB call in tests.
           personDetailsProvider.overrideWith(
-            (ref, id) => Completer<PersonDetails?>().future,
+            (ref, id) => Completer<PersonDetails>().future,
           ),
           searchProvider.overrideWithBuild((ref, notifier) {
             notifier.build();

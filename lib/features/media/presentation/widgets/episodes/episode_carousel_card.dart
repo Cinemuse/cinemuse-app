@@ -8,12 +8,12 @@ import 'package:cinemuse_app/features/media/domain/episode_item.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/episodes/episode_menu.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_bottom_sheet.dart';
+import 'package:cinemuse_app/shared/widgets/reading_sheet.dart';
 import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
 import 'package:cinemuse_app/shared/widgets/card_focus_border.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:cinemuse_app/shared/widgets/menu/app_menu.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -142,7 +142,7 @@ class _EpisodeCarouselCardState extends ConsumerState<EpisodeCarouselCard> {
   void _showSynopsis() => AppBottomSheet.show(
     context: context,
     constraints: const BoxConstraints(maxWidth: 640),
-    child: _EpisodeSynopsisSheet(
+    child: ReadingSheet(
       title: AppLocalizations.of(
         context,
       )!.detailsEpisodeWithSeason(widget.seasonNumber, _epNumber, _epName),
@@ -150,7 +150,7 @@ class _EpisodeCarouselCardState extends ConsumerState<EpisodeCarouselCard> {
         ?_formatAirDate(context),
         if (widget.episode.runtime != null) '${widget.episode.runtime}m',
       ].join(' · '),
-      overview: widget.episode.overview!.trim(),
+      text: widget.episode.overview!.trim(),
     ),
   );
 
@@ -469,111 +469,4 @@ class _EpisodeCarouselCardState extends ConsumerState<EpisodeCarouselCard> {
     fontSize: 12,
     height: 1.4,
   );
-}
-
-/// An episode's whole synopsis, opened from a card's "Read more" or its menu.
-/// Nothing in it can be pressed: Back, Esc or a click outside closes it, and
-/// the arrows scroll a long text.
-class _EpisodeSynopsisSheet extends StatefulWidget {
-  final String title;
-  final String meta;
-  final String overview;
-
-  const _EpisodeSynopsisSheet({
-    required this.title,
-    required this.meta,
-    required this.overview,
-  });
-
-  @override
-  State<_EpisodeSynopsisSheet> createState() => _EpisodeSynopsisSheetState();
-}
-
-class _EpisodeSynopsisSheetState extends State<_EpisodeSynopsisSheet> {
-  final _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final step = switch (event.logicalKey) {
-      LogicalKeyboardKey.arrowDown => 80.0,
-      LogicalKeyboardKey.arrowUp => -80.0,
-      _ => null,
-    };
-    if (step == null) return KeyEventResult.ignored;
-    if (_scroll.hasClients) {
-      _scroll.animateTo(
-        (_scroll.offset + step).clamp(0.0, _scroll.position.maxScrollExtent),
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-      );
-    }
-    return KeyEventResult.handled;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final maxTextHeight = MediaQuery.sizeOf(context).height * 2 / 3;
-    return AppBottomSheet(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        MediaQuery.paddingOf(context).bottom + 24,
-      ),
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: _onKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.title,
-              style: const TextStyle(
-                color: AppTheme.textWhite,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (widget.meta.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                widget.meta,
-                style: TextStyle(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxTextHeight),
-              child: Scrollbar(
-                controller: _scroll,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  child: Text(
-                    widget.overview,
-                    style: const TextStyle(
-                      color: AppTheme.textSecondary,
-                      fontSize: 15,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }

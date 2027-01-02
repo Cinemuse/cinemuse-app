@@ -1256,65 +1256,83 @@ abstract class AppLocalizations {
   /// **'Filmography'**
   String get personFilmography;
 
-  /// No description provided for @personSeen.
+  /// A person's page, over the progress bar; the job (Acting, Directing...) follows it
+  ///
+  /// In en, this message translates to:
+  /// **'Seen {watched} of {total}'**
+  String personSeenCount(int watched, int total);
+
+  /// A person's page: the birthday, already written as a date, and the age
+  ///
+  /// In en, this message translates to:
+  /// **'{born} ({age} years old)'**
+  String personAlive(String born, int age);
+
+  /// A person's page: the dates of birth and death, already written as dates, and the age
+  ///
+  /// In en, this message translates to:
+  /// **'{born} – {died} (aged {age})'**
+  String personDied(String born, String died, int age);
+
+  /// What a person did in a title. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows
+  ///
+  /// In en, this message translates to:
+  /// **'{job, select, everything{Everything} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}'**
+  String personJob(String job);
+
+  /// The Filters sheet of a person's page: a job and how many titles it has
+  ///
+  /// In en, this message translates to:
+  /// **'{job} ({count})'**
+  String personJobWithCount(String job, int count);
+
+  /// TMDB's most common jobs, without spaces; TMDB sends them only in English, and the others are shown as they come. In Italian the work (Regia), not the person, so it has no gender
+  ///
+  /// In en, this message translates to:
+  /// **'{job, select, Director{Director} Writer{Writer} Screenplay{Screenplay} Story{Story} Creator{Creator} Producer{Producer} ExecutiveProducer{Executive producer} CoProducer{Co-producer} Editor{Editor} other{}}'**
+  String personCredit(String job);
+
+  /// No description provided for @personTitleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 title} other{{count} titles}}'**
+  String personTitleCount(int count);
+
+  /// The Filters sheet of a person's page: the closing button
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 title} other{Show {count} titles}}'**
+  String personShowTitles(int count);
+
+  /// No description provided for @personJobRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get personJobRow;
+
+  /// No description provided for @personTypeRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get personTypeRow;
+
+  /// No description provided for @personSeenRow.
   ///
   /// In en, this message translates to:
   /// **'Seen'**
-  String get personSeen;
+  String get personSeenRow;
 
-  /// No description provided for @personYearsOld.
+  /// The Filters sheet of a person's page, Seen: the value between the arrows; kept short (a phone shows about 14 letters)
   ///
   /// In en, this message translates to:
-  /// **'years old'**
-  String get personYearsOld;
+  /// **'{seen, select, seen{Seen} notSeen{Not seen} other{All}}'**
+  String personSeenFilter(String seen);
 
-  /// No description provided for @personNoImage.
+  /// The Filters sheet of a person's page, Order: the value between the arrows; kept short
   ///
   /// In en, this message translates to:
-  /// **'No image available'**
-  String get personNoImage;
-
-  /// No description provided for @personShowMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Show More'**
-  String get personShowMore;
-
-  /// No description provided for @personShowLess.
-  ///
-  /// In en, this message translates to:
-  /// **'Show Less'**
-  String get personShowLess;
-
-  /// No description provided for @personShowHidden.
-  ///
-  /// In en, this message translates to:
-  /// **'Show Hidden'**
-  String get personShowHidden;
-
-  /// No description provided for @personShowingCredits.
-  ///
-  /// In en, this message translates to:
-  /// **'Showing {visible} of {total} credits'**
-  String personShowingCredits(Object total, Object visible);
-
-  /// No description provided for @personNoImg.
-  ///
-  /// In en, this message translates to:
-  /// **'No image'**
-  String get personNoImg;
-
-  /// No description provided for @personSeries.
-  ///
-  /// In en, this message translates to:
-  /// **'Series'**
-  String get personSeries;
-
-  /// No description provided for @personMovie.
-  ///
-  /// In en, this message translates to:
-  /// **'Movie'**
-  String get personMovie;
+  /// **'{order, select, newest{Newest} oldest{Oldest} popular{Most popular} topRated{Highest rated} other{}}'**
+  String personOrder(String order);
 
   /// No description provided for @playerTracks.
   ///

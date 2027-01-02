@@ -1,79 +1,68 @@
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
+import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/features/media/application/person_providers.dart';
-import 'package:cinemuse_app/l10n/app_localizations_it.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/person.dart';
 import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
-import 'package:cinemuse_app/features/media/presentation/widgets/person_filmography_list.dart';
+import 'package:cinemuse_app/l10n/app_localizations_it.dart';
 import 'package:cinemuse_app/shared/widgets/card_title_row.dart';
+import 'package:cinemuse_app/shared/widgets/focus_ring.dart';
 import 'package:cinemuse_app/shared/widgets/media_card.dart';
+import 'package:cinemuse_app/shared/widgets/reading_sheet.dart';
+import 'package:cinemuse_app/shared/widgets/setting_choice.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:cinemuse_app/core/application/provider_retry.dart';
 
-// REV-214: the birthday was shown as TMDB's raw "1974-03-12" in every language.
+import '../../../helpers/focus_helpers.dart';
+
+PersonCredit film(int id, [Map<String, dynamic> more = const {}]) =>
+    PersonCredit.fromTmdbMap({
+      'id': id,
+      'media_type': 'movie',
+      'title': 'Movie $id',
+      'release_date': '${2000 + id}-01-01',
+      'vote_count': 1000 - id,
+      ...more,
+    });
+
 void main() {
   setUpAll(initializeDateFormatting);
 
-  Widget app(Locale locale) => ProviderScope(
-    retry: noProviderRetry,
-    overrides: [
-      personDetailsProvider.overrideWith(
-        (ref, id) async =>
-            const PersonDetails(id: 1, name: 'Someone', birthday: '1974-03-12'),
-      ),
-      watchHistoryStoreProvider.overrideWith((ref) => Stream.value(const {})),
-    ],
-    child: MaterialApp(
-      locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: const PersonDetailsScreen(personId: 1),
-    ),
-  );
-
-  testWidgets('birthday is a date in the app language (Italian)', (
-    tester,
-  ) async {
-    await tester.pumpWidget(app(const Locale('it')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('12 mar 1974'), findsOneWidget);
-    expect(find.text('1974-03-12'), findsNothing);
-  });
-
-  testWidgets('birthday is a date in the app language (English)', (
-    tester,
-  ) async {
-    await tester.pumpWidget(app(const Locale('en')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Mar 12, 1974'), findsOneWidget);
-  });
-
-  testWidgets('a failed load says why in the app language, not the exception', (
-    tester,
-  ) async {
-    final l10n = AppLocalizationsIt();
+  Future<void> open(
+    WidgetTester tester, {
+    PersonDetails person = const PersonDetails(id: 1, name: 'Someone'),
+    Future<PersonDetails> Function()? load,
+    Map<String, WatchHistory> history = const {},
+    Locale locale = const Locale('en'),
+    Size size = const Size(1280, 3000),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         retry: noProviderRetry,
         overrides: [
-          localizationsProvider.overrideWithValue(l10n),
           personDetailsProvider.overrideWith(
-            (ref, id) async =>
-                throw const NetworkFailure('SocketException: host lookup'),
+            (ref, id) => load?.call() ?? Future.value(person),
+          ),
+          watchHistoryStoreProvider.overrideWith(
+            (ref) => Stream.value(history),
+          ),
+          localizationsProvider.overrideWithValue(
+            lookupAppLocalizations(locale),
           ),
         ],
         child: MaterialApp(
-          locale: const Locale('it'),
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const PersonDetailsScreen(personId: 1),
@@ -81,56 +70,56 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
 
-    expect(
-      find.text(l10n.detailsErrorLoading(l10n.failureNetwork)),
-      findsOneWidget,
+  // The birthday was shown as TMDB's raw "1974-03-12" in every language.
+  testWidgets('birthday is a date in the app language', (tester) async {
+    const person = PersonDetails(
+      id: 1,
+      name: 'Someone',
+      birthday: '1930-05-31',
+      deathday: '2000-05-31',
     );
+    await open(tester, person: person, locale: const Locale('it'));
+    expect(find.text('31 mag 1930 – 31 mag 2000 (70 anni)'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, person: person);
+    expect(find.text('May 31, 1930 – May 31, 2000 (aged 70)'), findsOneWidget);
+  });
+
+  testWidgets('a failed load says why in the app language, and Retry, which '
+      'has the focus, loads the person', (tester) async {
+    var loads = 0;
+    await open(
+      tester,
+      locale: const Locale('it'),
+      load: () async => loads++ == 0
+          ? throw const NetworkFailure('SocketException: host lookup')
+          : const PersonDetails(id: 1, name: 'Someone'),
+    );
+    final l10n = AppLocalizationsIt();
+    expect(find.text(l10n.failureNetwork), findsOneWidget);
     expect(find.textContaining('SocketException'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Someone'), findsOneWidget);
   });
 
   testWidgets('a person with no name is "Sconosciuto" in Italian', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: noProviderRetry,
-        overrides: [
-          personDetailsProvider.overrideWith(
-            (ref, id) async => const PersonDetails(id: 1, name: ''),
-          ),
-          watchHistoryStoreProvider.overrideWith(
-            (ref) => Stream.value(const {}),
-          ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('it'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const PersonDetailsScreen(personId: 1),
-        ),
-      ),
+    await open(
+      tester,
+      person: const PersonDetails(id: 1, name: ''),
+      locale: const Locale('it'),
     );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Sconosciuto'), findsWidgets);
-    expect(find.text('Unknown'), findsNothing);
+    expect(find.text('Sconosciuto'), findsOneWidget);
   });
 
-  testWidgets('a movie and a show with the same id: two titles, each once, '
-      'only the watched one seen (REV-195)', (tester) async {
-    final movie = PersonCredit(
-      id: 1399,
-      mediaType: MediaKind.movie,
-      title: 'A Movie',
-      releaseDate: DateTime(2020, 1, 1),
-    );
-    final show = PersonCredit(
-      id: 1399,
-      mediaType: MediaKind.tv,
-      title: 'A Show',
-      releaseDate: DateTime(2011, 4, 17),
-    );
+  testWidgets('a movie and a show with the same id: two titles, only the '
+      'watched one seen', (tester) async {
     final watched = WatchHistory(
       userId: 'user-a',
       tmdbId: 1399,
@@ -139,97 +128,209 @@ void main() {
       progressSeconds: 0,
       lastWatchedAt: DateTime.utc(2026, 10, 1),
     );
-    // Tall, so the filmography is built too.
-    tester.view.physicalSize = const Size(1280, 3000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: noProviderRetry,
-        overrides: [
-          personDetailsProvider.overrideWith(
-            (ref, id) async => PersonDetails(
-              id: 1,
-              name: 'Someone',
-              cast: [movie, show],
-              // Acted in and directed the movie: still one title.
-              crew: [movie],
-            ),
-          ),
-          watchHistoryStoreProvider.overrideWith(
-            (ref) => Stream.value({watched.titleKey: watched}),
-          ),
+    await open(
+      tester,
+      person: PersonDetails(
+        id: 1,
+        name: 'Someone',
+        cast: [
+          film(1399, {'title': 'A Movie', 'release_date': '2020-01-01'}),
+          film(1399, {
+            'media_type': 'tv',
+            'name': 'A Show',
+            'release_date': '2011-04-17',
+            'character': 'The King',
+          }),
         ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const PersonDetailsScreen(personId: 1),
-        ),
       ),
+      history: {watched.titleKey: watched},
     );
-    await tester.pumpAndSettle();
 
-    expect(find.textContaining('(1/2)', findRichText: true), findsOneWidget);
-    Finder inFilmography(String title) => find.descendant(
-      of: find.byType(PersonFilmographyList),
-      matching: find.text(title),
-    );
-    expect(inFilmography('A Movie'), findsOneWidget);
-    expect(inFilmography('A Show'), findsOneWidget);
+    expect(find.text('Seen 1 of 2 · Acting'), findsOneWidget);
+    expect(find.text('Acting · 2 titles'), findsOneWidget);
+    // What they did is under the poster in the filmography.
+    expect(find.text('The King'), findsOneWidget);
   });
 
-  testWidgets('a film with "Oscar" in its name stays; award shows only with '
-      '"Show Hidden" (REV-202)', (tester) async {
-    PersonCredit credit(int id, String title, MediaKind type) => PersonCredit(
-      id: id,
-      mediaType: type,
-      title: title,
-      releaseDate: DateTime(2000 + id, 1, 1),
-    );
-    tester.view.physicalSize = const Size(1280, 3000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: noProviderRetry,
-        overrides: [
-          personDetailsProvider.overrideWith(
-            (ref, id) async => PersonDetails(
-              id: 1,
-              name: 'Someone',
-              cast: [
-                credit(1, 'Oscar and Lucinda', MediaKind.movie),
-                credit(2, 'The Oscars', MediaKind.tv),
-                credit(3, 'Golden Globe Awards', MediaKind.tv),
-              ],
-            ),
-          ),
-          watchHistoryStoreProvider.overrideWith(
-            (ref) => Stream.value(const {}),
-          ),
+  testWidgets('the Filters sheet: the role changes the list, its heading and '
+      'the bar; Clear puts them back', (tester) async {
+    await open(
+      tester,
+      size: const Size(360, 3000),
+      person: PersonDetails(
+        id: 1,
+        name: 'Someone',
+        knownForDepartment: 'Acting',
+        cast: [
+          film(1, {'order': 0}),
+          film(2, {'order': 0}),
+          film(3, {'order': 40}),
         ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: const PersonDetailsScreen(personId: 1),
-        ),
+        crew: [
+          film(4, {'department': 'Directing', 'job': 'Director'}),
+        ],
       ),
     );
+    expect(find.text('Acting · 2 titles'), findsOneWidget);
+
+    await tester.tap(find.text('Filters'));
     await tester.pumpAndSettle();
-    Finder inFilmography(String title) => find.descendant(
-      of: find.byType(PersonFilmographyList),
-      matching: find.text(title),
+    await tester.tap(find.text('Role'));
+    await tester.pumpAndSettle();
+    expect(find.text('Small parts (1)'), findsOneWidget);
+    await tester.tap(find.text('Directing (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show 1 title'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Directing · 1 title'), findsOneWidget);
+    expect(find.text('Seen 0 of 1 · Directing'), findsOneWidget);
+    expect(find.text('Movie 4'), findsOneWidget);
+    expect(find.text('Director'), findsOneWidget);
+
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show 2 titles'));
+    await tester.pumpAndSettle();
+    expect(find.text('Acting · 2 titles'), findsOneWidget);
+  });
+
+  group('with the remote', () {
+    final biography = 'A long story. ' * 80;
+    PersonDetails person({String? biography}) => PersonDetails(
+      id: 1,
+      name: 'Someone',
+      biography: biography,
+      cast: [for (var i = 1; i <= 30; i++) film(i)],
     );
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
 
-    expect(inFilmography('Oscar and Lucinda'), findsOneWidget);
-    expect(inFilmography('The Oscars'), findsNothing);
-    expect(inFilmography('Golden Globe Awards'), findsNothing);
+    ScrollPosition page(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final filters = find.text('Filters');
 
-    await tester.tap(find.text('Show Hidden'));
-    await tester.pumpAndSettle();
-    expect(inFilmography('Oscar and Lucinda'), findsOneWidget);
-    expect(inFilmography('The Oscars'), findsOneWidget);
-    expect(inFilmography('Golden Globe Awards'), findsOneWidget);
+    Future<void> openOnTv(WidgetTester tester, {String? biography}) async {
+      FocusRing.debugWatchKeys();
+      await open(
+        tester,
+        person: person(biography: biography),
+        size: const Size(960, 540),
+      );
+    }
+
+    testWidgets('down from the biography reaches the links, known for, the '
+        'Filters button and the filmography; up goes back to the very top', (
+      tester,
+    ) async {
+      await openOnTv(tester, biography: biography);
+      expect(isFocused(find.text('Read more')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(isFocused(find.text('TMDB')), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(isFocused(find.text('Movie 1')), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(isFocused(filters), isTrue);
+      for (var row = 0; row < 4; row++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(isFocused(find.byType(CardTitleRow)), isTrue);
+      }
+      expect(page(tester).pixels, greaterThan(1500));
+
+      for (var row = 0; row < 4; row++) {
+        expect(isFocused(filters), isFalse);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(isFocused(filters), isTrue);
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(isFocused(find.text('Read more')), isTrue);
+      expect(page(tester).pixels, 0);
+    });
+
+    testWidgets('left and right stay in their row, at every stop', (
+      tester,
+    ) async {
+      await openOnTv(tester, biography: biography);
+      double middle() =>
+          tester
+              .getRect(
+                find.byWidget(
+                  FocusManager.instance.primaryFocus!.context!.widget,
+                ),
+              )
+              .center
+              .dy +
+          page(tester).pixels;
+      for (var stop = 0; stop < 7; stop++) {
+        final row = middle();
+        for (final key in [
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowRight,
+        ]) {
+          // More presses than the row has stops.
+          for (var i = 0; i < 12; i++) {
+            await press(tester, key);
+          }
+          expect(
+            middle(),
+            closeTo(row, 2),
+            reason: '${key.keyLabel} left the row of stop $stop',
+          );
+        }
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+    });
+
+    testWidgets('OK on the biography opens it whole', (tester) async {
+      await openOnTv(tester, biography: biography);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(find.byType(ReadingSheet), findsOneWidget);
+    });
+
+    testWidgets('with no biography it starts on the first link, and up '
+        'shows the top', (tester) async {
+      await openOnTv(tester);
+      expect(isFocused(find.text('TMDB')), isTrue);
+      for (var i = 0; i < 4; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      for (var i = 0; i < 4; i++) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(isFocused(find.text('TMDB')), isTrue);
+      expect(page(tester).pixels, 0);
+    });
+
+    testWidgets('the sheet starts on Role; right changes a value at once', (
+      tester,
+    ) async {
+      await openOnTv(tester, biography: biography);
+      for (var i = 0; i < 3; i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(isFocused(find.text('Role')), isTrue);
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.text('Nothing found'), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(find.text('Show 30 titles'), findsOneWidget);
+      expect(find.byType(SettingsArrowTile<MediaKind?>), findsOneWidget);
+    });
+
+    testWidgets('every stop shows the ring', (tester) async {
+      await openOnTv(tester, biography: biography);
+      expect(await stopsWithoutRing(tester, max: 25), isEmpty);
+    });
   });
 
   testWidgets('a hovered "Known for" poster grows without being cut, also '
@@ -246,15 +347,7 @@ void main() {
             (ref, id) async => PersonDetails(
               id: 1,
               name: 'Someone',
-              cast: [
-                for (var i = 1; i <= 10; i++)
-                  PersonCredit(
-                    id: i,
-                    mediaType: MediaKind.movie,
-                    title: 'Movie $i',
-                    releaseDate: DateTime(2000 + i, 1, 1),
-                  ),
-              ],
+              cast: [for (var i = 1; i <= 10; i++) film(i)],
             ),
           ),
           watchHistoryStoreProvider.overrideWith(

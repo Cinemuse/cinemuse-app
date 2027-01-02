@@ -1,21 +1,28 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:flutter/material.dart';
 
-/// "More filters", on Explore's opening screen and over its list, with how
-/// many of its filters are changed.
-class ExploreFiltersButton extends StatelessWidget {
+/// Opens a screen's filter sheet, with how many of its filters are changed.
+class FiltersButton extends StatelessWidget {
+  final String label;
   final VoidCallback onTap;
 
   /// Shown in a small badge when above 0.
   final int count;
+  final FocusNode? focusNode;
 
-  const ExploreFiltersButton({super.key, required this.onTap, this.count = 0});
+  const FiltersButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.count = 0,
+    this.focusNode,
+  });
 
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
+      focusNode: focusNode,
       onTap: onTap,
       scale: 1.05,
       child: AnimatedContainer(
@@ -36,7 +43,7 @@ class ExploreFiltersButton extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              AppLocalizations.of(context)!.exploreMoreFilters,
+              label,
               style: const TextStyle(
                 color: AppTheme.textSecondary,
                 fontWeight: FontWeight.bold,

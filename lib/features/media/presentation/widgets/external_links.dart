@@ -1,13 +1,14 @@
-import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
-import 'package:cinemuse_app/core/utils/app_logger.dart';
-import 'package:flutter/material.dart';
-import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/shared/widgets/bento_box.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/core/utils/app_logger.dart';
 import 'package:cinemuse_app/features/media/domain/media_details_parts.dart';
+import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/app_snackbar.dart';
+import 'package:cinemuse_app/shared/widgets/bento_box.dart';
+import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
+import 'package:cinemuse_app/shared/widgets/focus_link.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const Color _kImdbBrandColor = Color(0xFFF5C518);
 
@@ -38,12 +39,21 @@ class ExternalLinks extends StatelessWidget {
   final String type;
   final int tmdbId;
 
+  /// In a box with a title, or only the buttons, on one line where they fit.
+  final bool isBoxed;
+
+  /// The page's first stop: the first link starts with the focus, and the
+  /// page is scrolled by its `ScrollToTopOnFocus`, not by the links.
+  final bool isFirstStop;
+
   const ExternalLinks({
     super.key,
     this.ids,
     this.homepage,
     required this.type,
     required this.tmdbId,
+    this.isBoxed = true,
+    this.isFirstStop = false,
   });
 
   @override
@@ -62,6 +72,8 @@ class ExternalLinks extends StatelessWidget {
           label: 'IMDb',
           url: 'https://www.imdb.com/$category/$imdbId',
           brandColor: _kImdbBrandColor,
+          autofocus: isFirstStop,
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -73,6 +85,8 @@ class ExternalLinks extends StatelessWidget {
           label: 'TMDB',
           url: 'https://www.themoviedb.org/$tmdbType/$tmdbId',
           brandColor: _kTmdbBrandColor,
+          autofocus: isFirstStop && brandButtons.isEmpty,
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -86,6 +100,7 @@ class ExternalLinks extends StatelessWidget {
           icon: Icons.language,
           url: homepage!,
           tooltip: l10n.detailsOfficialWebsite,
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -97,6 +112,7 @@ class ExternalLinks extends StatelessWidget {
           icon: LucideIcons.instagram,
           url: 'https://instagram.com/$instagramId',
           tooltip: 'Instagram',
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -108,6 +124,7 @@ class ExternalLinks extends StatelessWidget {
           icon: LucideIcons.facebook,
           url: 'https://facebook.com/$facebookId',
           tooltip: 'Facebook',
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -119,6 +136,7 @@ class ExternalLinks extends StatelessWidget {
           icon: LucideIcons.twitter,
           url: 'https://twitter.com/$twitterId',
           tooltip: 'Twitter',
+          autoScroll: !isFirstStop,
         ),
       );
     }
@@ -130,12 +148,29 @@ class ExternalLinks extends StatelessWidget {
           icon: LucideIcons.database,
           url: 'https://www.wikidata.org/wiki/$wikidataId',
           tooltip: 'Wikidata',
+          autoScroll: !isFirstStop,
         ),
       );
     }
 
     if (brandButtons.isEmpty && squareButtons.isEmpty) {
       return const SizedBox.shrink();
+    }
+
+    if (!isBoxed) {
+      final buttons = [...brandButtons, ...squareButtons];
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final button in buttons)
+            FocusLink(
+              isRowStart: button == buttons.first,
+              isRowEnd: button == buttons.last,
+              child: button,
+            ),
+        ],
+      );
     }
 
     return BentoBox(
@@ -161,17 +196,23 @@ class _ThemedBrandButton extends StatelessWidget {
   final String label;
   final String url;
   final Color brandColor;
+  final bool autofocus;
+  final bool autoScroll;
 
   const _ThemedBrandButton({
     required this.label,
     required this.url,
     required this.brandColor,
+    required this.autofocus,
+    required this.autoScroll,
   });
 
   @override
   Widget build(BuildContext context) {
     return DpadFocusable(
       scale: 1.05,
+      autofocus: autofocus,
+      autoScroll: autoScroll,
       borderRadius: AppTheme.radius12,
       onTap: () => _openUrl(context, url),
       child: Container(
@@ -209,11 +250,13 @@ class _SquareIconButton extends StatelessWidget {
   final IconData icon;
   final String url;
   final String tooltip;
+  final bool autoScroll;
 
   const _SquareIconButton({
     required this.icon,
     required this.url,
     required this.tooltip,
+    required this.autoScroll,
   });
 
   @override
@@ -222,6 +265,7 @@ class _SquareIconButton extends StatelessWidget {
       message: tooltip,
       child: DpadFocusable(
         scale: 1.1,
+        autoScroll: autoScroll,
         borderRadius: AppTheme.radius12,
         onTap: () => _openUrl(context, url),
         child: Container(

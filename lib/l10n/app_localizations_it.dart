@@ -700,42 +700,124 @@ class AppLocalizationsIt extends AppLocalizations {
   String get personBiography => 'Biografia';
 
   @override
-  String get personKnownFor => 'Conosciuto per';
+  String get personKnownFor => 'Titoli più famosi';
 
   @override
   String get personFilmography => 'Filmografia';
 
   @override
-  String get personSeen => 'Visto';
-
-  @override
-  String get personYearsOld => 'anni';
-
-  @override
-  String get personNoImage => 'Nessuna immagine disponibile';
-
-  @override
-  String get personShowMore => 'Mostra Altro';
-
-  @override
-  String get personShowLess => 'Mostra Meno';
-
-  @override
-  String get personShowHidden => 'Mostra Nascosti';
-
-  @override
-  String personShowingCredits(Object total, Object visible) {
-    return 'Visualizzati $visible di $total crediti';
+  String personSeenCount(int watched, int total) {
+    return 'Visti $watched su $total';
   }
 
   @override
-  String get personNoImg => 'Nessuna img';
+  String personAlive(String born, int age) {
+    return '$born ($age anni)';
+  }
 
   @override
-  String get personSeries => 'Serie';
+  String personDied(String born, String died, int age) {
+    return '$born – $died ($age anni)';
+  }
 
   @override
-  String get personMovie => 'Film';
+  String personJob(String job) {
+    String _temp0 = intl.Intl.selectLogic(job, {
+      'everything': 'Tutto',
+      'acting': 'Recitazione',
+      'smallParts': 'Ruoli minori',
+      'appearances': 'Documentari e apparizioni',
+      'directing': 'Regia',
+      'writing': 'Sceneggiatura',
+      'creating': 'Ideazione',
+      'production': 'Produzione',
+      'editing': 'Montaggio',
+      'camera': 'Fotografia',
+      'sound': 'Musica e suono',
+      'art': 'Scenografia',
+      'visualEffects': 'Effetti visivi',
+      'lighting': 'Luci',
+      'costume': 'Costumi e trucco',
+      'crew': 'Altro',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String personJobWithCount(String job, int count) {
+    return '$job ($count)';
+  }
+
+  @override
+  String personCredit(String job) {
+    String _temp0 = intl.Intl.selectLogic(job, {
+      'Director': 'Regia',
+      'Writer': 'Sceneggiatura',
+      'Screenplay': 'Sceneggiatura',
+      'Story': 'Soggetto',
+      'Creator': 'Ideazione',
+      'Producer': 'Produzione',
+      'ExecutiveProducer': 'Produzione esecutiva',
+      'CoProducer': 'Coproduzione',
+      'Editor': 'Montaggio',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String personTitleCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count titoli',
+      one: '1 titolo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personShowTitles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mostra $count titoli',
+      one: 'Mostra 1 titolo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get personJobRow => 'Categoria';
+
+  @override
+  String get personTypeRow => 'Tipo';
+
+  @override
+  String get personSeenRow => 'Stato';
+
+  @override
+  String personSeenFilter(String seen) {
+    String _temp0 = intl.Intl.selectLogic(seen, {
+      'seen': 'Visti',
+      'notSeen': 'Non visti',
+      'other': 'Tutti',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String personOrder(String order) {
+    String _temp0 = intl.Intl.selectLogic(order, {
+      'newest': 'Più recenti',
+      'oldest': 'Meno recenti',
+      'popular': 'Più popolari',
+      'topRated': 'Voto più alto',
+      'other': '',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get playerTracks => 'Audio e sottotitoli';

@@ -5,12 +5,13 @@ import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
 import 'package:cinemuse_app/features/navigation/application/nav_providers.dart';
 import 'package:cinemuse_app/features/navigation/application/web_address_sync.dart';
+import 'package:cinemuse_app/l10n/app_localizations.dart';
+import 'package:cinemuse_app/shared/widgets/filters_button.dart';
 import 'package:cinemuse_app/shared/widgets/offline_placeholder.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../widgets/explore_filters_button.dart';
 import '../widgets/explore_results_view.dart';
 import '../widgets/explore_type_heading.dart';
 import '../widgets/explore_wall.dart';
@@ -108,7 +109,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           children: [
             ExploreTypeHeading(
               wordFocusNode: _headingFocusNode,
-              trailing: ExploreFiltersButton(
+              trailing: FiltersButton(
+                label: AppLocalizations.of(context)!.exploreMoreFilters,
                 onTap: () {
                   ref
                       .read(exploreFiltersProvider.notifier)

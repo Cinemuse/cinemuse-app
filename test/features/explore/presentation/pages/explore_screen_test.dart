@@ -1,4 +1,5 @@
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
+import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
 import 'package:cinemuse_app/core/services/system/connectivity_service.dart';
@@ -6,7 +7,6 @@ import 'package:cinemuse_app/features/explore/application/explore_providers.dart
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_list_screen.dart';
 import 'package:cinemuse_app/features/explore/presentation/pages/explore_screen.dart';
-import 'package:cinemuse_app/features/explore/presentation/widgets/explore_filters_button.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_filters_sheet.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_wall_tiles.dart';
@@ -22,6 +22,7 @@ import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
+import 'package:cinemuse_app/shared/widgets/filters_button.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +31,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/focus_helpers.dart';
-import 'package:cinemuse_app/core/application/provider_retry.dart';
 
 /// Answers every discover page with 20 titles (no posters) out of 10 pages,
 /// and remembers which pages were asked for.
@@ -345,7 +345,7 @@ void main() {
     await _press(tester, 'Netflix');
 
     final back = tester.getRect(find.byType(AppBackButton));
-    final filters = tester.getRect(find.byType(ExploreFiltersButton));
+    final filters = tester.getRect(find.byType(FiltersButton));
     final heading = tester.getRect(find.text('Movies'));
     expect(filters.center.dy, closeTo(back.center.dy, 1));
     expect(filters.left, greaterThan(back.right));
@@ -417,7 +417,7 @@ void main() {
     await _pumpExplore(tester, tmdb);
     await _press(tester, 'Heists');
     Finder badge(String count) => find.descendant(
-      of: find.byType(ExploreFiltersButton),
+      of: find.byType(FiltersButton),
       matching: find.text(count),
     );
     expect(badge('0'), findsNothing);

@@ -415,14 +415,14 @@ class TmdbService {
     );
   }
 
-  /// A person with their films and series.
-  Future<PersonDetails?> getPersonDetails(int id) async {
-    final data = await _getOrNull('/person/$id', {
+  /// A person with their films and series. The translations give the English
+  /// biography when the app's language has none.
+  Future<PersonDetails> getPersonDetails(int id) async {
+    final data = await _get('/person/$id', {
       'language': _language,
-      'append_to_response': 'combined_credits,external_ids,images',
+      'append_to_response': 'combined_credits,external_ids,translations',
     });
-    if (data is! Map<String, dynamic>) return null;
-    return PersonDetails.fromTmdbMap(data);
+    return PersonDetails.fromTmdbMap(data as Map<String, dynamic>);
   }
 
   Future<TmdbPage<PersonSummary>> getPopularPersons(int page) async {

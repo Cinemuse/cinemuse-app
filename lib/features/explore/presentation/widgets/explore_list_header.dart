@@ -2,10 +2,10 @@ import 'package:cinemuse_app/core/presentation/theme/breakpoints.dart';
 import 'package:cinemuse_app/features/explore/application/explore_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
+import 'package:cinemuse_app/shared/widgets/filters_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'explore_filters_button.dart';
 import 'explore_more_filters_sheet.dart';
 import 'explore_sentence_heading.dart';
 import 'explore_words_sheet.dart';
@@ -21,7 +21,8 @@ class ExploreListHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(exploreFiltersProvider);
     final backButton = AppBackButton(onTap: () => Navigator.of(context).pop());
-    final filterButton = ExploreFiltersButton(
+    final filterButton = FiltersButton(
+      label: AppLocalizations.of(context)!.exploreMoreFilters,
       count: filters.moreFiltersSet,
       onTap: () => showExploreMoreFiltersSheet(context),
     );

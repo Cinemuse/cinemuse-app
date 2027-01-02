@@ -38,7 +38,7 @@ void main() {
       overrides: [
         // Keeps the person screen loading: no TMDB call in tests.
         personDetailsProvider.overrideWith(
-          (ref, id) => Completer<PersonDetails?>().future,
+          (ref, id) => Completer<PersonDetails>().future,
         ),
         watchHistoryStoreProvider.overrideWith((ref) => Stream.value({})),
       ],
