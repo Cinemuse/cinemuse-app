@@ -9,6 +9,9 @@ import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/media/presentation/person_details_screen.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/features/media/presentation/widgets/person_filmography_list.dart';
+import 'package:cinemuse_app/shared/widgets/card_title_row.dart';
+import 'package:cinemuse_app/shared/widgets/media_card.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -227,5 +230,83 @@ void main() {
     expect(inFilmography('Oscar and Lucinda'), findsOneWidget);
     expect(inFilmography('The Oscars'), findsOneWidget);
     expect(inFilmography('Golden Globe Awards'), findsOneWidget);
+  });
+
+  testWidgets('a hovered "Known for" poster grows without being cut, also '
+      'when the row is wider than the window', (tester) async {
+    // Ten posters don't fit in this width: a list only clips when it scrolls.
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: noProviderRetry,
+        overrides: [
+          personDetailsProvider.overrideWith(
+            (ref, id) async => PersonDetails(
+              id: 1,
+              name: 'Someone',
+              cast: [
+                for (var i = 1; i <= 10; i++)
+                  PersonCredit(
+                    id: i,
+                    mediaType: MediaKind.movie,
+                    title: 'Movie $i',
+                    releaseDate: DateTime(2000 + i, 1, 1),
+                  ),
+              ],
+            ),
+          ),
+          watchHistoryStoreProvider.overrideWith(
+            (ref) => Stream.value(const {}),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PersonDetailsScreen(personId: 1),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final card = find.byType(MediaCard).first;
+    final resting = tester.getRect(card);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(resting.center);
+    await tester.pumpAndSettle();
+
+    final titleRow = tester.renderObject<RenderBox>(
+      find.descendant(of: card, matching: find.byType(CardTitleRow)),
+    );
+    final grown = MatrixUtils.transformRect(
+      titleRow.getTransformTo(null),
+      Offset.zero & titleRow.size,
+    );
+    expect(grown.width, greaterThan(resting.width));
+
+    final cardArea = Rect.fromCenter(
+      center: resting.center,
+      width: resting.width * 1.05,
+      height: resting.height * 1.05,
+    );
+    RenderObject child = tester.renderObject(card);
+    for (var parent = child.parent; parent != null; parent = parent.parent) {
+      final clip = parent.describeApproximatePaintClip(child);
+      if (clip != null) {
+        final onScreen = MatrixUtils.transformRect(
+          parent.getTransformTo(null),
+          clip,
+        );
+        expect(
+          onScreen.expandToInclude(cardArea),
+          onScreen,
+          reason: '$parent cuts the poster',
+        );
+      }
+      child = parent;
+    }
   });
 }

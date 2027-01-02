@@ -117,9 +117,11 @@ class _PersonDetailsContent extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: EdgeInsets.symmetric(
-            horizontal: responsivePadding,
-            vertical: 32,
+          padding: EdgeInsets.fromLTRB(
+            responsivePadding,
+            32,
+            responsivePadding,
+            0,
           ),
           sliver: SliverToBoxAdapter(
             child: Column(
@@ -295,41 +297,30 @@ class _PersonDetailsContent extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  SizedBox(
-                    height: 300,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: topKnownFor.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 16),
-                      itemBuilder: (context, index) {
-                        final item = topKnownFor[index];
-                        return SizedBox(
-                          width: 160,
-                          child: Consumer(
-                            builder: (context, ref, _) => MediaCard(
-                              title: item.title.isEmpty
-                                  ? l10n.commonUnknown
-                                  : item.title,
-                              posterPath: item.posterPath,
-                              releaseDate: item.releaseDate?.toIso8601String(),
-                              rating: item.voteAverage,
-                              marks: ref.watch(
-                                titleMarksProvider((
-                                  tmdbId: item.id,
-                                  mediaType: item.mediaType,
-                                  place: MarksPlace.anywhere,
-                                )),
-                              ),
-                              onTap: () => _navigateToMedia(context, item),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 64),
                 ],
-
+              ],
+            ),
+          ),
+        ),
+        if (topKnownFor.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _KnownForRow(
+              items: topKnownFor,
+              horizontalPadding: responsivePadding,
+              onTap: (item) => _navigateToMedia(context, item),
+            ),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            responsivePadding,
+            topKnownFor.isNotEmpty ? 64 : 0,
+            responsivePadding,
+            32,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 // Filmography. On a phone the button goes under the title:
                 // side by side they are wider than the screen.
                 Wrap(
@@ -467,6 +458,57 @@ class _PersonDetailsContent extends StatelessWidget {
           mediaId: item.id.toString(),
           mediaType: item.mediaType.name,
         ),
+      ),
+    );
+  }
+}
+
+class _KnownForRow extends StatelessWidget {
+  final List<PersonCredit> items;
+  final double horizontalPadding;
+  final ValueChanged<PersonCredit> onTap;
+
+  const _KnownForRow({
+    required this.items,
+    required this.horizontalPadding,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SizedBox(
+      height: 300,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        // A hovered card grows past the row; the page margin is inside the
+        // list so that scrolled cards leave at the screen's edge.
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 16),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return SizedBox(
+            width: 160,
+            child: Consumer(
+              builder: (context, ref, _) => MediaCard(
+                title: item.title.isEmpty ? l10n.commonUnknown : item.title,
+                posterPath: item.posterPath,
+                releaseDate: item.releaseDate?.toIso8601String(),
+                rating: item.voteAverage,
+                marks: ref.watch(
+                  titleMarksProvider((
+                    tmdbId: item.id,
+                    mediaType: item.mediaType,
+                    place: MarksPlace.anywhere,
+                  )),
+                ),
+                onTap: () => onTap(item),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
