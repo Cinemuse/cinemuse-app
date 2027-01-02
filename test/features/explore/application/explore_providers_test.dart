@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
@@ -7,10 +8,12 @@ import 'package:cinemuse_app/features/explore/application/explore_providers.dart
 import 'package:cinemuse_app/features/explore/application/explore_sentence.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_filters.dart';
 import 'package:cinemuse_app/features/explore/domain/explore_type.dart';
+import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/person.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
+import 'package:cinemuse_app/features/media/domain/watch_history.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
@@ -135,6 +138,54 @@ class _RegionTmdbService extends TmdbService {
     providersRegion = region;
     return [];
   }
+}
+
+/// Has [pages] of titles for "Surprise me", by their ids, and remembers
+/// which were asked for. While [gate] is set, every answer waits for it.
+class _SurpriseTmdbService extends TmdbService {
+  _SurpriseTmdbService(this.pages)
+    : super(Dio(), 'en-US', () async => 'test-key');
+
+  final List<List<int>> pages;
+  final asked = <(MediaKind, int)>[];
+  bool isOnline = true;
+  Completer<void>? gate;
+
+  @override
+  Future<TmdbPage<MediaItem>> getSurpriseTitles(
+    MediaKind type, {
+    required int page,
+  }) async {
+    asked.add((type, page));
+    await gate?.future;
+    if (!isOnline) throw const NetworkFailure('offline');
+    return (
+      results: [
+        for (final id in pages[page - 1])
+          MediaItem.fromTmdbMap({
+            'id': id,
+            'media_type': type.name,
+            'title': 'Title $id',
+          }),
+      ],
+      totalPages: pages.length,
+      totalResults: pages.length * 20,
+    );
+  }
+}
+
+/// Gives [next] in order, then 0.
+class _FakeRandom implements Random {
+  List<int> next = [];
+
+  @override
+  int nextInt(int max) => next.isEmpty ? 0 : next.removeAt(0) % max;
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+
+  @override
+  double nextDouble() => throw UnimplementedError();
 }
 
 List<int> _ids(ProviderContainer container) => container
@@ -413,6 +464,135 @@ void main() {
     final results = container.read(exploreResultsProvider).value!;
     expect(results.items, hasLength(2));
     expect(results.totalCount, 87);
+  });
+
+  group('Surprise me', () {
+    late _FakeRandom random;
+    setUp(() => random = _FakeRandom());
+
+    (ProviderContainer, ExploreSurpriseNotifier) surprise(
+      _SurpriseTmdbService tmdb, {
+      Map<(MediaKind, int), WatchStatus> history = const {},
+    }) {
+      final c = ProviderContainer(
+        retry: noProviderRetry,
+        overrides: [
+          tmdbServiceProvider.overrideWithValue(tmdb),
+          exploreSurpriseRandomProvider.overrideWithValue(random),
+          watchHistoryStoreProvider.overrideWith(
+            (ref) => Stream.value({
+              for (final MapEntry(key: (kind, id), value: status)
+                  in history.entries)
+                '${kind.name}-$id': WatchHistory(
+                  userId: 'user-a',
+                  tmdbId: id,
+                  mediaType: kind,
+                  status: status,
+                  lastWatchedAt: DateTime.utc(2027),
+                ),
+            }),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(exploreSurpriseProvider, (_, _) {});
+      return (c, c.read(exploreSurpriseProvider.notifier));
+    }
+
+    test('picks a random title of a random page, of the kind asked', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ]);
+      final (_, notifier) = surprise(tmdb);
+      random.next = [2, 1];
+
+      final title = await notifier.pick(MediaKind.tv);
+
+      expect(title!.tmdbId, 6);
+      expect(title.mediaType, MediaKind.tv);
+      // The first answers how many pages there are, asked once only.
+      expect(tmdb.asked, [(MediaKind.tv, 1), (MediaKind.tv, 3)]);
+      await notifier.pick(MediaKind.tv);
+      expect(tmdb.asked, hasLength(3));
+    });
+
+    test('leaves out the titles finished, dropped or being watched, not the '
+        'series with a film\'s id', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1, 2, 3, 4],
+      ]);
+      final (_, notifier) = surprise(
+        tmdb,
+        history: {
+          (MediaKind.movie, 1): WatchStatus.completed,
+          (MediaKind.movie, 2): WatchStatus.dropped,
+          (MediaKind.movie, 3): WatchStatus.watching,
+          (MediaKind.tv, 4): WatchStatus.completed,
+        },
+      );
+
+      expect((await notifier.pick(MediaKind.movie))!.tmdbId, 4);
+    });
+
+    test('a title comes up once; a page with nothing left sends it to '
+        'another', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1],
+        [2],
+      ]);
+      final (_, notifier) = surprise(tmdb);
+
+      expect((await notifier.pick(MediaKind.movie))!.tmdbId, 1);
+      random.next = [0, 1];
+      expect((await notifier.pick(MediaKind.movie))!.tmdbId, 2);
+    });
+
+    test('with nothing left anywhere it stops and says so', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1],
+      ]);
+      final (c, notifier) = surprise(
+        tmdb,
+        history: {(MediaKind.movie, 1): WatchStatus.completed},
+      );
+
+      expect(await notifier.pick(MediaKind.movie), isNull);
+
+      expect(tmdb.asked.length, lessThan(10));
+      expect(c.read(errorServiceProvider), isNotNull);
+      expect(c.read(exploreSurpriseProvider), isFalse);
+    });
+
+    test('offline shows the error, and the next press works', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1],
+      ])..isOnline = false;
+      final (c, notifier) = surprise(tmdb);
+
+      expect(await notifier.pick(MediaKind.movie), isNull);
+      expect(c.read(errorServiceProvider), isNotNull);
+      expect(c.read(exploreSurpriseProvider), isFalse);
+
+      tmdb.isOnline = true;
+      expect((await notifier.pick(MediaKind.movie))!.tmdbId, 1);
+    });
+
+    test('a second press while it picks does nothing', () async {
+      final tmdb = _SurpriseTmdbService([
+        [1, 2],
+      ])..gate = Completer();
+      final (c, notifier) = surprise(tmdb);
+
+      final first = notifier.pick(MediaKind.movie);
+      expect(c.read(exploreSurpriseProvider), isTrue);
+      expect(await notifier.pick(MediaKind.movie), isNull);
+
+      tmdb.gate!.complete();
+      expect((await first)!.tmdbId, 1);
+      expect(c.read(exploreSurpriseProvider), isFalse);
+    });
   });
 
   test('the sentence follows the choices', () {

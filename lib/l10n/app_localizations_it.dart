@@ -3323,6 +3323,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get exploreNothingFound => 'Nessun risultato';
 
   @override
+  String get exploreSurpriseMe => 'Sorprendimi';
+
+  @override
   String get exploreMoreFilters => 'Altri filtri';
 
   @override

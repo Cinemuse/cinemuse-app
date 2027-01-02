@@ -1,5 +1,5 @@
 import 'package:cinemuse_app/core/presentation/theme/app_theme.dart';
-import 'package:cinemuse_app/shared/widgets/dpad_focusable.dart';
+import 'package:cinemuse_app/shared/widgets/heading_button.dart';
 import 'package:flutter/material.dart';
 
 /// Opens a screen's filter sheet, with how many of its filters are changed.
@@ -21,54 +21,26 @@ class FiltersButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DpadFocusable(
+    return HeadingButton(
       focusNode: focusNode,
+      icon: Icons.tune_outlined,
+      label: label,
       onTap: onTap,
-      scale: 1.05,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppTheme.secondary,
-          borderRadius: AppTheme.radius12,
-          border: Border.all(color: AppTheme.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.tune_outlined,
-              size: 18,
-              color: AppTheme.textSecondary,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
+      badge: count == 0
+          ? null
+          : Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              decoration: const BoxDecoration(
+                color: AppTheme.accent,
+                borderRadius: AppTheme.radiusFull,
               ),
-            ),
-            if (count > 0) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7),
-                decoration: const BoxDecoration(
-                  color: AppTheme.accent,
-                  borderRadius: AppTheme.radiusFull,
-                ),
-                child: Text(
-                  '$count',
-                  style: DesktopTypography.settingsValue.copyWith(
-                    color: AppTheme.textWhite,
-                  ),
+              child: Text(
+                '$count',
+                style: DesktopTypography.settingsValue.copyWith(
+                  color: AppTheme.textWhite,
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
+            ),
     );
   }
 }

@@ -1,8 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/constants/tmdb_constants.dart';
+import 'package:cinemuse_app/core/error/app_failure.dart';
 import 'package:cinemuse_app/core/error/error_service.dart';
+import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
+import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
@@ -215,6 +220,78 @@ class ExploreResultsNotifier extends AsyncNotifier<ExploreResults> {
       state = AsyncData(current);
       ref.read(errorServiceProvider.notifier).handle(e, stackTrace: st);
     }
+  }
+}
+
+/// Where "Surprise me" picks at random; a provider so tests can fix it.
+final exploreSurpriseRandomProvider = Provider<Random>((ref) => Random());
+
+/// Explore's "Surprise me"; true while it picks. Not autoDispose: a title
+/// comes up once until the app restarts.
+final exploreSurpriseProvider = NotifierProvider<ExploreSurpriseNotifier, bool>(
+  ExploreSurpriseNotifier.new,
+);
+
+class ExploreSurpriseNotifier extends Notifier<bool> {
+  // A page of 20 titles all seen is rare: this many in a row means something
+  // is wrong, not bad luck.
+  static const _maxPages = 5;
+
+  /// The `titleKey`s already picked.
+  final _picked = <String>{};
+  final _pageCounts = <MediaKind, int>{};
+
+  @override
+  bool build() {
+    // Keeps the history loaded, so the first press doesn't wait for it.
+    ref.listen(watchHistoryStoreProvider, (_, _) {});
+    return false;
+  }
+
+  /// A well-rated title of [kind] the user never started, or null when one
+  /// is already being picked or TMDB can't answer (a message says so).
+  Future<MediaItem?> pick(MediaKind kind) async {
+    if (state) return null;
+    state = true;
+    try {
+      return await _pick(kind);
+    } catch (e, st) {
+      if (ref.mounted) {
+        ref.read(errorServiceProvider.notifier).handle(e, stackTrace: st);
+      }
+      return null;
+    } finally {
+      if (ref.mounted) state = false;
+    }
+  }
+
+  Future<MediaItem?> _pick(MediaKind kind) async {
+    final tmdb = ref.read(tmdbServiceProvider);
+    final random = ref.read(exploreSurpriseRandomProvider);
+    final history = await ref.read(watchHistoryStoreProvider.future);
+
+    final pageCount = _pageCounts[kind] ??= (await tmdb.getSurpriseTitles(
+      kind,
+      page: 1,
+    )).totalPages;
+    for (var i = 0; i < _maxPages && pageCount > 0; i++) {
+      final page = await tmdb.getSurpriseTitles(
+        kind,
+        page: 1 + random.nextInt(pageCount),
+      );
+      final unseen =
+          {
+            for (final title in page.results)
+              '${title.mediaType.name}-${title.tmdbId}': title,
+          }..removeWhere(
+            (key, _) => history.containsKey(key) || _picked.contains(key),
+          );
+      if (unseen.isEmpty) continue;
+      final key = unseen.keys.elementAt(random.nextInt(unseen.length));
+      _picked.add(key);
+      return unseen[key];
+    }
+    throw const NotFoundFailure('No title left for "Surprise me"');
   }
 }
 

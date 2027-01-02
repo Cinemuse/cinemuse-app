@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'explore_word_button.dart';
 
 /// Explore's opening heading, "Explore films ▾": the word opens a menu of
-/// films, series and people. [trailing] (the Filters button) sits at the
+/// films, series and people. [trailing] (the wall's buttons) sits at the
 /// right, or under the heading on a phone. Up from the word goes to the
 /// navbar.
 class ExploreTypeHeading extends ConsumerWidget {

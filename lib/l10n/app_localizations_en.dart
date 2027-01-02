@@ -3256,6 +3256,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreNothingFound => 'Nothing found';
 
   @override
+  String get exploreSurpriseMe => 'Surprise me';
+
+  @override
   String get exploreMoreFilters => 'More filters';
 
   @override

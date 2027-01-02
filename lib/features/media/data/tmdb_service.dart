@@ -269,6 +269,34 @@ class TmdbService {
         'sort_by': 'popularity.desc',
       });
 
+  /// One page of the titles Explore's "Surprise me" picks from: films rated
+  /// 7 or more by at least 500 people, an hour or longer; series rated 7.5 or
+  /// more by at least 300. With lower limits, a random pick is often a title
+  /// nobody knows.
+  Future<TmdbPage<MediaItem>> getSurpriseTitles(
+    MediaKind type, {
+    required int page,
+  }) async {
+    final isSeries = type == MediaKind.tv;
+    final data = await _get('/discover/${type.name}', {
+      'language': _language,
+      'include_adult': false,
+      'page': page,
+      'vote_average.gte': isSeries ? 7.5 : 7,
+      'vote_count.gte': isSeries ? 300 : 500,
+      if (isSeries)
+        'without_genres': _seriesLeftOut
+      else
+        'with_runtime.gte': 60,
+    });
+    // Discover's results don't say their kind: it is the one asked for.
+    return _page(
+      data,
+      page,
+      (item) => MediaItem.fromTmdbMap({...item, 'media_type': type.name}),
+    );
+  }
+
   /// TMDB's suggestions for a [type] title: films for a film, series for a
   /// series. Titles rated by fewer than 100 people are left out: without
   /// them the row fills with unknown titles (tried on the user's

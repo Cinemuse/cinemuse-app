@@ -1067,6 +1067,7 @@
   "exploreShowSeries": "{count, plural, =1{Mostra 1 serie TV} other{Mostra {count} serie TV}}",
   "exploreShow": "Mostra",
   "exploreNothingFound": "Nessun risultato",
+  "exploreSurpriseMe": "Sorprendimi",
   "exploreMoreFilters": "Altri filtri",
   "exploreClearMoreFilters": "Azzera",
   "exploreOrderRow": "Ordine",

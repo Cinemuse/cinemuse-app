@@ -1421,6 +1421,8 @@
   "@exploreShow": { "description": "Explore's words sheet: the closing button while the count is loading or unknown" },
   "exploreNothingFound": "Nothing found",
   "@exploreNothingFound": { "description": "Explore's words sheet, in the warning colour: the choices find no title" },
+  "exploreSurpriseMe": "Surprise me",
+  "@exploreSurpriseMe": { "description": "Explore's wall: the button that opens a well-rated film or series picked at random" },
   "exploreMoreFilters": "More filters",
   "@exploreMoreFilters": { "description": "Explore: the button on the wall and over the list, and the title of the sheet it opens (order, rating, length, votes, original language)" },
   "exploreClearMoreFilters": "Clear",

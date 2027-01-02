@@ -5250,6 +5250,12 @@ abstract class AppLocalizations {
   /// **'Nothing found'**
   String get exploreNothingFound;
 
+  /// Explore's wall: the button that opens a well-rated film or series picked at random
+  ///
+  /// In en, this message translates to:
+  /// **'Surprise me'**
+  String get exploreSurpriseMe;
+
   /// Explore: the button on the wall and over the list, and the title of the sheet it opens (order, rating, length, votes, original language)
   ///
   /// In en, this message translates to:

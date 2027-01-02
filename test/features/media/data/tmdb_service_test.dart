@@ -502,6 +502,55 @@ void main() {
       );
     });
 
+    test('surprise films: 7 or more from 500 votes, no shorts', () async {
+      final adapter = _FakeAdapter(
+        body: '{"results": [{"id": 1, "title": "One"}], "total_pages": 148}',
+      );
+
+      final page = await _service(
+        adapter,
+      ).getSurpriseTitles(MediaKind.movie, page: 12);
+
+      expect(adapter.lastRequest!.path, endsWith('/discover/movie'));
+      final query = adapter.lastRequest!.queryParameters;
+      expect(
+        query,
+        allOf(
+          containsPair('page', 12),
+          containsPair('vote_average.gte', 7),
+          containsPair('vote_count.gte', 500),
+          containsPair('with_runtime.gte', 60),
+          containsPair('include_adult', false),
+        ),
+      );
+      expect(query, isNot(contains('without_genres')));
+      expect(page.totalPages, 148);
+      expect(page.results.single.mediaType, MediaKind.movie);
+    });
+
+    test('surprise series: 7.5 or more from 300 votes, no talk shows, '
+        'reality, news, soaps or kids\' shows', () async {
+      final adapter = _FakeAdapter(body: twoTitles);
+
+      final page = await _service(
+        adapter,
+      ).getSurpriseTitles(MediaKind.tv, page: 1);
+
+      expect(adapter.lastRequest!.path, endsWith('/discover/tv'));
+      final query = adapter.lastRequest!.queryParameters;
+      expect(
+        query,
+        allOf(
+          containsPair('vote_average.gte', 7.5),
+          containsPair('vote_count.gte', 300),
+          containsPair('without_genres', '10767|10763|10764|10766|10762'),
+        ),
+      );
+      // Many good series have episodes of half an hour.
+      expect(query, isNot(contains('with_runtime.gte')));
+      expect(page.results.map((t) => t.mediaType), everyElement(MediaKind.tv));
+    });
+
     test('suggestions: TMDB\'s for the title, of its kind, 100 votes or '
         'more', () async {
       final adapter = _FakeAdapter(

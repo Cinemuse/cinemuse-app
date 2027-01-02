@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cinemuse_app/core/application/l10n_provider.dart';
 import 'package:cinemuse_app/core/application/provider_retry.dart';
 import 'package:cinemuse_app/core/error/app_failure.dart';
@@ -11,18 +13,21 @@ import 'package:cinemuse_app/features/explore/presentation/widgets/explore_more_
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_result_card.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_wall_tiles.dart';
 import 'package:cinemuse_app/features/explore/presentation/widgets/explore_words_sheet.dart';
+import 'package:cinemuse_app/features/media/application/details_provider.dart';
 import 'package:cinemuse_app/features/media/application/watch_history_store.dart';
 import 'package:cinemuse_app/features/media/data/tmdb_service.dart';
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 import 'package:cinemuse_app/features/media/domain/person.dart';
 import 'package:cinemuse_app/features/media/domain/search_result.dart';
 import 'package:cinemuse_app/features/media/domain/watch_provider.dart';
+import 'package:cinemuse_app/features/media/presentation/media_details_screen.dart';
 import 'package:cinemuse_app/features/settings/application/watch_region_providers.dart';
 import 'package:cinemuse_app/l10n/app_localizations.dart';
 import 'package:cinemuse_app/l10n/app_localizations_en.dart';
 import 'package:cinemuse_app/shared/widgets/app_back_button.dart';
 import 'package:cinemuse_app/shared/widgets/error_card.dart';
 import 'package:cinemuse_app/shared/widgets/filters_button.dart';
+import 'package:cinemuse_app/shared/widgets/heading_button.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +35,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/app_font.dart';
 import '../../../../helpers/focus_helpers.dart';
 
 /// Answers every discover page with 20 titles (no posters) out of 10 pages,
@@ -38,6 +44,24 @@ class _PagedTmdbService extends TmdbService {
   _PagedTmdbService() : super(Dio(), 'en-US', () async => 'test-key');
 
   final requestedPages = <int>[];
+
+  /// While set, "Surprise me" waits for it.
+  Completer<void>? surpriseGate;
+
+  @override
+  Future<TmdbPage<MediaItem>> getSurpriseTitles(
+    MediaKind type, {
+    required int page,
+  }) async {
+    await surpriseGate?.future;
+    return (
+      results: [
+        MediaItem.fromTmdbMap({'id': 7, 'media_type': type.name}),
+      ],
+      totalPages: 1,
+      totalResults: 1,
+    );
+  }
 
   // What TMDB says it found in all, for "Show 24 movies".
   int totalResults = 200;
@@ -124,12 +148,14 @@ Future<void> _pumpExplore(
   WidgetTester tester,
   TmdbService tmdb, {
   ProviderContainer? container,
+  Locale? locale,
 }) async {
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container ?? _container(tmdb),
       child: MaterialApp(
         theme: AppTheme.darkTheme,
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const ExploreScreen(),
@@ -151,6 +177,11 @@ ProviderContainer _container(TmdbService tmdb) => ProviderContainer(
       (ref) => Stream.value(ConnectivityResult.wifi),
     ),
     watchHistoryStoreProvider.overrideWith((ref) => Stream.value({})),
+    // Keep a title page loading: no lookup in tests.
+    mediaItemProvider.overrideWith((ref, _) => Completer<MediaItem?>().future),
+    mediaDetailsProvider.overrideWith(
+      (ref, _) => Completer<MediaItem?>().future,
+    ),
   ],
 );
 
@@ -183,6 +214,8 @@ void _window(WidgetTester tester, Size size) {
 }
 
 void main() {
+  setUpAll(loadAppFont);
+
   testWidgets('Explore opens on the wall of buttons, without loading a list', (
     tester,
   ) async {
@@ -293,6 +326,110 @@ void main() {
     expect(find.byType(ExploreListScreen), findsOneWidget);
     expect(find.byType(ExploreMoreFiltersSheet), findsOneWidget);
     expect(container.read(exploreFiltersProvider), const ExploreFilters());
+  });
+
+  testWidgets('Surprise me opens the page of a title of the kind in the '
+      'heading; Back returns to the button', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    await _pumpExplore(tester, _PagedTmdbService());
+
+    for (final (word, kind) in [('movies', 'movie'), ('series', 'tv')]) {
+      if (kind == 'tv') {
+        await tester.tap(find.text('movies'));
+        await _settle(tester);
+        await tester.tap(find.text('Series'));
+        await _settle(tester);
+      }
+      expect(find.text(word), findsOneWidget);
+
+      await tabTo(tester, find.text('Surprise me'), max: 60);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await _settle(tester);
+
+      final page = find.byType(MediaDetailsScreen);
+      final screen = tester.widget<MediaDetailsScreen>(page);
+      expect((screen.mediaId, screen.mediaType), ('7', kind));
+
+      Navigator.of(tester.element(page)).pop();
+      await _settle(tester);
+      expect(page, findsNothing);
+      expect(isFocused(find.text('Surprise me')), isTrue);
+
+      if (kind == 'movie') {
+        // The fake knows one film: it came up already, so nothing opens.
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await _settle(tester);
+        expect(page, findsNothing);
+      }
+    }
+  });
+
+  testWidgets('Surprise me spins while it picks, and never opens over a list '
+      'opened meanwhile', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    final tmdb = _PagedTmdbService()..surpriseGate = Completer();
+    await _pumpExplore(tester, tmdb);
+    final spinner = find.descendant(
+      of: find.widgetWithText(HeadingButton, 'Surprise me'),
+      matching: find.byType(CircularProgressIndicator),
+    );
+    expect(spinner, findsNothing);
+
+    await tester.tap(find.text('Surprise me'));
+    await tester.pump();
+    expect(spinner, findsOneWidget);
+
+    await _press(tester, 'Netflix');
+    tmdb.surpriseGate!.complete();
+    await _settle(tester);
+
+    expect(find.byType(MediaDetailsScreen), findsNothing);
+    expect(find.byType(ExploreListScreen), findsOneWidget);
+    await _back(tester);
+    expect(spinner, findsNothing);
+  });
+
+  testWidgets('the remote goes from the heading to Surprise me, then More '
+      'filters', (tester) async {
+    _window(tester, const Size(1920, 1080));
+    await _pumpExplore(tester, _PagedTmdbService());
+    await tabTo(tester, find.text('movies'));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(isFocused(find.text('Surprise me')), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(isFocused(find.text('More filters')), isTrue);
+  });
+
+  testWidgets('the people have no Surprise me', (tester) async {
+    _window(tester, const Size(1600, 1000));
+    await _pumpExplore(tester, _PagedTmdbService());
+
+    await tester.tap(find.text('movies'));
+    await _settle(tester);
+    await tester.tap(find.text('People'));
+    await _settle(tester);
+
+    expect(find.text('Person 1'), findsOneWidget);
+    expect(find.text('Surprise me'), findsNothing);
+  });
+
+  testWidgets('phone: Surprise me and More filters share a row, in English '
+      'and Italian', (tester) async {
+    _window(tester, const Size(360, 800));
+    for (final (locale, surprise, filters) in [
+      (const Locale('en'), 'Surprise me', 'More filters'),
+      (const Locale('it'), 'Sorprendimi', 'Altri filtri'),
+    ]) {
+      await _pumpExplore(tester, _PagedTmdbService(), locale: locale);
+      expect(
+        tester.getRect(find.text(filters)).top,
+        tester.getRect(find.text(surprise)).top,
+      );
+    }
   });
 
   testWidgets(
