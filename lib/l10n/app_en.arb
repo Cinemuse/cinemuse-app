@@ -313,9 +313,9 @@
     "description": "A person's page: the dates of birth and death, already written as dates, and the age",
     "placeholders": { "born": { "type": "String" }, "died": { "type": "String" }, "age": { "type": "int" } }
   },
-  "personJob": "{job, select, everything{Everything} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}",
+  "personJob": "{job, select, everything{Everything} upcoming{Upcoming} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}",
   "@personJob": {
-    "description": "What a person did in a title. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows",
+    "description": "What a person did in a title. upcoming: titles not out yet, with a date or only announced. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows",
     "placeholders": { "job": { "type": "String" } }
   },
   "personJobWithCount": "{job} ({count})",

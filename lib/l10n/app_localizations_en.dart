@@ -719,6 +719,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String personJob(String job) {
     String _temp0 = intl.Intl.selectLogic(job, {
       'everything': 'Everything',
+      'upcoming': 'Upcoming',
       'acting': 'Acting',
       'smallParts': 'Small parts',
       'appearances': 'Documentaries and appearances',

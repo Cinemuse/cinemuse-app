@@ -1274,10 +1274,10 @@ abstract class AppLocalizations {
   /// **'{born} – {died} (aged {age})'**
   String personDied(String born, String died, int age);
 
-  /// What a person did in a title. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows
+  /// What a person did in a title. upcoming: titles not out yet, with a date or only announced. smallParts: uncredited roles, low places in the cast, one or two episodes. appearances: documentaries they are in or narrate, talk shows, award shows
   ///
   /// In en, this message translates to:
-  /// **'{job, select, everything{Everything} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}'**
+  /// **'{job, select, everything{Everything} upcoming{Upcoming} acting{Acting} smallParts{Small parts} appearances{Documentaries and appearances} directing{Directing} writing{Writing} creating{Series created} production{Production} editing{Editing} camera{Camera} sound{Sound and music} art{Art direction} visualEffects{Visual effects} lighting{Lighting} costume{Costume and make-up} crew{Other work} other{}}'**
   String personJob(String job);
 
   /// The Filters sheet of a person's page: a job and how many titles it has

@@ -248,7 +248,7 @@
   "personSeenCount": "Visti {watched} su {total}",
   "personAlive": "{born} ({age} anni)",
   "personDied": "{born} – {died} ({age} anni)",
-  "personJob": "{job, select, everything{Tutto} acting{Recitazione} smallParts{Ruoli minori} appearances{Documentari e apparizioni} directing{Regia} writing{Sceneggiatura} creating{Ideazione} production{Produzione} editing{Montaggio} camera{Fotografia} sound{Musica e suono} art{Scenografia} visualEffects{Effetti visivi} lighting{Luci} costume{Costumi e trucco} crew{Altro} other{}}",
+  "personJob": "{job, select, everything{Tutto} upcoming{In arrivo} acting{Recitazione} smallParts{Ruoli minori} appearances{Documentari e apparizioni} directing{Regia} writing{Sceneggiatura} creating{Ideazione} production{Produzione} editing{Montaggio} camera{Fotografia} sound{Musica e suono} art{Scenografia} visualEffects{Effetti visivi} lighting{Luci} costume{Costumi e trucco} crew{Altro} other{}}",
   "personJobWithCount": "{job} ({count})",
   "personCredit": "{job, select, Director{Regia} Writer{Sceneggiatura} Screenplay{Sceneggiatura} Story{Soggetto} Creator{Ideazione} Producer{Produzione} ExecutiveProducer{Produzione esecutiva} CoProducer{Coproduzione} Editor{Montaggio} other{}}",
   "personTitleCount": "{count, plural, =1{1 titolo} other{{count} titoli}}",

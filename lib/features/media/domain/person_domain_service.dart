@@ -80,7 +80,18 @@ class PersonDomainService {
   /// A rating from fewer votes than this says little: it is ordered last.
   static const _reliableVotes = 50;
 
-  static PersonJob _roleOf(PersonCredit credit, {required String name}) {
+  /// Without a date a title is only announced, unless people voted it: then
+  /// it is out and TMDB doesn't know when.
+  static bool _isUpcoming(MediaItem title, int voteCount, DateTime now) {
+    final date = title.releaseDate;
+    return date == null ? voteCount == 0 : !date.isBefore(now);
+  }
+
+  static PersonJob _roleOf(
+    PersonCredit credit, {
+    required String name,
+    required bool isUpcoming,
+  }) {
     final character = credit.character ?? '';
     if (_asThemselves.hasMatch(character) ||
         (name.isNotEmpty && character.replaceAll(_note, '').trim() == name) ||
@@ -93,25 +104,39 @@ class PersonDomainService {
     final isSmall =
         _notReallyInIt.hasMatch(character) ||
         (order != null && order >= _smallPartOrder) ||
-        (episodes != null && episodes <= _smallPartEpisodes);
-    return isSmall ? PersonJob.smallParts : PersonJob.acting;
+        // A series to come has few episodes listed, also for its lead.
+        (!isUpcoming && episodes != null && episodes <= _smallPartEpisodes);
+    if (isSmall) return PersonJob.smallParts;
+    return isUpcoming ? PersonJob.upcoming : PersonJob.acting;
   }
 
   /// Sorts a person's credits by job, each title once per job.
-  static PersonFilmography buildFilmography(PersonDetails details) {
+  static PersonFilmography buildFilmography(
+    PersonDetails details, {
+    DateTime? now,
+  }) {
+    final today = now ?? DateTime.now();
+    bool isUpcoming(PersonCredit c) => _isUpcoming(c.title, c.voteCount, today);
+
     final credits = <PersonJob, List<PersonCredit>>{};
+    void add(PersonJob job, PersonCredit c) =>
+        credits.putIfAbsent(job, () => []).add(c);
     for (final c in details.cast) {
-      credits.putIfAbsent(_roleOf(c, name: details.name), () => []).add(c);
+      add(_roleOf(c, name: details.name, isUpcoming: isUpcoming(c)), c);
     }
     for (final c in details.crew) {
-      credits
-          .putIfAbsent(PersonJob.ofDepartment(c.department), () => [])
-          .add(c);
+      add(
+        isUpcoming(c)
+            ? PersonJob.upcoming
+            : PersonJob.ofDepartment(c.department),
+        c,
+      );
     }
 
     // Two credits of one title (a role and its old footage): the bigger says
     // what it is.
     const byWeight = [
+      PersonJob.upcoming,
       PersonJob.acting,
       PersonJob.smallParts,
       PersonJob.appearances,
@@ -124,13 +149,16 @@ class PersonDomainService {
 
     // Someone with only small parts: those are their roles.
     if (credits[PersonJob.acting]?.isEmpty ?? true) {
-      final small = credits.remove(PersonJob.smallParts);
-      if (small != null) credits[PersonJob.acting] = small;
+      for (final c in credits.remove(PersonJob.smallParts) ?? const []) {
+        add(isUpcoming(c) ? PersonJob.upcoming : PersonJob.acting, c);
+      }
     }
 
     credits[PersonJob.everything] = [
       for (final MapEntry(:key, :value) in credits.entries)
-        if (key != PersonJob.appearances) ...value,
+        if (key != PersonJob.appearances && key != PersonJob.upcoming)
+          // A small part can be in a film to come.
+          ...value.where((c) => !isUpcoming(c)),
     ];
 
     final byJob = {
@@ -167,9 +195,11 @@ class PersonDomainService {
     final known = PersonJob.ofDepartment(details.knownForDepartment);
     if (byJob.containsKey(known)) return known;
     return jobsBySize(byJob).firstOrNull ??
-        (byJob.containsKey(PersonJob.appearances)
-            ? PersonJob.appearances
-            : PersonJob.everything);
+        [
+          PersonJob.upcoming,
+          PersonJob.appearances,
+        ].where(byJob.containsKey).firstOrNull ??
+        PersonJob.everything;
   }
 
   /// The real jobs, the one with the most titles first.
@@ -194,7 +224,7 @@ class PersonDomainService {
   }) {
     final today = now ?? DateTime.now();
     final released = titles.where(
-      (t) => t.title.releaseDate?.isBefore(today) ?? false,
+      (t) => !_isUpcoming(t.title, t.voteCount, today),
     );
     return PersonSeenStats(
       watchedCount: released.where((t) => watchedKeys.contains(t.key)).length,

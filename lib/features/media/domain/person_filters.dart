@@ -1,10 +1,13 @@
 import 'package:cinemuse_app/features/media/domain/media_item.dart';
 
 /// What a person did in a title: TMDB's departments, with acting split into
-/// main roles, small parts and appearances.
+/// main roles, small parts and appearances, and what isn't out yet apart.
 enum PersonJob {
-  /// All the others, except [appearances].
+  /// All the others, except [upcoming] and [appearances].
   everything,
+
+  /// Not out yet, whatever the job: with a date, or only announced.
+  upcoming,
   acting,
   smallParts,
 
@@ -26,7 +29,7 @@ enum PersonJob {
 
   /// Whether it is a part of acting or of the whole, not a job of its own.
   bool get isPartial => switch (this) {
-    everything || smallParts || appearances => true,
+    everything || upcoming || smallParts || appearances => true,
     _ => false,
   };
 

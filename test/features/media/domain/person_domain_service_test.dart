@@ -35,6 +35,7 @@ PersonFilmography filmography({
     cast: cast,
     crew: crew,
   ),
+  now: DateTime(2026),
 );
 
 List<String> keys(List<PersonTitle> titles) => [for (final t in titles) t.key];
@@ -252,23 +253,80 @@ void main() {
     ]);
   });
 
-  test('seen stats count only titles that are out', () {
-    final stats = PersonDomainService.seenStats(
-      filmography(
-        cast: [
-          film(1),
-          film(2),
-          film(3, {'release_date': '2030-01-01'}),
-          film(4, {'release_date': ''}),
-        ],
-      ).titlesOf(PersonJob.acting),
-      // A series with a seen film's number, and a seen film not out yet.
-      {'movie-1', 'tv-2', 'movie-3'},
-      now: DateTime(2026),
+  group('not out yet', () {
+    final result = filmography(
+      cast: [
+        film(1, {'order': 0}),
+        film(2, {'order': 0, 'release_date': '2030-01-01'}),
+        film(3, {'order': 0, 'release_date': ''}),
+        // Voted: out, on a date TMDB doesn't know.
+        film(4, {'order': 0, 'release_date': '', 'vote_count': 2}),
+        // The lead of a series to come has one episode listed.
+        series(5, {'first_air_date': '2030-01-01', 'episode_count': 1}),
+        film(6, {'order': 30, 'release_date': '2030-01-01'}),
+        film(7, {
+          'release_date': '',
+          'genre_ids': [99],
+        }),
+      ],
+      crew: [
+        film(3, {
+          'release_date': '',
+          'department': 'Production',
+          'job': 'Producer',
+        }),
+        film(8, {
+          'release_date': '',
+          'department': 'Directing',
+          'job': 'Director',
+        }),
+      ],
     );
 
-    expect(stats.totalReleased, 2);
-    expect(stats.watchedCount, 1);
+    test('with a date or only announced, in any job, they are together and '
+        'nowhere else', () {
+      expect(keys(result.titlesOf(PersonJob.upcoming)), [
+        'movie-2',
+        'movie-3',
+        'tv-5',
+        'movie-8',
+      ]);
+      expect(result.titlesOf(PersonJob.upcoming)[1].jobs, ['Producer']);
+      expect(keys(result.titlesOf(PersonJob.acting)), ['movie-1', 'movie-4']);
+      expect(keys(result.titlesOf(PersonJob.everything)), [
+        'movie-1',
+        'movie-4',
+      ]);
+      expect(result.byJob, isNot(contains(PersonJob.directing)));
+      expect(result.byJob, isNot(contains(PersonJob.production)));
+    });
+
+    test('small parts and documentaries to come stay with their own', () {
+      expect(keys(result.titlesOf(PersonJob.smallParts)), ['movie-6']);
+      expect(keys(result.titlesOf(PersonJob.appearances)), ['movie-7']);
+    });
+
+    test('someone with nothing out yet starts on them', () {
+      final newcomer = filmography(
+        cast: [
+          film(1, {'order': 0, 'release_date': ''}),
+        ],
+      );
+      expect(newcomer.mainJob, PersonJob.upcoming);
+    });
+
+    test('none counts in the seen bar; every acting title does', () {
+      PersonSeenStats stats(PersonJob job) => PersonDomainService.seenStats(
+        result.titlesOf(job),
+        // A series with a seen film's number, and a seen film not out yet.
+        {'movie-1', 'tv-4', 'movie-2'},
+        now: DateTime(2026),
+      );
+      expect(stats(PersonJob.acting).totalReleased, 2);
+      expect(stats(PersonJob.acting).watchedCount, 1);
+      expect(stats(PersonJob.upcoming).totalReleased, 0);
+      expect(stats(PersonJob.smallParts).totalReleased, 0);
+    });
   });
 
   group('the filters', () {
@@ -279,7 +337,7 @@ void main() {
           'vote_count': 900,
           'vote_average': 6.0,
         }),
-        film(2, {'release_date': ''}),
+        film(2, {'release_date': '', 'vote_count': 1}),
         series(3, {
           'first_air_date': '2020-01-01',
           'episode_count': 10,
